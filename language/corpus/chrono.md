@@ -53,6 +53,11 @@ the next day. Exercises every form of the time types.
 - gives: Store
 - can fail with: none
 - effect: none
+#### readyTime
+- takes: Store, OrderedAt
+- gives: ReadyFrom
+- can fail with: none
+- effect: none
 
 ## Invariants
 
@@ -83,3 +88,6 @@ the next day. Exercises every form of the time types.
 
 ### findStore
 - does: Stores.find
+
+### findReadyTime
+- does: Stores.readyTime

@@ -1,0 +1,165 @@
+package org.pragmatica.pspec.reading;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.pragmatica.lang.Option;
+import org.pragmatica.pspec.model.Condition;
+import org.pragmatica.pspec.model.Request;
+import org.pragmatica.pspec.reading.Draft.Each;
+import org.pragmatica.pspec.reading.Draft.Known;
+import org.pragmatica.pspec.reading.Draft.Listed;
+import org.pragmatica.pspec.reading.Draft.Named;
+import org.pragmatica.pspec.reading.Draft.One;
+import org.pragmatica.pspec.reading.Draft.Part;
+
+
+/// Reads the sections of a draft from the parse tree.
+final class Drafting {
+    private static final String BECOMES = " becomes ";
+    private static final String LIST_OF = "list of ";
+
+    private Drafting() {}
+
+    static Request request(Node root) {
+        return Request.request(root.first("Input").map(Drafting::fields).or(List.of()),
+                               root.all("NestedInput")
+                                   .map(node -> Request.Items.items(node.name(),
+                                                                    fields(node)))
+                                   .toList(),
+                               Option.from(values(root, "OnInvalidKey", "fails with").findFirst()));
+    }
+
+    static Known known(Node root) {
+        var given = new HashSet<String>();
+
+        root.all("FieldDecl").map(Drafting::becomes).forEach(given::add);
+        values(root, "InputFact", "fact").forEach(given::add);
+        root.all("TriggerKey")
+            .map(Node::pair)
+            .filter(pair -> pair.key()
+                                .equals("gives"))
+            .flatMap(pair -> pair.list()
+                                 .stream())
+            .forEach(given::add);
+        values(root, "TriggerKey", "aspect").map(value -> value.substring(value.lastIndexOf(' ') + 1))
+              .forEach(given::add);
+        root.all("FactDecl")
+            .map(Node::pair)
+            .filter(pair -> pair.value()
+                                .startsWith(LIST_OF) && given.contains(pair.key()))
+            .toList()
+            .forEach(pair -> given.add(pair.value().substring(LIST_OF.length())));
+
+        return Known.known(Set.copyOf(given),
+                           root.all("NamedValues")
+                               .flatMap(node -> node.children("Name")
+                                                    .stream())
+                               .map(Node::text)
+                               .collect(Collectors.toSet()));
+    }
+
+    static Draft.Result result(Node root) {
+        var uses = root.all("Output")
+                       .flatMap(output -> output.children("Path")
+                                                .stream())
+                       .map(path -> Named.named(Node.rootOf(path.text()),
+                                                path.line()))
+                       .toList();
+
+        return Draft.Result.result(Option.from(values(root, "OutputFact", "fact").findFirst()),
+                                   uses);
+    }
+
+    static Listed failures(Node root) {
+        var section = root.first("Failures");
+
+        return Listed.listed(section.map(node -> node.children("Name")
+                                                     .stream()
+                                                     .map(Node::text)
+                                                     .toList()).or(List.of()),
+                             section.map(Node::line).or(1));
+    }
+
+    static List<Part> steps(Node root) {
+        return root.all("Steps")
+                   .flatMap(section -> section.children()
+                                              .stream())
+                   .flatMap(Drafting::part)
+                   .toList();
+    }
+
+    private static Stream<Part> part(Node node) {
+        return switch (node.kind()) {
+            case "Step" -> Invariants.grouped(node.children()).stream().map(Drafting::one);
+            case "Repetition" -> Stream.of(each(node));
+            default -> Stream.empty();
+        };
+    }
+
+    /// `For each <Item> of <List>, collected as <Name>`, then the names and keys of its steps.
+    private static Each each(Node node) {
+        var names = node.children("Name").stream().map(Node::text).toList();
+        var steps = Invariants.grouped(node.children()).stream().skip(3).map(Drafting::one).toList();
+
+        return Each.each(names.get(0), names.get(1), names.get(2), steps, node.line());
+    }
+
+    private static One one(List<Node> nodes) {
+        var name = nodes.getFirst();
+        var keys = nodes.stream().filter(node -> node.kind()
+                                                     .equals("StepKey")).toList();
+        var when = key(keys, "runs when").filter(node -> !node.pair()
+                                                              .value()
+                                                              .equals("always"));
+        var fallback = when.filter(node -> node.pair()
+                                               .value()
+                                               .equals("as fallback")).isPresent();
+
+        return One.one(name.text(),
+                       key(keys, "does").map(node -> node.pair()
+                                                         .value()).or(""),
+                       fallback
+                       ? Option.none()
+                       : when.map(node -> Condition.condition(node.pair().value(),
+                                                              node.facts())),
+                       fallback,
+                       key(keys, "needs").map(node -> node.pair()
+                                                          .list()).or(List.of()),
+                       key(keys, "if it fails").map(node -> node.pair()
+                                                                .value())
+                          .filter(value -> value.startsWith("try "))
+                          .map(value -> value.substring(4)),
+                       name.line());
+    }
+
+    private static Option<Node> key(List<Node> keys, String name) {
+        return Option.from(keys.stream().filter(node -> node.pair()
+                                                            .key()
+                                                            .equals(name)).findFirst());
+    }
+
+    private static List<String> fields(Node node) {
+        return node.children("FieldDecl")
+                   .stream()
+                   .map(Declared::declaredName)
+                   .toList();
+    }
+
+    private static String becomes(Node field) {
+        var text = field.text();
+
+        return Node.rootOf(text.substring(text.lastIndexOf(BECOMES) + BECOMES.length()));
+    }
+
+    private static Stream<String> values(Node root, String kind, String key) {
+        return root.all(kind)
+                   .map(Node::pair)
+                   .filter(pair -> pair.key()
+                                       .equals(key))
+                   .map(Node.Pair::value);
+    }
+}

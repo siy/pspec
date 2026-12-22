@@ -1,0 +1,51 @@
+package org.pragmatica.pspec.cli;
+
+import org.junit.jupiter.api.Test;
+import org.pragmatica.pspec.reading.Language;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CommandTest {
+    private static final String CORPUS = "../language/corpus/";
+    private static final Command COMMAND = Command.command(Language.language().unwrap());
+
+    @Test
+    void run_drawsTheTree() throws IOException {
+        var outcome = COMMAND.run(List.of("tree", CORPUS + "buy-ticket.md"));
+
+        assertThat(outcome).isEqualTo(Command.Outcome.outcome(0, Files.readString(Path.of(CORPUS + "buy-ticket.tree")), ""));
+    }
+
+    @Test
+    void run_reportsEveryFile_andFailsWhenOneIsRefused() {
+        var outcome = COMMAND.run(List.of("check", CORPUS + "rent-bike.md", CORPUS + "no-origin.refuse.md"));
+
+        assertThat(outcome.exit()).isEqualTo(1);
+        assertThat(outcome.out()).isEqualTo(CORPUS + "rent-bike.md: valid\n");
+        assertThat(outcome.err()).isEqualTo(CORPUS + "no-origin.refuse.md:1: PS003 the frontmatter has no 'origin'\n");
+    }
+
+    @Test
+    void run_listsTheOpenQuestionsOfADraft() {
+        var outcome = COMMAND.run(List.of("check", CORPUS + "prose-hazards.md"));
+
+        assertThat(outcome.exit()).isZero();
+        assertThat(outcome.out()).contains("draft, open questions: 1\n").contains("PS202");
+    }
+
+    @Test
+    void run_saysThatAFileIsMissing() {
+        assertThat(COMMAND.run(List.of("tree", "nowhere.md"))).isEqualTo(Command.Outcome.outcome(1, "", "nowhere.md: there is no such file\n"));
+    }
+
+    @Test
+    void run_showsUsage_whenTheCommandLineIsWrong() {
+        assertThat(COMMAND.run(List.of())).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
+        assertThat(COMMAND.run(List.of("tree"))).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
+    }
+}
