@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.pragmatica-lite</groupId>
+    <artifactId>pspec-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>pspec Parent</name>
+    <description>Process Specifications: a checked language for business processes</description>
+    <url>https://github.com/siy/pspec</url>
+
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>siy</id>
+            <name>Sergiy Yevtushenko</name>
+            <url>https://github.com/siy</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:git://github.com/siy/pspec.git</connection>
+        <developerConnection>scm:git:ssh://github.com:siy/pspec.git</developerConnection>
+        <url>https://github.com/siy/pspec</url>
+    </scm>
+
+    <modules>
+        <module>pspec-core</module>
+        <module>pspec-cli</module>
+    </modules>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+        <pragmatica-lite.version>1.0.0-rc4</pragmatica-lite.version>
+        <peglib.version>0.7.5</peglib.version>
+        <junit.version>5.11.0</junit.version>
+        <assertj.version>3.26.0</assertj.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.pragmatica-lite</groupId>
+                <artifactId>pspec-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- peglib 0.7.5 was built with core 1.0.0-rc2; this keeps one core on the class path. -->
+            <dependency>
+                <groupId>org.pragmatica-lite</groupId>
+                <artifactId>core</artifactId>
+                <version>${pragmatica-lite.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.pragmatica-lite</groupId>
+                <artifactId>peglib</artifactId>
+                <version>${peglib.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>${junit.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>${assertj.version}</version>
+                <scope>test</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.14.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.5.0</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>
