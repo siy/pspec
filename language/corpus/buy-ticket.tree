@@ -1,0 +1,23 @@
+Buy ticket
+├─ check the input: customer, event, section, row, number  ✗ InvalidInput
+├─ at the same time:
+│  ├─ check event selling ────────┐                        ✗ EventNotSelling
+│  └─ check customer eligibility ─┤                        ✗ CustomerIneligible
+│                                 └─ gives selling event, eligible customer
+├─ reserve seat                                            ✗ SeatUnavailable, SeatOutsideVenue
+│  └─ only if: event not started                           ✗ EventAlreadyStarted
+├─ authorize payment                                       ✗ PaymentDeclined, PaymentProviderUnavailable
+│  └─ when it fails, undo reserve seat
+├─ confirm seat                                            ✗ ConcurrentBooking
+│  └─ when it fails, undo in this order: authorize payment (may fail:
+│       VoidNotConfirmed), reserve seat
+├─ award loyalty                                           ✗ LoyaltyUnavailable
+│  └─ when it fails, undo in this order: confirm seat, authorize payment
+│       (may fail: VoidNotConfirmed), reserve seat
+├─ issue ticket  (cannot be undone)                        ✗ TicketNotIssued
+│  └─ when it fails, undo in this order: award loyalty, confirm seat,
+│       authorize payment (may fail: VoidNotConfirmed), reserve seat
+├─ notify customer  (cannot be undone)                     ✗ NotificationNotSent
+│  └─ if that fails, instead:
+│     └─ record notification retry
+└─ result: purchase

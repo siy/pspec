@@ -1,0 +1,17 @@
+---
+ps: 1.0-pre.1
+kind: use case
+state: final
+origin: authored
+---
+# Probe
+
+## Input
+- country: text, required, not empty else CountryMissing becomes Country
+- taxId: text, optional becomes TaxId
+
+## Invariants
+
+### RateKnown
+- must hold: `Rate > 0`
+- else: problem RateMissing

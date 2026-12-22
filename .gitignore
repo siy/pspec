@@ -1,0 +1,7 @@
+target/
+.idea/
+*.iml
+.m2-local/
+.temper/
+__pycache__/
+.DS_Store

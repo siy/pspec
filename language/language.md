@@ -1,0 +1,167 @@
+# The language of Process Specifications
+
+Language version 1.0-pre.1. Everything here may still change; a file states the version it is written in.
+
+A Process Specification (PS) is a Markdown file that says what a business process does, completely enough that nobody
+has to guess: what starts it, what it needs, which steps it takes, how each can fail, and what is undone when one does.
+A person reads it as a document. A tool reads the same file, checks it, and works out what follows from it.
+
+Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corpus/issue-invoice.md),
+[reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md).
+
+## 1. Three ideas
+
+**Order comes from facts.** A step says which facts it takes and gives. A step runs after the steps that give what it
+takes, and two steps with no fact between them may run at the same time. The order of the headings means nothing. When
+only an effect requires an order, the earlier step gives a fact and the later one lists it under `needs`.
+
+**Undo comes from the contract.** Each call that changes something names the call that undoes it, or says that it cannot
+be undone. Nobody writes recovery steps.
+
+**What is not said is asked, not assumed.** Defaults exist only where forgetting is safe. A missing effect, failure or
+time zone is a question to the author.
+
+## 2. Lines
+
+1. **Normative lines** are `- key: value` items under a heading that allows that key, and tables. Everything else is
+   commentary: it is for people, and no tool reads it.
+2. **A `- word:` line is always an item.** An indented line that does not continue a value is commentary.
+3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
+   `mechanism`, `carries`, `from`) stays on one line.
+4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
+5. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
+
+## 3. Frontmatter
+
+Flat `key: value` lines: `ps` (language version), `kind`, `state`, `origin`, `confirmed-by`, `driver`, `guarantees`. The
+first four are required, in a draft too.
+
+| `kind` | Body |
+|---|---|
+| `use case` | the sections of section 4 |
+| `workflow` | the same, or `## States` and `## Transitions` |
+| `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
+
+`state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
+unknown section or key, a missing frontmatter key. Anything else is an open question.
+
+## 4. Sections and keys
+
+Sections stand in this order; one with nothing to say is left out.
+
+| `##` section | Items | Keys and forms |
+|---|---|---|
+| Trigger | attributes | `started by`, `gives`, `aspect: <Name> gives <Name>` |
+| Input | one per field; `### Each <Item> of <field>` for list fields | `- field: <type>, required\|optional[, <check>, ...] becomes <Fact or Fact.field>`; or `- fact: <Name>` |
+| On invalid input | attributes | `fails with`, `problems reported` |
+| Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>` |
+| Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
+| Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `handle`, `permission` |
+| Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
+| Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
+| Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
+| Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
+| Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
+| Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
+| Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
+
+**Defaults:** `runs when: always`, `if it fails: the process fails`, `needs` nothing, `for: the process`, `when: always`,
+`driver:` the one in the frontmatter.
+
+## 5. Words
+
+| Word | Means |
+|---|---|
+| fact | something the process knows: given by the request, by a rule, or by a call |
+| handle | a fact nobody looks inside; having it is what counts (`EligibleCustomer`) |
+| permission | a fact that a rule grants, or refuses with a failure |
+| adapter | a system outside the process that the company provides; its calls are listed under it |
+| company rule | a decision the company makes in its own way; the spec fixes only its results for the examples |
+| call | one operation of an adapter or a company rule |
+| effect | whether a call changes something outside the process: `none` or `changes` |
+| inverse | the call that undoes a change |
+| replaces, restores | this call uses up a fact that was in place; this inverse puts it back |
+| at most once per | repeating the call with the same facts has no second effect |
+| invariant | something that must hold |
+| exclusive table | exactly one row fits |
+| first-match table | the first row that fits, from the top, decides |
+| reconciliation | the call that records what could not be undone, for a person to finish. It takes `Unfinished`, a built-in fact: what failed, and every change still in place |
+
+## 6. Failing and undoing
+
+**A call states its failures.** `can fail with: none` is a promise that it does not fail. A reported failure means its
+change is not in place.
+
+**A step without `if it fails` fails the process** when it fails. `if it fails: try <step>` runs another step instead,
+one that has `runs when: as fallback`; the failure then goes no further.
+
+**When the process fails, the changes in place are undone**, by position in the step order, latest first, each by its
+`inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
+too. The calls of a transaction happen together or not at all, and are undone by the transaction's inverse.
+
+**Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
+
+**Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
+can have, is not in it.
+
+## 7. Values
+
+**Input checks.** `else <Problem>` names the problem that is reported when a check fails, and covers every check since the
+previous `else`:
+
+    - number: whole number, required else SeatNumberMissing, at least 1 else SeatNumberNotPositive becomes SeatLocation.number
+
+In a final spec every check has one; only `text, optional` has nothing to fail. A rule across several input fields is an
+invariant with `- else: problem <Problem>`. An invariant over the request alone must have an `else`. One that uses a later
+fact cannot be a problem of the input; it says `fails with`. An invariant with no `else` never refuses a request: the rules
+and calls are tested against it. An invariant is named after what must hold (`TotalsAddUp`).
+
+**Expressions** are in backticks: `count of`, `sum of`, `min of`, `max of`, `any of`, `all of`, `min(a, b)`, `max(a, b)`,
+`position of X`, `X where f is over v`, numbers with a unit (`0.00 EUR`), text in double quotes.
+
+**Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
+`X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,
+`<List> [in place] grouped by <field>, ...`.
+
+**Rounding** is always stated: `exact`, or `rounded` with `half up`, `half even`, `up` or `down`, then `to <n>`
+(`rounded half up to 0.01`). `half up` and `up` round away from zero, `down` towards zero.
+
+**Versions of a rule** are chosen by a business date: `chosen by` names a fact or field of type `date`, never the clock.
+
+**Time:**
+
+| Type | Means | Literal |
+|---|---|---|
+| `date` | a calendar date, no time, no zone | `2026-03-01` |
+| `date and time in <zone>` | a point in time, read on the clock of `<zone>` | `2026-03-01T14:30:00Z` |
+| `time of day` | a wall-clock time, no date, no zone | `18:00` |
+| `zone` | a time zone | `"Europe/Madrid"` |
+| `duration` | a length of time | `24 hours`, `7 days` |
+
+`<zone>` is `UTC`, a zone name in quotes, or a fact, field or named value of type `zone`. Points in time compare as
+instants, whatever their zones. `day of X in <zone>`, `time of X in <zone>` and `weekday of X in <zone>` read a point in
+time on a clock; `weekday of` a `date` needs no zone. `days between A and B` counts calendar days, and is negative when `B`
+is earlier. Days, weeks, months and years added to a `date` are calendar units (a day past the end of a month becomes its
+last day); added to a point in time, a day is 24 hours.
+
+**Configured values.** `- BusinessZone: zone, configured` is supplied by whoever runs the application. The spec gives its
+type and never a value.
+
+## 8. Guarantees files
+
+Calls and facts that several processes share are declared once, in `<Name>.guarantees.md`. A spec names the file in its
+frontmatter (`guarantees: Shop`), uses what it declares, and never declares it again. Example:
+[Shop](corpus/Shop.guarantees.md).
+
+`## Entries` holds the promises of the shared systems. Each `### <Entry>` has `- operations:`, `- guarantee:` and
+`- mechanism:`, its invariants as `####` headings, and `#### Under failure` with a line for each of eight cases:
+`process crash:`, `node loss:`, `network partition:`, `message loss:`, `message duplication:`, `message reordering:`,
+`clock skew:`, `storage unavailable:`. Where a case cannot occur, the line says `does not apply: <why>`. `guarantee` and
+`mechanism` are prose that no tool checks.
+
+## 9. Versions of the language
+
+`ps` in the frontmatter names the version a file is written in, so a new version never breaks an old file. A major version
+changes how specs are written. A minor version changes one element incompatibly. A patch is compatible. Something that goes
+away is first warned about in a released patch, and refused only in a later minor version. This is the language's own
+policy, not semantic versioning.

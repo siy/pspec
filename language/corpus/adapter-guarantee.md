@@ -1,0 +1,16 @@
+---
+ps: 1.0-pre.1
+kind: use case
+state: final
+origin: authored
+---
+# Probe
+
+A promise about one adapter: after two calls, a third with the same facts must succeed.
+
+## Adapter guarantees
+### a held and paid seat can always be confirmed
+- after: ReservationStore.claim, PaymentProvider.authorize
+- calling: ReservationStore.confirm
+- with the same: SeatHold, PaymentAuthorization
+- must: succeed

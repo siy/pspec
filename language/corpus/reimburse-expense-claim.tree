@@ -1,0 +1,51 @@
+Reimburse expense claim
+├─ check the input: trip destination, receipts, lines                       ✗ InvalidInput
+│  └─ each expense line: date, category, units, amount, currency
+├─ for each expense line
+│  ├─ at the same time:
+│  │  ├─ in this order:
+│  │  │  ├─ classify currency  ("RUR": local, not "RUR": foreign)
+│  │  │  ├─ one of these:
+│  │  │  │  ├─ use par rate  (if currency kind is local; by rule par
+│  │  │  │  │    rate)
+│  │  │  │  └─ find stored rate  (if currency kind is foreign)              ✗ RateNotStored
+│  │  │  │     └─ if that fails, instead:
+│  │  │  │        └─ fetch official rate                                    ✗ RateNotPublished, RateUnavailable
+│  │  │  │           └─ if that fails, instead:
+│  │  │  │              └─ fetch previous rate                              ✗ RateUnavailable
+│  │  │  └─ convert line  (by rule line in rur) ────┐
+│  │  └─ limit line  (by rule reimbursement limit) ─┤
+│  │                                                └─ gives line amount in rur, line cap
+│  └─ assess line  (by rule line assessment)
+├─ at the same time:
+│  ├─ in this order:
+│  │  ├─ total claim  (by rule claim summation)
+│  │  ├─ at the same time:
+│  │  │  ├─ decide route ─────────────────────────────────────────────┐
+│  │  │  └─ in this order:                                            │
+│  │  │     ├─ save claim                                             │     ✗ ClaimNotSaved
+│  │  │     │  └─ only if: excess at most reimbursable                │     ✗ ClaimTooLarge
+│  │  │     └─ at the same time:                                      │
+│  │  │        ├─ save claim lines ────────────────────────────────┐  │     ✗ ClaimNotSaved
+│  │  │        │  └─ when it fails, undo archive receipts if done  │  │
+│  │  │        └─ archive receipts ────────────────────────────────┤  │     ✗ ReceiptsNotArchived
+│  │  │           └─ when it fails, undo store claim               │  │
+│  │  │                                                            └──┤
+│  │  │                                                               └─ gives approval route, saved claim, claim lines saved, receipts archived
+│  │  └─ one of these: ──────────────────────────────────────────────────┐
+│  │     ├─ in this order:                                               │
+│  │     │  ├─ schedule payout  (if approval route is automatic; cannot  │  ✗ PayoutNotScheduled
+│  │     │  │    be undone)                                              │
+│  │     │  │  └─ when it fails, undo in this order: archive receipts,   │
+│  │     │  │       store claim                                          │
+│  │     │  └─ mark claim scheduled  (if approval route is automatic;    │  ✗ ClaimNotMarked
+│  │     │       cannot be undone)                                       │
+│  │     │     └─ when it fails, nothing is undone; what was done is     │
+│  │     │          recorded for a person                                │
+│  │     └─ request approval  (if approval route is manager; cannot be   │  ✗ ApprovalNotRequested
+│  │          undone)                                                    │
+│  │        └─ when it fails, undo in this order: archive receipts,      │
+│  │             store claim                                             │
+│  └─ list excess lines  (by rule excess selection) ─────────────────────┤
+│                                                                        └─ gives claim totals, excess lines, approval route, saved claim
+└─ result: reimbursement decision

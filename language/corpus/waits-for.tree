@@ -1,0 +1,11 @@
+Pack order
+├─ at the same time:
+│  ├─ each as soon as it can:
+│  │  ├─ weigh                                 ✗ ScaleBroken
+│  │  ├─ wrap
+│  │  ├─ label  (waits for: weigh) ──────┐     ✗ PrinterEmpty
+│  │  └─ seal  (waits for: weigh, wrap) ─┤
+│  │                                     └──┐
+│  └─ check address ────────────────────────┤  ✗ AddressUnknown
+│                                           └─ gives label, sealed, address
+└─ dispatch  (cannot be undone)

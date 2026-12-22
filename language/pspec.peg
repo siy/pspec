@@ -1,0 +1,327 @@
+# The grammar of Process Specifications, language version 1.0-pre.1. The language is described in language.md.
+# Line structure lives in tokens: every line-start token begins with '\n' and absorbs blank lines before it.
+# Regions between `# vocabulary:` and `# end:` are generated from vocabulary.tsv by vocabulary.py; edit the table.
+# The reader puts '\n' before and after the text. Operators are ASCII only.
+# Section order is fixed; keys are closed per heading; a key outside its heading is a syntax error.
+
+Document     <- Frontmatter Title Para* Body EOF
+Body         <- WorkflowStates / GuaranteesBody / UseCaseBody
+GuaranteesBody <- Facts Contract? Entries
+UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants? Steps? Undo?
+WorkflowStates <- States Transitions?
+
+# ---- frontmatter: flat key: value, key set checked by the runner
+Frontmatter  <- FmFence FmEntry* FmFence
+FmEntry      <- NL0 Name Minus? Name? Colon Text
+
+Title        <- H1 Text
+Para         <- (NL0 / NL1) Text
+
+# ---- use-case sections
+Trigger      <- SecTrigger Para* TriggerKey+
+Input        <- SecInput Para* (InputFact / FieldDecl Para*)+ NestedInput*
+NestedInput  <- HEach Name KwOf Name Para* (FieldDecl Para*)+
+FieldDecl    <- Item0 Name Colon FieldType Problem? Comma NL1? Presence Problem? (Comma NL1? Constraint Problem?)* KwBecomes Path
+Problem      <- KwElse Name
+FieldType    <- (!Comma !KwElse !LineStart InlineTok)+
+Presence     <- KwRequired / KwOptional
+Constraint   <- (!KwBecomes !KwElse !Comma !LineStart InlineTok)+
+OnInvalid    <- SecOnInvalidInput Para* OnInvalidKey+
+Output       <- SecOutput Para* OutputFact (Item0 Name Colon Path Para*)*
+Failures     <- SecFailures Para* (Item0 Name (Colon KwCarries Text)? Para*)+
+Facts        <- SecFacts Para* (FactDecl Para* CaseItem*)+
+FactDecl     <- Item0 Name Colon FactType
+FactType     <- KwValue Text / KwRecord KwOf FieldSpec (Comma NL1? FieldSpec)* / KwHandle / KwPermission / KwList KwOf Name / KwChoice KwOf ChoiceCase (Comma ChoiceCase)*
+FieldSpec    <- Name (!Comma !LineStart InlineTok)+
+ChoiceCase   <- (!Comma InlineTok)+
+CaseItem     <- Item1 (!Colon InlineTok)+ Colon Text Para*
+NamedValues  <- SecNamedValues Para* (Item0 Name Colon Text Para*)+
+
+# ---- rules
+Rules        <- SecRules Para* Rule+
+Rule         <- H3 Name Para* RuleKey* Formula* Para* Table? Para* Version* Examples?
+Formula      <- Item0 Name Colon Code Comma Rounding Para*
+Rounding     <- KwExact / KwRounded (KwHalf (KwUp / KwEven) / KwUp / KwDown) KwTo Number
+Version      <- HValid Text Para* Formula* Table Para*
+Examples     <- HExamples4 Para* Table Para*
+Table        <- Row Row+
+
+# ---- contract
+Contract     <- SecContract Para* ContractKey* Container+
+Container    <- (HAdapter / HCompanyRule) Name Para* Leaf+ / HTransaction Name Para* TransactionOf TransactionInverse
+Leaf         <- H4 Name Para* LeafKey+ Para* LeafExamples?
+Inverse      <- KwCannot KwBe KwUndone / SpecRef
+LeafExamples <- HExamples5 Para* Table Para*
+AdapterGuar  <- SecAdapterGuarantees Para* (H3 Text Para* GuarKey+)+
+
+# ---- invariants
+Invariants   <- SecInvariants Para* (H3 Name Para* InvKey+)+
+Scope        <- KwThe KwProcess / KwEach Name KwOf Name / Name (KwIn Name)? KwGrouped KwBy PathList
+Condition    <- Test (KwAnd Test)*
+Test         <- Code / Path KwIs KwNot? Name (KwOr Name)*
+
+# ---- steps
+Steps        <- SecSteps Para* (Step / Repetition)+
+Repetition   <- HForEach Name KwOf Name Comma KwCollected KwAs Name Para* (H4 Name Para* StepKey+)+
+Step         <- H3 Name Para* StepKey+
+RunsWhen     <- KwAlways / KwAs KwFallback / Condition
+IfFails      <- KwTry Name / KwThe KwProcess KwFails Text
+
+# ---- undo, states
+Undo         <- SecUndo Para* UndoKey+
+States       <- SecStates Para* (Item0 Name Para*)+
+Transitions  <- SecTransitions Para* (Item0 SpecRef Colon Name KwTo Name Para*)+
+
+# ---- guarantees file: entries, each with its invariants and its behaviour under the eight failure modes
+Entries      <- SecEntries Para* Entry+
+Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)* UnderFailure?
+UnderFailure <- HUnderFailure Para* (FailureMode Text Para*)+
+
+# ---- the keys of each heading, one rule per heading
+# vocabulary: keys
+TriggerKey   <- (KStartedBy Text / KGives NameList / KAspect Name KwGives Name) Para*
+InputFact    <- (KFact Name) Para*
+OnInvalidKey <- (KFailsWith Name / KProblemsReported Text) Para*
+OutputFact   <- (KFact Name) Para*
+RuleKey      <- (KKind Text / KGives Name / KChosenBy Path / KDriver Name / KFrom Text) Para*
+ContractKey  <- (KReconciliation Path / KReliesOn NameList) Para*
+LeafKey      <- (KTakes PathList / KGives Name / KCanFailWith (KwNone / NameList) / KEffect (KwNone / KwChanges)
+              / KInverse Inverse / KReplaces Name / KRestores Name / KAtMostOncePer PathList / KDriver Name) Para*
+TransactionOf <- (KOf PathList) Para*
+TransactionInverse <- (KInverse Path) Para*
+GuarKey      <- (KAfter PathList / KCalling Path / KWithTheSame NameList / KMust Text) Para*
+InvKey       <- (KFor Scope / KWhen Condition / KMustHold Condition
+              / KElse (KwFails KwWith Name / KwProblem Name)) Para*
+StepKey      <- (KRunsWhen RunsWhen / KDoes SpecRef / KNeeds NameList / KIfItFails IfFails
+              / KMustFollow NameList) Para*
+UndoKey      <- (KInverse Inverse / KAtMostOncePer PathList) Para*
+EntryKey     <- (KOperations PathList / KGuarantee Text / KMechanism Text) Para*
+FailureMode  <- KProcessCrash / KNodeLoss / KNetworkPartition / KMessageLoss / KMessageDuplication
+              / KMessageReordering / KClockSkew / KStorageUnavailable
+# end: keys
+
+# ---- shared value pieces
+SpecRef      <- Name (Minus Name)+ / Path
+Path         <- Name (Dot Name)*
+NameList     <- Name (Comma NL1? Name)*
+PathList     <- Path (Comma NL1? Path)*
+Name         <- Word / Kw
+Row          <- RowStart Cell (Pipe Cell)*
+Cell         <- (CodeSpan / CellTok)*
+Text         <- (CodeSpan / ProseTok)*
+CodeSpan     <- Tick (!Tick AnyTok)* Tick
+
+# ---- expressions (inside backticks only)
+Code         <- Tick Expr Tick
+Expr         <- Sum (CmpOp Sum)?
+Sum          <- Prod ((Plus / Minus) Prod)*
+Prod         <- Unary ((Star / Slash) Unary)*
+Unary        <- Agg / KwMin LParen Expr (Comma Expr)* RParen / KwMax LParen Expr (Comma Expr)* RParen
+              / KwDay KwOf Path KwIn ZoneRef / KwWeekday KwOf Path (KwIn ZoneRef)? / KwTime KwOf Path KwIn ZoneRef
+              / KwDays KwBetween DateOperand KwAnd DateOperand
+              / KwPosition KwOf Name
+              / Atom (KwWhere Name KwIs KwOver Atom)?
+DateOperand  <- KwDay KwOf Path KwIn ZoneRef / Path
+Agg          <- (KwCount / KwSum / KwMin / KwMax / KwAny / KwAll) KwOf Path
+Atom         <- TimeOfDay / Number (Word / KwDay / KwDays)? / String / Path / LParen Expr RParen
+ZoneRef      <- String / Path
+CmpOp        <- Le / Ge / Ne / Lt / Gt / Eq
+
+# ---- token choice lists (all %parser)
+# vocabulary: choices
+Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries / KwValue / KwRecord / KwHandle
+              / KwList / KwChoice / KwPermission / KwExact / KwRounded / KwHalf / KwEven / KwUp / KwDown / KwTo
+              / KwElse / KwNone / KwChanges / KwCannot / KwBe / KwUndone / KwThe / KwProcess / KwEach / KwGrouped
+              / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwMin / KwMax
+              / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday / KwTime / KwBetween / KwPosition
+              / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
+Op           <- Colon / Comma / Dot / Plus / Minus / Star / Slash / LParen / RParen / Le / Ge / Ne / Lt / Gt / Eq
+# end: choices
+InlineTok    <- Word / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
+CellTok      <- Word / TimeOfDay / Number / String / Op / Punct / Kw / Any
+ProseTok     <- CellTok / Pipe
+AnyTok       <- ProseTok / Tick
+LineStart    <- NL0 / NL1
+%parser Kw
+%parser Op
+%parser InlineTok
+%parser CellTok
+%parser ProseTok
+%parser AnyTok
+%parser LineStart
+%parser Name
+%parser CmpOp
+%parser Path
+%parser Presence
+%parser Rounding
+%parser FailureMode
+
+# ---- line-start tokens (lexer). Blank lines before a marker are absorbed by the marker.
+FmFence        <- < '\n' ([ \t]* '\n')* '---' >
+# vocabulary: line starts
+H1                   <- < '\n' ([ \t]* '\n')* '# ' >
+H3                   <- < '\n' ([ \t]* '\n')* '### ' >
+H4                   <- < '\n' ([ \t]* '\n')* '#### ' >
+HAdapter             <- < '\n' ([ \t]* '\n')* '### Adapter ' >
+HCompanyRule         <- < '\n' ([ \t]* '\n')* '### Company rule ' >
+HTransaction         <- < '\n' ([ \t]* '\n')* '### Transaction ' >
+HEach                <- < '\n' ([ \t]* '\n')* '### Each ' >
+HForEach             <- < '\n' ([ \t]* '\n')* '### For each ' >
+HValid               <- < '\n' ([ \t]* '\n')* '#### valid ' >
+HExamples4           <- < '\n' ([ \t]* '\n')* '#### Examples' >
+HExamples5           <- < '\n' ([ \t]* '\n')* '##### Examples' >
+HUnderFailure        <- < '\n' ([ \t]* '\n')* '#### Under failure' >
+SecTrigger           <- < '\n' ([ \t]* '\n')* '## Trigger' >
+SecInput             <- < '\n' ([ \t]* '\n')* '## Input' >
+SecOnInvalidInput    <- < '\n' ([ \t]* '\n')* '## On invalid input' >
+SecOutput            <- < '\n' ([ \t]* '\n')* '## Output' >
+SecFailures          <- < '\n' ([ \t]* '\n')* '## Failures' >
+SecFacts             <- < '\n' ([ \t]* '\n')* '## Facts' >
+SecNamedValues       <- < '\n' ([ \t]* '\n')* '## Named values' >
+SecRules             <- < '\n' ([ \t]* '\n')* '## Rules' >
+SecContract          <- < '\n' ([ \t]* '\n')* '## Contract' >
+SecAdapterGuarantees <- < '\n' ([ \t]* '\n')* '## Adapter guarantees' >
+SecInvariants        <- < '\n' ([ \t]* '\n')* '## Invariants' >
+SecSteps             <- < '\n' ([ \t]* '\n')* '## Steps' >
+SecUndo              <- < '\n' ([ \t]* '\n')* '## Undo' >
+SecStates            <- < '\n' ([ \t]* '\n')* '## States' >
+SecTransitions       <- < '\n' ([ \t]* '\n')* '## Transitions' >
+SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
+KStartedBy           <- < '\n' ([ \t]* '\n')* '- started by:' >
+KGives               <- < '\n' ([ \t]* '\n')* '- gives:' >
+KAspect              <- < '\n' ([ \t]* '\n')* '- aspect:' >
+KFact                <- < '\n' ([ \t]* '\n')* '- fact:' >
+KFailsWith           <- < '\n' ([ \t]* '\n')* '- fails with:' >
+KProblemsReported    <- < '\n' ([ \t]* '\n')* '- problems reported:' >
+KKind                <- < '\n' ([ \t]* '\n')* '- kind:' >
+KChosenBy            <- < '\n' ([ \t]* '\n')* '- chosen by:' >
+KDriver              <- < '\n' ([ \t]* '\n')* '- driver:' >
+KFrom                <- < '\n' ([ \t]* '\n')* '- from:' >
+KReconciliation      <- < '\n' ([ \t]* '\n')* '- reconciliation:' >
+KReliesOn            <- < '\n' ([ \t]* '\n')* '- relies on:' >
+KTakes               <- < '\n' ([ \t]* '\n')* '- takes:' >
+KCanFailWith         <- < '\n' ([ \t]* '\n')* '- can fail with:' >
+KEffect              <- < '\n' ([ \t]* '\n')* '- effect:' >
+KInverse             <- < '\n' ([ \t]* '\n')* '- inverse:' >
+KReplaces            <- < '\n' ([ \t]* '\n')* '- replaces:' >
+KRestores            <- < '\n' ([ \t]* '\n')* '- restores:' >
+KAtMostOncePer       <- < '\n' ([ \t]* '\n')* '- at most once per:' >
+KOf                  <- < '\n' ([ \t]* '\n')* '- of:' >
+KAfter               <- < '\n' ([ \t]* '\n')* '- after:' >
+KCalling             <- < '\n' ([ \t]* '\n')* '- calling:' >
+KWithTheSame         <- < '\n' ([ \t]* '\n')* '- with the same:' >
+KMust                <- < '\n' ([ \t]* '\n')* '- must:' >
+KFor                 <- < '\n' ([ \t]* '\n')* '- for:' >
+KWhen                <- < '\n' ([ \t]* '\n')* '- when:' >
+KMustHold            <- < '\n' ([ \t]* '\n')* '- must hold:' >
+KElse                <- < '\n' ([ \t]* '\n')* '- else:' >
+KRunsWhen            <- < '\n' ([ \t]* '\n')* '- runs when:' >
+KDoes                <- < '\n' ([ \t]* '\n')* '- does:' >
+KNeeds               <- < '\n' ([ \t]* '\n')* '- needs:' >
+KIfItFails           <- < '\n' ([ \t]* '\n')* '- if it fails:' >
+KMustFollow          <- < '\n' ([ \t]* '\n')* '- must follow:' >
+KOperations          <- < '\n' ([ \t]* '\n')* '- operations:' >
+KGuarantee           <- < '\n' ([ \t]* '\n')* '- guarantee:' >
+KMechanism           <- < '\n' ([ \t]* '\n')* '- mechanism:' >
+KProcessCrash        <- < '\n' ([ \t]* '\n')* '- process crash:' >
+KNodeLoss            <- < '\n' ([ \t]* '\n')* '- node loss:' >
+KNetworkPartition    <- < '\n' ([ \t]* '\n')* '- network partition:' >
+KMessageLoss         <- < '\n' ([ \t]* '\n')* '- message loss:' >
+KMessageDuplication  <- < '\n' ([ \t]* '\n')* '- message duplication:' >
+KMessageReordering   <- < '\n' ([ \t]* '\n')* '- message reordering:' >
+KClockSkew           <- < '\n' ([ \t]* '\n')* '- clock skew:' >
+KStorageUnavailable  <- < '\n' ([ \t]* '\n')* '- storage unavailable:' >
+# end: line starts
+Item0          <- < '\n' ([ \t]* '\n')* '- ' >
+Item1          <- < '\n' ([ \t]* '\n')* [ \t]+ '- ' >
+RowStart       <- < '\n' ([ \t]* '\n')* [ \t]* '|' >
+NL1            <- < '\n' ([ \t]* '\n')* [ \t]+ >
+NL0            <- < '\n' ([ \t]* '\n')* >
+EOF            <- !.
+
+# ---- in-line tokens
+# vocabulary: words
+KwGives <- 'gives'
+KwOf <- 'of'
+KwBecomes <- 'becomes'
+KwRequired <- 'required'
+KwOptional <- 'optional'
+KwCarries <- 'carries'
+KwValue <- 'value'
+KwRecord <- 'record'
+KwHandle <- 'handle'
+KwList <- 'list'
+KwChoice <- 'choice'
+KwPermission <- 'permission'
+KwExact <- 'exact'
+KwRounded <- 'rounded'
+KwHalf <- 'half'
+KwEven <- 'even'
+KwUp <- 'up'
+KwDown <- 'down'
+KwTo <- 'to'
+KwElse <- 'else'
+KwNone <- 'none'
+KwChanges <- 'changes'
+KwCannot <- 'cannot'
+KwBe <- 'be'
+KwUndone <- 'undone'
+KwThe <- 'the'
+KwProcess <- 'process'
+KwEach <- 'each'
+KwGrouped <- 'grouped'
+KwBy <- 'by'
+KwIs <- 'is'
+KwFails <- 'fails'
+KwWith <- 'with'
+KwCollected <- 'collected'
+KwAs <- 'as'
+KwAlways <- 'always'
+KwFallback <- 'fallback'
+KwTry <- 'try'
+KwMin <- 'min'
+KwMax <- 'max'
+KwCount <- 'count'
+KwSum <- 'sum'
+KwAny <- 'any'
+KwAll <- 'all'
+KwDay <- 'day'
+KwDays <- 'days'
+KwWeekday <- 'weekday'
+KwTime <- 'time'
+KwBetween <- 'between'
+KwPosition <- 'position'
+KwProblem <- 'problem'
+KwWhere <- 'where'
+KwOver <- 'over'
+KwIn <- 'in'
+KwAnd <- 'and'
+KwOr <- 'or'
+KwNot <- 'not'
+# end: words
+Word         <- < [A-Za-z_][A-Za-z0-9_]* >
+TimeOfDay    <- < [0-9][0-9] ':' [0-9][0-9] >
+Number       <- < [0-9]+ ('.' [0-9]+)? ('%')? >
+String       <- < '"' [^"\n]* '"' >
+# vocabulary: operators
+Colon        <- ':'
+Comma        <- ','
+Dot          <- '.'
+Plus         <- '+'
+Minus        <- '-'
+Star         <- '*'
+Slash        <- '/'
+LParen       <- '('
+RParen       <- ')'
+Le           <- '<='
+Ge           <- '>='
+Ne           <- '!='
+Lt           <- '<'
+Gt           <- '>'
+Eq           <- '='
+# end: operators
+Pipe         <- '|'
+Tick         <- '`'
+Punct        <- [;!?'#&]
+Any          <- [^\n]
+%whitespace  <- [ \t]*

@@ -1,0 +1,8 @@
+Rent bike
+├─ check the input: member, dock    ✗ InvalidInput
+├─ find tier                        ✗ UnknownMember
+├─ price deposit  (basic: 50.00 EUR, gold: 0.00 EUR)
+├─ hold deposit                     ✗ DepositDeclined
+├─ unlock bike  (cannot be undone)  ✗ NoBikeAvailable
+│  └─ when it fails, undo hold deposit
+└─ result: rental

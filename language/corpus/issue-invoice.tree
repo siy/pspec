@@ -1,0 +1,18 @@
+Issue invoice
+├─ check the input: buyer, buyer kind, buyer country, buyer vat number,  ✗ InvalidInput
+│    invoice date, lines
+│  └─ each invoice line: description, category, quantity, unit price
+├─ one of these:
+│  ├─ check vat number  (if vat number is present)                       ✗ RegistryUnavailable
+│  └─ assume no vat number  (if vat number is missing; by rule no vat
+│       number)
+├─ for each invoice line
+│  ├─ at the same time:
+│  │  ├─ discount line ─────────────────┐
+│  │  └─ rate line  (by rule vat rate) ─┤
+│  │                                    └─ gives line discount, line vat treatment
+│  └─ price line  (by rule line amounts)
+├─ total invoice  (by rule invoice summation)
+├─ check vat number requirement  (by rule buyer vat number requirement)  ✗ MissingBuyerVatNumber
+├─ save invoice  (cannot be undone)                                      ✗ InvoiceNotSaved
+└─ result: issued invoice
