@@ -1,0 +1,45 @@
+package org.pragmatica.pspec.refusal;
+
+/// What can be wrong with a specification. The code is stable: tools and people may refer to it.
+public enum Fault {
+    SYNTAX("PS001", Reach.FILE),
+    OPERATOR("PS002", Reach.FILE),
+    FRONTMATTER("PS003", Reach.FILE),
+    ZONE("PS101", Reach.CONTENT),
+    CONFIGURED_VALUE("PS102", Reach.CONTENT),
+    PROBLEM_NAME("PS103", Reach.CONTENT),
+    MUST_FOLLOW("PS104", Reach.CONTENT),
+    RULE_DATE("PS105", Reach.CONTENT),
+    REDECLARED("PS106", Reach.CONTENT),
+    CALL_INCOMPLETE("PS107", Reach.CONTENT),
+    FAILURE_MODE("PS108", Reach.CONTENT),
+    INPUT_RULE("PS109", Reach.CONTENT),
+    FAILURES_LIST("PS110", Reach.CONTENT),
+    OUTPUT_SOURCE("PS111", Reach.CONTENT),
+    GUARANTEES_FILE("PS201", Reach.ORDER),
+    UNKNOWN_ACTION("PS202", Reach.ORDER),
+    UNKNOWN_FACT("PS203", Reach.ORDER),
+    UNKNOWN_STEP("PS204", Reach.ORDER),
+    UNKNOWN_INVERSE("PS205", Reach.ORDER),
+    DUPLICATE_STEP("PS206", Reach.ORDER),
+    CYCLE("PS207", Reach.ORDER);
+    /// How far a fault goes. A fault of the file refuses any specification. A fault of the content refuses a final one
+    /// and is an open question of a draft. A fault that hides the order of the steps also leaves a draft without a tree.
+    public enum Reach {
+        FILE,
+        CONTENT,
+        ORDER
+    }
+    private final String code;
+    private final Reach reach;
+    Fault(String code, Reach reach) {
+        this.code = code;
+        this.reach = reach;
+    }
+    public String code() {
+        return code;
+    }
+    public Reach reach() {
+        return reach;
+    }
+}
