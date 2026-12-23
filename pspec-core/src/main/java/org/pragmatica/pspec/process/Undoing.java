@@ -146,34 +146,60 @@ record Undoing(Step failed,
 
         return Undo.Reversal.reversal(step.transaction().or(step.name()),
                                       together(step).stream().anyMatch(other -> isDoneBy(other, failed)),
-                                      removers(step).filter(remover -> !hasRemoved(remover, step))
-                                              .map(Undoing::shown)
-                                              .distinct()
-                                              .toList(),
+                                      unlessDone(step),
                                       inverse.isPresent(),
                                       inverse.map(Call::failures).or(List.of()));
     }
 
     /// Certainly replaced for good.
     private boolean isGone(Step step) {
-        return removers(step).anyMatch(remover -> hasRemoved(remover, step));
+        return removals(step).anyMatch(steps -> steps.stream()
+                                                     .allMatch(one -> hasRun(one, step)));
+    }
+
+    /// What is certain, or follows from another step of the same removal, need not be said. Nor need a removal of which
+    /// a part is enough.
+    private List<List<String>> unlessDone(Step step) {
+        var all = removals(step).map(steps -> open(steps, step)).distinct().toList();
+
+        return all.stream()
+                  .filter(steps -> all.stream()
+                                      .noneMatch(other -> other != steps && steps.containsAll(other)))
+                  .toList();
+    }
+
+    private List<String> open(List<Step> steps, Step removed) {
+        return steps.stream()
+                    .filter(one -> !hasRun(one, removed)
+                                   && steps.stream()
+                                           .noneMatch(other -> other != one && isDoneBy(one, other)))
+                    .map(Undoing::shown)
+                    .distinct()
+                    .toList();
     }
 
     /// For the item that fails this may be certain, and still not for the others.
-    private boolean hasRemoved(Step remover, Step step) {
-        return isDoneBy(remover, failed) && repeatsOf(remover).stream()
-                                                     .filter(Repeat::own)
-                                                     .allMatch(repeatsOf(step)::contains);
+    private boolean hasRun(Step one, Step removed) {
+        return isDoneBy(one, failed) && repeatsOf(one).stream()
+                                                 .filter(Repeat::own)
+                                                 .allMatch(repeatsOf(removed)::contains);
     }
 
-    /// The steps that take this change out of place for good: those that replaced it and do not restore it, and those
-    /// that do the same to a step that would have restored it. One that cannot be undone stops the undo anyway.
-    private Stream<Step> removers(Step step) {
+    /// The ways in which this change goes out of place for good, each with the steps that must all have run: one that
+    /// replaced it and does not restore it, or one that would restore it with what takes that one out of place. One that
+    /// cannot be undone stops the undo anyway.
+    private Stream<List<Step>> removals(Step step) {
         return possible.stream()
                        .filter(other -> !other.isIrreversible() && replaces(other, step))
                        .flatMap(other -> restores(other, step)
-                                         ? removers(other)
-                                         : Stream.of(other));
+                                         ? removals(other).map(more -> with(other, more))
+                                         : Stream.of(List.of(other)));
+    }
+
+    private static List<Step> with(Step first, List<Step> more) {
+        return Stream.concat(Stream.of(first),
+                             more.stream())
+                     .toList();
     }
 
     private static boolean replaces(Step later, Step step) {

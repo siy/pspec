@@ -109,6 +109,10 @@ one that has `runs when: as fallback`; the failure then goes no further.
 `inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
 too. The calls of a transaction happen together or not at all, and are undone by the transaction's inverse.
 
+**A change that was used up is not in place**, until the inverse of the step that used it up `restores` it. In
+[take a place](corpus/take-place.md) the place in the queue is gone only when the offer was accepted and also confirmed:
+a confirmed place is cancelled as a whole, while returning an offer gives the place in the queue back.
+
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
 **`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.

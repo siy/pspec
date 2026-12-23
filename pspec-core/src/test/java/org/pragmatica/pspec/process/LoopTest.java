@@ -247,7 +247,7 @@ class LoopTest {
         }
         var isDone = isDone(reversal.name(), item, done);
 
-        return reversal.unlessDone().stream().anyMatch(name -> (!name.contains(" of this ") || item == failedItem) && isDone(name, item, done)) ? Stream.empty()
+        return reversal.unlessDone().stream().anyMatch(way -> way.stream().allMatch(name -> (!name.contains(" of this ") || item == failedItem) && isDone(name, item, done))) ? Stream.empty()
                : isDone ? Stream.of(reversal.name() + " " + item)
                : reversal.certain() ? Stream.of("not done: " + reversal.name() + " " + item)
                : Stream.empty();
@@ -339,14 +339,9 @@ class LoopTest {
         var named = Level.level(name -> name, fact -> key + fact, fact -> key + fact, call -> key + call);
 
         process.calls().values().forEach(call -> calls.put(key + call.name(), named.renamed(call)));
-        var steps = process.order().steps();
-        var needed = steps.stream().flatMap(step -> step.change().stream()).flatMap(call -> call.replaces().stream()).collect(Collectors.toCollection(HashSet::new));
-
-        needed.addAll(steps.getLast().gives());
-        return steps.stream().map(step -> named.renamed(step, step.gives().stream().anyMatch(needed::contains) ? Option.none() : condition(key, random))).toList();
+        return process.order().steps().stream().map(step -> named.renamed(step, condition(key, random))).toList();
     }
 
-    /// Not for a step whose fact is used up later or collected: a process may not use up what it may not have.
     private static Option<Condition> condition(String key, Random random) {
         return random.nextInt(4) > 0 ? Option.none()
                : random.nextBoolean() ? Option.some(Condition.condition("Shared is " + kind(random), Set.of("Shared")))
