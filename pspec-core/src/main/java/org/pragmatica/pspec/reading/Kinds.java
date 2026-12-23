@@ -78,6 +78,69 @@ record Kinds(Names names, Map<String, String> named) {
         return ORDERED.contains(type) || Stream.of(AMOUNT_IN, CLOCK_IN, EXCHANGE_TO).anyMatch(type::startsWith);
     }
 
+    static boolean isAmount(String type) {
+        return type.startsWith(AMOUNT_IN);
+    }
+
+    static boolean isInstant(String type) {
+        return type.startsWith(CLOCK_IN);
+    }
+
+    /// The amount that an exchange rate leads to.
+    static Option<String> exchanged(String type) {
+        return type.startsWith(EXCHANGE_TO)
+               ? Option.some(AMOUNT_IN + type.substring(EXCHANGE_TO.length()))
+               : Option.none();
+    }
+
+    /// What a list holds; anything else stands for itself.
+    static String item(String type) {
+        return type.startsWith(LIST_OF)
+               ? type.substring(LIST_OF.length())
+               : type;
+    }
+
+    static Option<String> ofLiteral(Fields value) {
+        return Stream.of(value.text("number").map(number -> ofNumber(number,
+                                                                     value.text("unit").or(""))),
+                         value.text("text").map(_ -> "text"),
+                         value.text("date").map(_ -> "date"),
+                         value.text("time").map(_ -> "time of day"),
+                         value.text("instant").map(_ -> CLOCK_IN + "UTC"),
+                         value.text("weekday").map(_ -> "weekday"))
+                     .flatMap(Option::stream)
+                     .findFirst()
+                     .map(Option::some)
+                     .orElseGet(Option::none);
+    }
+
+    private static String ofNumber(String number, String unit) {
+        if (unit.isEmpty()) {
+            return WHOLE.matcher(number).matches()
+                   ? "whole number"
+                   : "decimal number";
+        }
+
+        return unit.equals("%")
+               ? "rate"
+               : TIMES.contains(unit)
+                 ? "duration"
+                 : AMOUNT_IN + unit;
+    }
+
+    /// A named value has its type before the comma, or is written without one.
+    Option<String> ofNamed(String name) {
+        var text = Option.option(named.get(name)).or("");
+
+        return names.literal(text)
+                    .fold(() -> plain(text.split(",") [0]),
+                          value -> value.text("fact")
+                                        .isPresent() || value.text("named")
+                                                             .isPresent()
+                                   ? Option.none()
+                                   : ofLiteral(value));
+    }
+
     /// The type behind a fact or a field, without the names on the way to it. Nothing, when a name on the way is not
     /// declared here, as with the output of another specification.
     Option<String> of(String path) {
@@ -87,7 +150,9 @@ record Kinds(Names names, Map<String, String> named) {
         for (int i = 1; i < parts.length; i++) {
             var field = parts[i];
 
-            type = type.flatMap(record -> field(record, field)).flatMap(this::plain);
+            type = type.flatMap(record -> plain(item(record)))
+                       .flatMap(record -> field(record, field))
+                       .flatMap(this::plain);
         }
 
         return type;
@@ -97,8 +162,9 @@ record Kinds(Names names, Map<String, String> named) {
     boolean isMissing(String path) {
         int dot = path.lastIndexOf('.');
 
-        return dot > 0 && of(path.substring(0, dot)).filter(record -> field(record,
-                                                                            path.substring(dot + 1)).isEmpty())
+        return dot > 0 && of(path.substring(0, dot)).flatMap(record -> plain(item(record)))
+                            .filter(record -> field(record,
+                                                    path.substring(dot + 1)).isEmpty())
                             .isPresent();
     }
 
@@ -128,7 +194,7 @@ record Kinds(Names names, Map<String, String> named) {
                      .toList();
     }
 
-    private static Option<String> field(String record, String name) {
+    static Option<String> field(String record, String name) {
         return Option.from(fields(record).stream()
                                  .filter(field -> field.startsWith(name + " "))
                                  .map(field -> field.substring(name.length() + 1)
