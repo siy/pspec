@@ -18,6 +18,14 @@ class TypingTest {
     private static final Path CORPUS = Path.of("..", "language", "corpus");
     private static final Language LANGUAGE = Language.language().unwrap();
 
+    @Test
+    void read_looksAtAFormula_ofARuleThatDoesNotSayWhatItGives() throws IOException {
+        var claim = Files.readString(CORPUS.resolve("reimburse-expense-claim.md"));
+
+        assertThat(claim).contains("- LineAmountInRur: `ExpenseLine.amount * ExchangeRate`");
+        assertThat(messages("reimburse-expense-claim.md", claim.replace("`ExpenseLine.amount * ExchangeRate`", "`ExpenseLine.amount * ExpenseLine.units`"))).contains("PS125 LineAmountInRur: this is decimal number, and LineAmountInRur is amount in RUR");
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = ';', quoteCharacter = '~', textBlock = """
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | 0.00 USD |;       PS122 `0.00 USD` is no amount in EUR; write it like `15.00 EUR`

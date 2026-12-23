@@ -158,6 +158,14 @@ record Kinds(Names names, Map<String, String> named) {
         return type;
     }
 
+    /// The type of what a formula gives: the fact that its rule gives, or a field of it. A rule that does not say what it
+    /// gives has formulas named after facts.
+    Option<String> ofFormula(String name, String given) {
+        return of(given.isEmpty() || name.equals(given)
+                  ? name
+                  : given + "." + name);
+    }
+
     /// The record has no such field, for certain.
     boolean isMissing(String path) {
         int dot = path.lastIndexOf('.');
