@@ -285,12 +285,32 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
 
         return words(reversal.name()) + (reversal.certain()
                                          ? ""
-                                         : " if done") + unless(reversal.unlessDone()) + (reversal.mayFail()
-                                                                                                  .isEmpty()
-                                                                                          ? ""
-                                                                                          : " (may fail: " + String.join(", ",
-                                                                                                                         reversal.mayFail())
-                                                                                           + ")");
+                                         : " if done") + unless(reversal.unlessDone()) + stays(reversal.unlessNotUndone()) + (reversal.mayFail()
+                                                                                                                                      .isEmpty()
+                                                                                                                              ? ""
+                                                                                                                              : " (may fail: " + String.join(", ",
+                                                                                                                                                             reversal.mayFail())
+                                                                                                                               + ")");
+    }
+
+    private static String stays(List<List<String>> ways) {
+        return ways.isEmpty()
+               ? ""
+               : ways.stream()
+                     .map(ProcessTree::staysAfter)
+                     .collect(Collectors.joining(" or ",
+                                                 " (not when ",
+                                                 ")"));
+    }
+
+    private static String staysAfter(List<String> way) {
+        var before = way.subList(0, way.size() - 1);
+
+        return (before.isEmpty()
+                ? ""
+                : words(before, " and ") + isDone(before.size()) + " and ")
+             + "undoing " + words(way.getLast())
+             + " fails";
     }
 
     private static String unless(List<List<String>> ways) {

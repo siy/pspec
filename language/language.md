@@ -109,6 +109,13 @@ one that has `runs when: as fallback`; the failure then goes no further.
 `inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
 too. The calls of a transaction happen together or not at all, and are undone by the transaction's inverse.
 
+**What runs when a step fails may end; nothing new starts**, not even a fallback or the next item. What ends well by then is
+undone like everything else, or counts as a change that cannot be undone. The process fails only when nothing runs any more.
+
+**Undoing goes on when an inverse fails.** A person is told of the change it was for. What that inverse would have restored
+stays gone, so it is not undone either: in [take a place](corpus/take-place.md), when an offer cannot be returned, there is no place
+in the queue to give up.
+
 **A change that was used up is not in place**, until the inverse of the step that used it up `restores` it. In
 [take a place](corpus/take-place.md) the place in the queue is gone only when the offer was accepted and also confirmed:
 a confirmed place is cancelled as a whole, while returning an offer gives the place in the queue back.
