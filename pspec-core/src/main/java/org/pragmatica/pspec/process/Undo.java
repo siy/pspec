@@ -34,13 +34,21 @@ public sealed interface Undo {
 
     /// `name` is a step, or a transaction undone as one. `certain` is false when it may not have been done. `unlessDone`
     /// has the ways in which the change may have gone out of place for good: once all steps of one of them are done.
-    record Reversal(String name, boolean certain, List<List<String>> unlessDone, boolean stated, List<String> mayFail) implements Part {
+    /// `unlessNotUndone` has the ways in which it was used up and comes back: when all steps of one of them are done and
+    /// undoing the last one fails, the change stays gone.
+    record Reversal(String name,
+                    boolean certain,
+                    List<List<String>> unlessDone,
+                    List<List<String>> unlessNotUndone,
+                    boolean stated,
+                    List<String> mayFail) implements Part {
         public static Reversal reversal(String name,
                                         boolean certain,
                                         List<List<String>> unlessDone,
+                                        List<List<String>> unlessNotUndone,
                                         boolean stated,
                                         List<String> mayFail) {
-            return new Reversal(name, certain, unlessDone, stated, mayFail);
+            return new Reversal(name, certain, unlessDone, unlessNotUndone, stated, mayFail);
         }
     }
 

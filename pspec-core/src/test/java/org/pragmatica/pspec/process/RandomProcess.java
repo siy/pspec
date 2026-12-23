@@ -48,7 +48,7 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         var when = other.flatMap(Step::when).map(first -> first.text().equals("A is x") ? "A is y" : "A is x")
                         .orElse(() -> conditions && random.nextInt(3) == 0 ? Option.some(CONDITIONS.get(random.nextInt(CONDITIONS.size()))) : Option.none());
 
-        calls.put("undo" + i, Call.call("undo" + i, Set.of(gives), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
+        calls.put("undo" + i, Call.call("undo" + i, Set.of(gives), Option.none(), List.of("NotUndone" + i), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
         calls.put("do" + i, call);
         return Step.step("s" + i, Action.Calls.calls(call), Set.copyOf(uses), Set.of(gives), call.failures(),
                          when.map(text -> Condition.condition(text, Set.of())), false, Option.none(), List.of());

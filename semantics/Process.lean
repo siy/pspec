@@ -85,9 +85,14 @@ where
     | 0, _, _ => false
     | n + 1, i, j => feeds p i j || (List.range p.length).any fun k => feeds p i k && go n k j
 
+/-- What `k` uses up is there: of the steps that give it, one is done. -/
+def isThere (p : Process) (done : List Nat) (k : Nat) : Bool :=
+  at? p k fun s => s.replaces.all fun x =>
+    !(p.any (·.gives.contains x)) || done.any fun i => at? p i (·.gives.contains x)
+
 /-- Everything `k` waits for is done. What does not run in this world is not waited for. -/
 def mayStart (p : Process) (w : World) (done : List Nat) (k : Nat) : Bool :=
-  at? p k (·.runsIn w) && !done.contains k
+  at? p k (·.runsIn w) && !done.contains k && isThere p done k
     && (List.range p.length).all fun i => !(before p i k && at? p i (·.runsIn w)) || done.contains i
 
 /-- What can have happened, the latest first. Steps that do not wait for each other end in any order. -/
@@ -111,30 +116,62 @@ def inPlace (p : Process) : List Nat → List Nat
 def broughtBack (p : Process) (done : List Nat) (k : Nat) : List Nat :=
   done.filter fun i => at? p i (·.changes) && both? p k i fun s t => meet s.restores t.gives
 
-/-- Undoes what is in place below position `n`, latest first. Gives the steps undone, in order, and what is left. -/
-def undo (p : Process) (done : List Nat) : Nat → List Nat → List Nat × List Nat
-  | 0, left => ([], left)
+/-- What undoing comes to: the steps undone, in order; those whose inverse failed; and what nobody looked at. -/
+structure Undone where
+  order : List Nat := []
+  failed : List Nat := []
+  left : List Nat := []
+deriving DecidableEq, Repr
+
+/-- Undoes what is in place below position `n`, latest first. `fails` says whose inverse fails. Undoing goes on after one that
+fails, but what that one would have brought back stays gone. -/
+def undo (p : Process) (done : List Nat) (fails : Nat → Bool) : Nat → List Nat → Undone
+  | 0, left => { left }
   | k + 1, left =>
     if left.contains k then
-      let (undone, rest) := undo p done k (left.filter (· != k) ++ broughtBack p done k)
-      (k :: undone, rest)
+      if fails k then
+        let rest := undo p done fails k (left.filter (· != k))
+        { rest with failed := k :: rest.failed }
+      else
+        let rest := undo p done fails k (left.filter (· != k) ++ broughtBack p done k)
+        { rest with order := k :: rest.order }
     else
-      undo p done k left
+      undo p done fails k left
 
 /-- How a failed process ends. -/
 inductive Ending where
-  /-- Undone in this order; `left` is still in place. -/
-  | undone (order : List Nat) (left : List Nat)
+  /-- A person gets the list of those whose inverse `failed`. -/
+  | undone (all : Undone)
   /-- Nothing is undone; a person gets the list of what is in place. -/
   | recorded (inPlace : List Nat)
 deriving DecidableEq, Repr
 
-def ending (p : Process) (done : List Nat) : Ending :=
+/-- `done` has also what was running when the process failed, and ended well after it. -/
+def ending (p : Process) (done : List Nat) (fails : Nat → Bool) : Ending :=
   if done.any fun k => at? p k (·.isForGood) then
     .recorded (inPlace p done)
   else
-    let (order, left) := undo p done p.length (inPlace p done)
-    .undone order left
+    .undone (undo p done fails p.length (inPlace p done))
+
+/-! ## When a step fails, others may still run -/
+
+/-- Nothing new starts, and what runs may end. That is the same as if it had ended before: so everything that is said about
+a failure after some history holds for the steps that were running too. -/
+theorem running_may_end {p : Process} {w : World} {done : List Nat} {r f : Nat} (hd : History p w done)
+    (hr : mayStart p w done r = true) (hf : mayStart p w done f = true) (hne : r ≠ f) :
+    History p w (r :: done) ∧ mayStart p w (r :: done) f = true := by
+  refine ⟨.step hd hr, ?_⟩
+  have still : isThere p done f = true → isThere p (r :: done) f = true := by
+    unfold isThere at?
+    cases p[f]? with
+    | none => simp
+    | some s =>
+      simp only [Option.any_some, List.all_eq_true, Bool.or_eq_true, List.any_cons]
+      exact fun h x hx => (h x hx).imp id Or.inr
+  unfold mayStart at hf ⊢
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.contains_cons,
+    Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hf ⊢
+  exact ⟨⟨⟨hf.1.1.1, fun h => hne h.symm, hf.1.1.2⟩, still hf.1.2⟩, fun i hi => (hf.2 i hi).imp id Or.inr⟩
 
 /-! ## Nothing is forgotten -/
 
@@ -161,8 +198,8 @@ theorem inPlace_lt (p : Process) (done : List Nat) : ∀ i ∈ inPlace p done, i
       · exact ih i (List.mem_filter.mp hi).1
     · exact ih i (List.mem_filter.mp hi).1
 
-theorem undo_leaves_nothing {p : Process} (hp : RestoresEarlier p) (done : List Nat) :
-    ∀ n left, (∀ i ∈ left, i < n) → (undo p done n left).2 = [] := by
+theorem undo_leaves_nothing {p : Process} (hp : RestoresEarlier p) (done : List Nat) (fails : Nat → Bool) :
+    ∀ n left, (∀ i ∈ left, i < n) → (undo p done fails n left).left = [] := by
   intro n
   induction n with
   | zero =>
@@ -172,18 +209,23 @@ theorem undo_leaves_nothing {p : Process} (hp : RestoresEarlier p) (done : List 
     | cons i _ => exact absurd (h i (by simp)) (Nat.not_lt_zero i)
   | succ k ih =>
     intro left h
+    have others : ∀ i ∈ left.filter (· != k), i < k := by
+      intro i hi
+      have ⟨hm, hne⟩ := List.mem_filter.mp hi
+      have := h i hm
+      have : i ≠ k := by simpa using hne
+      omega
     unfold undo
     split
-    · apply ih
-      intro i hi
-      rcases List.mem_append.mp hi with hi | hi
-      · have ⟨hm, hne⟩ := List.mem_filter.mp hi
-        have := h i hm
-        have : i ≠ k := by simpa using hne
-        omega
-      · have hb := (List.mem_filter.mp hi).2
-        simp only [Bool.and_eq_true] at hb
-        exact hp k i hb.2
+    · split
+      · exact ih _ others
+      · apply ih
+        intro i hi
+        rcases List.mem_append.mp hi with hi | hi
+        · exact others i hi
+        · have hb := (List.mem_filter.mp hi).2
+          simp only [Bool.and_eq_true] at hb
+          exact hp k i hb.2
     · rename_i hk
       apply ih
       intro i hi
@@ -193,14 +235,59 @@ theorem undo_leaves_nothing {p : Process} (hp : RestoresEarlier p) (done : List 
         exact hk (by simpa using hi)
       omega
 
-/-- Whatever happened before a failure: every change is undone, or a person is told of every change in place. -/
-theorem clean_or_recorded {p : Process} (hp : RestoresEarlier p) (done : List Nat) :
-    (∃ order, ending p done = .undone order []) ∨ ending p done = .recorded (inPlace p done) := by
+/-- Every change that is in place is undone, or its inverse was tried and failed. -/
+theorem undo_tries_everything (p : Process) (done : List Nat) (fails : Nat → Bool) :
+    ∀ n left, ∀ i ∈ left, i < n → i ∈ (undo p done fails n left).order ∨ i ∈ (undo p done fails n left).failed := by
+  intro n
+  induction n with
+  | zero => intro _ i _ h; exact absurd h (Nat.not_lt_zero i)
+  | succ k ih =>
+    intro left i hi hlt
+    unfold undo
+    by_cases hik : i = k
+    · subst hik
+      have : left.contains i = true := by simpa using hi
+      simp only [this, ite_true]
+      split <;> simp
+    · have hk : i < k := by omega
+      have hf : i ∈ left.filter (· != k) := List.mem_filter.mpr ⟨hi, by simpa using hik⟩
+      split
+      · split
+        · exact (ih _ i hf hk).imp id (List.mem_cons_of_mem _)
+        · exact (ih _ i (List.mem_append_left _ hf) hk).imp (List.mem_cons_of_mem _) id
+      · exact ih _ i hi hk
+
+/-- A person is told of nothing else than what could not be undone. -/
+theorem undo_records_failures_only (p : Process) (done : List Nat) (fails : Nat → Bool) :
+    ∀ n left, ∀ i ∈ (undo p done fails n left).failed, fails i = true := by
+  intro n
+  induction n with
+  | zero => intro left i h; simp [undo] at h
+  | succ k ih =>
+    intro left i
+    unfold undo
+    split
+    · split
+      · rename_i hk
+        intro h
+        rcases List.mem_cons.mp h with rfl | h
+        · exact hk
+        · exact ih _ i h
+      · exact ih _ i
+    · exact ih _ i
+
+/-- How a failed process ends well: every change in place is undone, or a person is told of it. -/
+def Accounted (p : Process) (done : List Nat) (fails : Nat → Bool) : Ending → Prop
+  | .recorded all => all = inPlace p done
+  | .undone u => u.left = [] ∧ (∀ i ∈ u.failed, fails i = true) ∧ ∀ i ∈ inPlace p done, i ∈ u.order ∨ i ∈ u.failed
+
+/-- Whatever happened before a failure, and whichever inverse fails. -/
+theorem clean_or_recorded {p : Process} (hp : RestoresEarlier p) (done : List Nat) (fails : Nat → Bool) :
+    Accounted p done fails (ending p done fails) := by
   unfold ending
   split
-  · exact Or.inr rfl
-  · refine Or.inl ⟨(undo p done p.length (inPlace p done)).1, ?_⟩
-    have := undo_leaves_nothing hp done p.length (inPlace p done) (inPlace_lt p done)
-    simp [this]
+  · rfl
+  · exact ⟨undo_leaves_nothing hp done fails _ _ (inPlace_lt p done), undo_records_failures_only p done fails _ _,
+      fun i hi => undo_tries_everything p done fails _ _ i hi (inPlace_lt p done i hi)⟩
 
 end PS
