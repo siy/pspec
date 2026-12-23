@@ -9,20 +9,21 @@ import org.pragmatica.pspec.model.Invariant;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
+import org.pragmatica.pspec.process.Scope;
 import org.pragmatica.pspec.process.Undo;
 
 
 /// What follows from a specification and is written nowhere in it: the order of the steps, and what is undone.
-record Derived(Process process, boolean undoKnown) {
-    static Derived derived(Process process, boolean undoKnown) {
-        return new Derived(process, undoKnown);
+record Derived(Scope scope, boolean undoKnown) {
+    static Derived derived(Scope scope, boolean undoKnown) {
+        return new Derived(scope, undoKnown);
     }
 
     static Fields derived(Process process) {
-        var undoKnown = Undo.isKnown(process.order());
+        var undoKnown = Scope.isKnown(process);
 
         return Fields.NONE.withFlag("undoNotWorkedOut", !undoKnown).withItems("steps",
-                                                                              derived(process, undoKnown).steps(process.order()));
+                                                                              derived(Scope.scope(process), undoKnown).steps(process.order()));
     }
 
     /// In position: by facts first, then by the order of the headings.
@@ -48,14 +49,19 @@ record Derived(Process process, boolean undoKnown) {
                                 step.checks().stream().map(Invariant::name))
                      .with("whenTheProcessFailsHere",
                            Option.some(step)
-                                 .filter(one -> undoKnown && one.canFailProcess())
-                                 .map(failed -> undo(Undo.undo(failed,
-                                                               order,
-                                                               process.calls()))))
+                                 .filter(one -> undoKnown && one.canFailBeforeItStarts())
+                                 .map(failed -> undo(scope.undo(failed))))
                      .withItems("steps",
-                                step.action() instanceof Action.ForEach(_, Order items)
-                                ? steps(items)
-                                : List.of());
+                                inside(step));
+    }
+
+    private List<Fields> inside(Step step) {
+        return switch (step.action()) {
+            case Action.ForEach(_, Order items) -> derived(Scope.scope(items, scope.calls()),
+                                                           undoKnown).steps(items);
+            case Action.Runs(_, Process inner) -> derived(scope.inside(step, inner), undoKnown).steps(inner.order());
+            case Action.Calls _, Action.Applies _ -> List.of();
+        };
     }
 
     private static Fields undo(Undo undo) {

@@ -1,5 +1,6 @@
 package org.pragmatica.pspec.process;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -32,9 +33,11 @@ record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> pos
                && step.instead()
                       .isEmpty()
                && !step.fallback()
-               && (step.when()
-                       .isEmpty() || step.when()
-                                         .equals(later.when()));
+               && step.when()
+                      .filter(when -> later.when()
+                                           .filter(when::holdsWith)
+                                           .isEmpty())
+                      .isEmpty();
     }
 
     /// Of steps that are done one after another, the first says enough.
@@ -101,14 +104,14 @@ record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> pos
 
     private static boolean replaces(Step later, Step step) {
         return later.change()
-                    .flatMap(Call::replaces)
-                    .filter(step.gives()::contains)
+                    .filter(call -> !Collections.disjoint(call.replaces(),
+                                                          step.gives()))
                     .isPresent();
     }
 
     private boolean restores(Step later, Step step) {
-        return inverse(later).flatMap(Call::restores)
-                      .filter(step.gives()::contains)
+        return inverse(later).filter(call -> !Collections.disjoint(call.restores(),
+                                                                   step.gives()))
                       .isPresent();
     }
 

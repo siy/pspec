@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.pragmatica.lang.Option;
+import org.pragmatica.pspec.process.Process;
 
 
 /// One step with every name in it resolved. `instead` names the step that runs when this one fails.
@@ -29,8 +30,17 @@ public record Step(String name,
     }
 
     public Option<Call> call() {
-        return action instanceof Action.Calls(Call call)
-               ? Option.some(call)
+        return switch (action) {
+            case Action.Calls(Call call) -> Option.some(call);
+            case Action.Runs(Call call, _) -> Option.some(call);
+            case Action.Applies _, Action.ForEach _ -> Option.none();
+        };
+    }
+
+    /// The process of the specification that this step runs.
+    public Option<Process> opened() {
+        return action instanceof Action.Runs(_, Process process)
+               ? Option.some(process)
                : Option.none();
     }
 
@@ -57,6 +67,18 @@ public record Step(String name,
         return instead.isEmpty() && !failures.isEmpty() || checks.stream()
                                                                  .anyMatch(check -> check.failure()
                                                                                          .isPresent());
+    }
+
+    /// The same, but a step that runs another specification only fails here when it is not started, or refuses what it
+    /// is given. Every other failure is one of the steps inside.
+    public boolean canFailBeforeItStarts() {
+        return canFailProcess()
+               && opened().filter(process -> process.request()
+                                                    .failure()
+                                                    .isEmpty() && checks.stream()
+                                                                        .noneMatch(check -> check.failure()
+                                                                                                 .isPresent()))
+                        .isEmpty();
     }
 
     private static Option<String> transactionOf(Call call) {

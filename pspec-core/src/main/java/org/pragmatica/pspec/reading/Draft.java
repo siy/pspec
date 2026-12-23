@@ -7,6 +7,7 @@ import java.util.Set;
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Condition;
 import org.pragmatica.pspec.model.Invariant;
+import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Request;
 import org.pragmatica.pspec.model.Rule;
 
@@ -20,11 +21,13 @@ record Draft(String title,
              List<Invariant> invariants,
              List<Part> steps,
              Result result,
-             Listed failures) {
-    /// `given` holds the facts of the request and its trigger, with the items of given lists; `named` the named values.
-    record Known(Set<String> given, Set<String> named) {
-        static Known known(Set<String> given, Set<String> named) {
-            return new Known(given, named);
+             Listed failures,
+             Inverse inverse) {
+    /// `asked` holds the facts of the request and its trigger, `given` also the items of lists among them, and `named`
+    /// the named values.
+    record Known(Set<String> asked, Set<String> given, Set<String> named) {
+        static Known known(Set<String> asked, Set<String> given, Set<String> named) {
+            return new Known(asked, given, named);
         }
     }
 
@@ -91,6 +94,7 @@ record Draft(String title,
                          Invariants.invariants(root),
                          Drafting.steps(root),
                          Drafting.result(root),
-                         Drafting.failures(root));
+                         Drafting.failures(root),
+                         Drafting.inverse(root));
     }
 }

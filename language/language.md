@@ -9,7 +9,8 @@ A person reads it as a document. A tool reads the same file, checks it, and work
 What a tool reads out of such a file is described in [the model](model.md).
 
 Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corpus/issue-invoice.md),
-[reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md).
+[reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md), and
+[book a trip](corpus/book-trip.md) runs another specification.
 
 ## 1. Three ideas
 
@@ -34,9 +35,10 @@ time zone is a question to the author.
 3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
    `mechanism`, `carries`, `from`) stays on one line.
 4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
-5. **A key stands once** under its heading; only a trigger may have several `aspect` lines.
+5. **A key stands once** under its heading; only a trigger may have several `aspect` lines, and an input several `fact`
+   lines.
 6. **A fact is declared before it counts**: every fact that is used stands under `## Facts`, here or in the guarantees file.
-   Only the output's own name needs no declaration.
+   Only an output's own name needs no declaration, neither in its specification nor in one that runs it.
 7. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
 
 ## 3. Frontmatter
@@ -60,7 +62,7 @@ Sections stand in this order; one with nothing to say is left out.
 | `##` section | Items | Keys and forms |
 |---|---|---|
 | Trigger | attributes | `started by`, `gives`, `aspect: <Name> gives <Name>` |
-| Input | one per field; `### Each <Item> of <field>` for list fields | `- field: <type>, required\|optional[, <check>, ...] becomes <Fact or Fact.field>`; or `- fact: <Name>` |
+| Input | one per field; `### Each <Item> of <field>` for list fields | `- field: <type>, required\|optional[, <check>, ...] becomes <Fact or Fact.field>`; or one `- fact: <Name>` for each fact that comes in as it is |
 | On invalid input | attributes | `fails with`, `problems reported` |
 | Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>` |
 | Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
@@ -173,7 +175,38 @@ frontmatter (`guarantees: Shop`), uses what it declares, and never declares it a
 `clock skew:`, `storage unavailable:`. Where a case cannot occur, the line says `does not apply: <why>`. `guarantee` and
 `mechanism` are prose that no tool checks.
 
-## 9. Versions of the language
+## 9. Running another specification
+
+A step may run a whole specification: `- does: take-payment` runs the one in `take-payment.md`, in the same folder. Such a
+file has a name of at least two words joined by hyphens; that is how it is told from a call or a rule. Example:
+[book a trip](corpus/book-trip.md) runs [take payment](corpus/take-payment.md), which is undone by
+[refund payment](corpus/refund-payment.md).
+
+**From outside it is like a call.** Everything the outer one needs to know stands in the other file:
+
+| As a call | In the other specification |
+|---|---|
+| takes | the facts of its `## Input` and `## Trigger` |
+| gives | the fact of its `## Output` |
+| can fail with | its `## Failures` |
+| changes something | when one of its steps does |
+| inverse | `inverse` under its `## Undo`: another specification, or `cannot be undone` |
+
+**Facts are matched by name.** Whoever runs it must have every fact it takes. A fact that goes in or out must be declared the
+same in both, and so must the facts in its type; a shared guarantees file is the easy way. All other names are its own:
+two specifications may each have a `SeatHold`, or a step `hold`, and mean different things.
+
+**When it fails inside, everything is undone.** Its own changes come first and then the outer ones, exactly as if its steps
+stood in the place of the step that runs it. If that step says `if it fails: try <step>`, only its own changes are undone, and
+the other step runs. When it has finished and the outer process fails later, it is undone as one, by its `inverse`.
+
+**What is refused:**
+
+- a final specification that runs a draft, or one that runs itself, directly or through others;
+- `if it fails: try <step>` when the other one can fail after a change that cannot be undone: a person must finish that;
+- one that `replaces` a fact it was given on some ways through and not on others.
+
+## 10. Versions of the language
 
 `ps` in the frontmatter names the version a file is written in, so a new version never breaks an old file. A major version
 changes how specs are written. A minor version changes one element incompatibly. A patch is compatible. Something that goes

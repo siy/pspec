@@ -16,6 +16,7 @@ import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Flow;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
+import org.pragmatica.pspec.process.Scope;
 import org.pragmatica.pspec.process.Undo;
 import org.pragmatica.pspec.tree.Canvas.Item;
 
@@ -23,16 +24,15 @@ import static org.pragmatica.pspec.tree.Words.words;
 
 
 /// Draws a process as a tree: the steps in order, how each can fail, and what is undone then.
-record ProcessTree(Canvas canvas, Process process, Order order, Set<String> output) {
-    static ProcessTree processTree(Canvas canvas, Process process, Order order, Set<String> output) {
-        return new ProcessTree(canvas, process, order, output);
+record ProcessTree(Canvas canvas, Scope scope, Order order) {
+    static ProcessTree processTree(Canvas canvas, Scope scope, Order order) {
+        return new ProcessTree(canvas, scope, order);
     }
 
     static Result<String> draw(Spec spec) {
         return spec.process()
                    .toResult(TreeError.NO_ORDER)
-                   .filter(TreeError.CHANGE_AROUND_LOOP,
-                           process -> Undo.isKnown(process.order()))
+                   .filter(TreeError.CHANGE_AROUND_LOOP, Scope::isKnown)
                    .map(process -> draw(spec, process));
     }
 
@@ -40,12 +40,13 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
         var canvas = Canvas.canvas(spec.title() + (spec.draft()
                                                    ? "  (draft)"
                                                    : ""));
-        var tree = processTree(canvas, process, process.order(), process.output());
+        var tree = processTree(canvas, Scope.scope(process), process.order());
 
-        canvas.items(Stream.of(tree.request(process.request()),
+        canvas.items(Stream.of(tree.request(process.request(),
+                                            List.of()),
                                tree.flow(Flow.flow(process.order(),
                                                    process.output())),
-                               tree.result())
+                               tree.result(process))
                            .flatMap(List::stream)
                            .toList(),
                      "");
@@ -53,16 +54,19 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
         return canvas.text();
     }
 
-    private List<Item> request(Request request) {
+    /// `more` goes below the line, or stands alone when nothing is asked for by name.
+    private List<Item> request(Request request, List<Item> more) {
         if (request.fields().isEmpty()) {
-            return List.of();
+            return more;
         }
 
-        var items = request.items()
-                           .stream()
-                           .map(nested -> text("each " + words(nested.item()) + ": " + words(nested.fields(),
-                                                                                             ", ")))
-                           .toList();
+        var items = Stream.concat(request.items()
+                                         .stream()
+                                         .map(nested -> text("each " + words(nested.item())
+                                                            + ": " + words(nested.fields(),
+                                                                           ", "))),
+                                  more.stream())
+                          .toList();
 
         return List.of((prefix, last) -> headed(prefix,
                                                 last,
@@ -71,7 +75,7 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
                                                 items));
     }
 
-    private List<Item> result() {
+    private List<Item> result(Process process) {
         return process.result()
                       .map(fact -> text("result: " + words(fact)))
                       .stream()
@@ -161,12 +165,15 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
                               step.isIrreversible()
                               ? "cannot be undone"
                               : "",
+                              step.opened().flatMap(_ -> step.call()).map(call -> "see " + call.name()).or(""),
                               waits)
                           .filter(note -> !note.isEmpty())
                           .toList();
         var below = Stream.of(step.checks().stream().map(this::check).toList(),
                               inside(step),
-                              undo(step),
+                              step.opened().isPresent()
+                              ? List.<Item> of()
+                              : undo(step),
                               instead(step))
                           .flatMap(List::stream)
                           .toList();
@@ -176,7 +183,9 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
                       words(step.name()) + (notes.isEmpty()
                                             ? ""
                                             : "  (" + String.join("; ", notes) + ")"),
-                      step.failures(),
+                      step.opened().isPresent()
+                      ? List.of()
+                      : step.failures(),
                       below);
     }
 
@@ -195,9 +204,24 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
     }
 
     private List<Item> inside(Step step) {
-        return step.action() instanceof Action.ForEach(_, Order items)
-               ? processTree(canvas, process, items, Set.of()).flow(Flow.flow(items, Set.of()))
-               : List.of();
+        return switch (step.action()) {
+            case Action.ForEach(_, Order items) -> processTree(canvas,
+                                                               Scope.scope(items, scope.calls()),
+                                                               items).flow(Flow.flow(items, Set.of()));
+            case Action.Runs(_, Process inner) -> opened(step, inner);
+            case Action.Calls _, Action.Applies _ -> List.of();
+        };
+    }
+
+    /// Another specification, from its input to its last step. What it can fail with stands where it fails.
+    private List<Item> opened(Step step, Process inner) {
+        var tree = processTree(canvas, scope.inside(step, inner), inner.order());
+
+        return Stream.concat(request(inner.request(),
+                                     undo(step)).stream(),
+                             tree.flow(Flow.flow(inner.order(),
+                                                 inner.output())).stream())
+                     .toList();
     }
 
     private List<Item> instead(Step step) {
@@ -217,10 +241,8 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
     }
 
     private List<Item> undo(Step step) {
-        return step.canFailProcess()
-               ? undoText(Undo.undo(step,
-                                    order,
-                                    process.calls())).map(text -> text("when it fails, " + text))
+        return step.canFailBeforeItStarts()
+               ? undoText(scope.undo(step)).map(text -> text("when it fails, " + text))
                          .stream()
                          .toList()
                : List.of();

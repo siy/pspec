@@ -1,6 +1,7 @@
 package org.pragmatica.pspec.reading;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.pragmatica.pspec.model.Rule;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
+import org.pragmatica.pspec.process.Scope;
 import org.pragmatica.pspec.reading.Draft.Each;
 import org.pragmatica.pspec.reading.Draft.One;
 import org.pragmatica.pspec.reading.Draft.Part;
@@ -31,7 +33,12 @@ import org.pragmatica.pspec.refusal.Refused;
 
 
 /// Replaces every name in the steps by what it names, and puts the steps in order.
-record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, Invariant> invariants) {
+record Resolver(String file,
+                Draft draft,
+                Map<String, Call> calls,
+                Map<String, Invariant> invariants,
+                Others others,
+                Map<String, String> types) {
     /// `process` is absent when `refusals` hide the order of the steps, or when there are no steps.
     record Resolved(Option<Process> process, List<Refusal> refusals) {
         static Resolved resolved(Option<Process> process, List<Refusal> refusals) {
@@ -39,15 +46,27 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
         }
     }
 
-    static Resolver resolver(String file, Draft draft, Declared shared) {
+    /// `types` has what this specification declares, with what it uses of a guarantees file.
+    static Resolver resolver(String file, Draft draft, Declared shared, Others others, Map<String, String> types) {
         return new Resolver(file,
                             draft,
-                            draft.declared().callsWith(shared),
+                            both(draft.declared().callsWith(shared),
+                                 others.undoing()),
                             draft.invariants()
                                  .stream()
                                  .collect(Collectors.toMap(Invariant::name,
                                                            invariant -> invariant,
-                                                           (first, _) -> first)));
+                                                           (first, _) -> first)),
+                            others,
+                            types);
+    }
+
+    private static Map<String, Call> both(Map<String, Call> declared, Map<String, Call> undoing) {
+        var all = new HashMap<>(undoing);
+
+        all.putAll(declared);
+
+        return Map.copyOf(all);
     }
 
     Resolved resolve() {
@@ -63,7 +82,7 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     }
 
     private Resolved complete(Order order) {
-        var refusals = Stream.concat(failures(order), outputs(order)).toList();
+        var refusals = Stream.of(failures(order), outputs(order), specifications()).flatMap(all -> all).toList();
         var output = draft.result()
                           .uses()
                           .stream()
@@ -131,6 +150,26 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     }
 
     private Result<Action> action(One one) {
+        return Others.isSpecification(one.does())
+               ? specification(one)
+               : ownAction(one);
+    }
+
+    private Result<Action> specification(One one) {
+        return Option.option(others.opened().get(one.does()))
+                     .map(opened -> opened.fold(why -> refusal(Fault.SPECIFICATION,
+                                                               one.line(),
+                                                               "step " + one.name()
+                                                              + " runs " + one.does()
+                                                              + ": " + why.message()).<Action> result(),
+                                                other -> checkInverse(Action.Runs.runs(other.call(),
+                                                                                       other.process()),
+                                                                      other.call(),
+                                                                      one)))
+                     .or(() -> ownAction(one));
+    }
+
+    private Result<Action> ownAction(One one) {
         return Option.option(calls.get(one.does()))
                      .map(call -> (Action) Action.Calls.calls(call))
                      .orElse(() -> Option.option(draft.rules().get(one.does())).map(Action.Applies::applies))
@@ -141,21 +180,26 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     }
 
     private static String unknownAction(One one) {
-        return one.does()
-                  .contains("-")
-               ? "step " + one.name()
-                + " runs the specification " + one.does()
-                + "; opening another specification is not supported yet"
-               : "step " + one.name()
-                + " does " + one.does()
-                + ", which is neither a call nor a rule of this specification";
+        return "step " + one.name()
+             + " does " + one.does()
+             + ", which is neither a call nor a rule of this specification";
     }
 
     private Result<Action> checkInverse(Action action, One one) {
-        return action instanceof Action.Calls(Call call) && call.inverse() instanceof Inverse.By(String inverse) && !calls.containsKey(inverse)
+        return action instanceof Action.Calls(Call call)
+               ? checkInverse(action, call, one)
+               : Result.success(action);
+    }
+
+    private Result<Action> checkInverse(Action action, Call call, One one) {
+        return call.inverse() instanceof Inverse.By(String inverse) && !calls.containsKey(inverse)
                ? refusal(Fault.UNKNOWN_INVERSE,
                          one.line(),
-                         call.name() + " is undone by " + inverse + ", which is not declared").result()
+                         call.name()
+                        + " is undone by " + inverse + (Others.isSpecification(inverse)
+                                                        ? ", and there is no readable file " + inverse
+                                                         + ".md beside this one"
+                                                        : ", which is not declared")).result()
                : Result.success(action);
     }
 
@@ -198,6 +242,7 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     private static Set<String> usedBy(Action action) {
         return switch (action) {
             case Action.Calls(Call call) -> call.takes();
+            case Action.Runs(Call call, _) -> call.takes();
             case Action.Applies(Rule rule) -> rule.uses();
             case Action.ForEach _ -> Set.of();
         };
@@ -206,6 +251,7 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     private static Set<String> givenBy(Action action) {
         return switch (action) {
             case Action.Calls(Call call) -> call.gives().stream().collect(Collectors.toSet());
+            case Action.Runs(Call call, _) -> call.gives().stream().collect(Collectors.toSet());
             case Action.Applies(Rule rule) -> rule.gives();
             case Action.ForEach _ -> Set.of();
         };
@@ -214,6 +260,7 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
     private static List<String> failuresOf(Action action) {
         return switch (action) {
             case Action.Calls(Call call) -> call.failures();
+            case Action.Runs(Call call, _) -> call.failures();
             case Action.Applies(Rule rule) -> rule.failures();
             case Action.ForEach _ -> List.of();
         };
@@ -291,8 +338,8 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
         var listed = draft.failures().names();
 
         draft.request().failure().onPresent(reach::add);
-        withItems(order).filter(step -> step.instead()
-                                            .isEmpty()).map(Step::failures).forEach(reach::addAll);
+        Opened.withItems(order).filter(step -> step.instead()
+                                                   .isEmpty()).map(Step::failures).forEach(reach::addAll);
         draft.invariants().stream().flatMap(invariant -> invariant.failure()
                                                                   .stream()).forEach(reach::add);
         var extra = listed.stream().filter(name -> !reach.contains(name)).toList();
@@ -314,15 +361,6 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
         return refusals.stream();
     }
 
-    private static Stream<Step> withItems(Order order) {
-        return order.steps()
-                    .stream()
-                    .flatMap(step -> step.action() instanceof Action.ForEach(_, Order items)
-                                     ? Stream.concat(Stream.of(step),
-                                                     items.steps().stream())
-                                     : Stream.of(step));
-    }
-
     private Stream<Refusal> outputs(Order order) {
         var known = known(order.steps());
 
@@ -334,6 +372,59 @@ record Resolver(String file, Draft draft, Map<String, Call> calls, Map<String, I
                                         use.line(),
                                         "the output uses " + use.name()
                                        + ", which nothing gives: no input, trigger, named value or step"));
+    }
+
+    // ---- other specifications
+    private Stream<Refusal> specifications() {
+        return draft.steps()
+                    .stream()
+                    .flatMap(part -> switch (part) {
+                                 case One one -> Stream.of(one);
+                                 case Each each -> each.steps().stream();
+                             })
+                    .flatMap(one -> Option.option(others.opened().get(one.does()))
+                                          .flatMap(Result::option)
+                                          .stream()
+                                          .flatMap(other -> specification(one, other)));
+    }
+
+    private Stream<Refusal> specification(One one, Opened other) {
+        var refusals = new ArrayList<Refusal>();
+        var runs = "step " + one.name() + " runs " + one.does();
+
+        if (other.draft()) {
+            refusals.add(refusal(Fault.NOT_FINAL, one.line(), runs + ", which is still a draft"));
+        }
+
+        if (one.instead().isPresent() && Scope.mayNeedAPerson(other.process())) {
+            refusals.add(refusal(Fault.CANNOT_TRY,
+                                 one.line(),
+                                 runs
+                                + ", which can fail after a change that cannot be undone; a person must finish that, so nothing can be tried instead"));
+        }
+
+        other.sometimesUsedUp()
+             .stream()
+             .sorted()
+             .map(fact -> refusal(Fault.MAY_USE_UP,
+                                  one.line(),
+                                  runs
+                                 + ", which replaces " + fact
+                                 + " on some ways through and not on others; whether it is still in place afterwards must be certain"))
+             .forEach(refusals::add);
+        other.declaredOtherwise(types)
+             .stream()
+             .map(fact -> refusal(Fault.DECLARED_OTHERWISE,
+                                  one.line(),
+                                  runs
+                                 + ", and " + fact
+                                 + " is not the same there: here it is `" + types.get(fact)
+                                 + "`, there `" + other.types()
+                                                       .get(fact)
+                                 + "`"))
+             .forEach(refusals::add);
+
+        return refusals.stream();
     }
 
     // ---- refusals

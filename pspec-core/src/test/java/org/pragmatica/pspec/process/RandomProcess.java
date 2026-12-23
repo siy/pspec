@@ -40,19 +40,23 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         var replaces = changes && random.nextInt(2) == 0 ? replaceable(uses, before) : Option.<String>none();
         var restores = random.nextInt(3) == 0 ? Option.<String>none() : replaces;
         var inverse = irreversible ? Inverse.Absent.IMPOSSIBLE : changes ? Inverse.By.by("undo" + i) : Inverse.Absent.UNSTATED;
-        var call = Call.call("do" + i, Set.copyOf(uses), Option.some("F" + i), List.of("Failed" + i), changes, inverse, replaces, Option.none());
+        var call = Call.call("do" + i, Set.copyOf(uses), Option.some("F" + i), List.of("Failed" + i), changes, inverse, set(replaces), Set.of());
         var when = conditions && random.nextInt(3) == 0 ? Option.some(CONDITIONS.get(random.nextInt(CONDITIONS.size()))) : Option.<String>none();
 
-        calls.put("undo" + i, Call.call("undo" + i, Set.of("F" + i), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Option.none(), restores));
+        calls.put("undo" + i, Call.call("undo" + i, Set.of("F" + i), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
         calls.put("do" + i, call);
         return Step.step("s" + i, Action.Calls.calls(call), Set.copyOf(uses), Set.of("F" + i), call.failures(),
                          when.map(text -> Condition.condition(text, Set.of())), false, Option.none(), List.of());
     }
 
+    private static Set<String> set(Option<String> name) {
+        return name.stream().collect(java.util.stream.Collectors.toSet());
+    }
+
     /// A fact is replaced once, and only one that is certainly there: a specification that replaces a fact its process
     /// may not have is wrong in itself.
     private static Option<String> replaceable(Set<String> uses, List<Step> before) {
-        var replaced = before.stream().flatMap(step -> step.change().flatMap(Call::replaces).stream()).toList();
+        var replaced = before.stream().flatMap(step -> step.change().stream().flatMap(call -> call.replaces().stream())).toList();
 
         return Option.from(before.stream().filter(step -> step.when().isEmpty()).flatMap(step -> step.gives().stream()).filter(uses::contains).filter(fact -> !replaced.contains(fact)).findFirst());
     }

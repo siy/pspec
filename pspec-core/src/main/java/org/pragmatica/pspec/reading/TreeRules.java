@@ -115,7 +115,8 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
         return Stream.concat(wrong, twice);
     }
 
-    /// Only the first of two equal keys would be read. A trigger may have several aspects.
+    /// Only the first of two equal keys would be read. A trigger may have several aspects,
+    /// and an input several facts, each once.
     private Stream<Refusal> repeatedKeys(Node node) {
         var seen = new HashSet<String>();
         var refusals = new ArrayList<Refusal>();
@@ -126,11 +127,14 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                              seen.clear();
                          }
 
-                         if (KEYED.contains(child.kind())
-                             && !child.pair()
-                                      .key()
-                                      .equals("aspect")
-                             && !seen.add(child.pair().key())) {
+                         if (KEYED.contains(child.kind()) && !child.pair()
+                                                                   .key()
+                                                                   .equals("aspect") && !seen.add(child.kind()
+                                                                                                       .equals("InputFact")
+                                                                                                  ? child.pair()
+                                                                                                         .value()
+                                                                                                  : child.pair()
+                                                                                                         .key())) {
                              refusals.add(refusal(Fault.REPEATED_KEY,
                                                   child.line(),
                                                   "`" + child.pair().key() + "` is already said above"));

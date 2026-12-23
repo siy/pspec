@@ -36,7 +36,22 @@ A line that is almost right is refused, with what to write instead:
     rent-bike.md:77: PS001 `effect` takes `none` or `changes`; not understood from here on: nothing
     rent-bike.md:122: PS005 the colon belongs right after the key; write `- needs: ...`
 
-Not supported yet: opening one specification inside another, and the undo of changes made inside `For each`.
+A step can run another specification. The tree opens it, and what is undone reaches across both. In
+[book a trip](language/corpus/book-trip.md) the payment is one step with a file of its own:
+
+    ├─ hold seat                                  ✗ FlightFull
+    ├─ take payment  (see take-payment)
+    │  ├─ hold funds                              ✗ PaymentDeclined
+    │  │  └─ when it fails, undo hold seat
+    │  ├─ check traveller                         ✗ TravellerSuspected
+    │  │  └─ when it fails, undo in this order: hold funds, hold seat
+    │  └─ capture funds                           ✗ CaptureFailed
+    │     └─ when it fails, undo in this order: hold funds, hold seat
+    ├─ issue ticket  (cannot be undone)           ✗ TicketNotIssued
+    │  └─ when it fails, undo in this order: take payment (may fail:
+    │       RefundRejected), hold seat
+
+Not supported yet: the undo of changes made inside `For each`.
 
 ## Install
 
