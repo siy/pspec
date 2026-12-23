@@ -30,22 +30,27 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         return new RandomProcess(Order.order(steps).fold(() -> { throw new AssertionError("a random process has no cycle"); }, order -> order), Map.copyOf(calls));
     }
 
+    /// With conditions, a step is sometimes the other way to get what the step before it gives.
     private static Step step(int i, Random random, Map<String, Call> calls, boolean conditions, List<Step> before) {
         var uses = new HashSet<String>();
         double density = random.nextDouble();
+        var other = Option.from(before.stream().skip(Math.max(0, i - 1)).findFirst()).filter(step -> conditions && random.nextInt(3) == 0 && isOnlyGiver(step, before) && step.when().filter(when -> when.text().startsWith("A is ")).isPresent());
 
-        IntStream.range(0, i).filter(_ -> random.nextDouble() < density).forEach(j -> uses.add("F" + j));
+        var gives = other.map(step -> step.gives().iterator().next()).or("F" + i);
+
+        before.stream().flatMap(step -> step.gives().stream()).distinct().filter(fact -> !fact.equals(gives)).filter(_ -> random.nextDouble() < density).forEach(uses::add);
         boolean changes = random.nextInt(4) > 0;
         boolean irreversible = changes && random.nextInt(4) == 0;
-        var replaces = changes && random.nextInt(2) == 0 ? replaceable(uses, before) : Option.<String>none();
+        var replaces = changes && random.nextInt(2) == 0 ? replaceable(uses, before, other) : Option.<String>none();
         var restores = random.nextInt(3) == 0 ? Option.<String>none() : replaces;
         var inverse = irreversible ? Inverse.Absent.IMPOSSIBLE : changes ? Inverse.By.by("undo" + i) : Inverse.Absent.UNSTATED;
-        var call = Call.call("do" + i, Set.copyOf(uses), Option.some("F" + i), List.of("Failed" + i), changes, inverse, set(replaces), Set.of());
-        var when = conditions && random.nextInt(3) == 0 ? Option.some(CONDITIONS.get(random.nextInt(CONDITIONS.size()))) : Option.<String>none();
+        var call = Call.call("do" + i, Set.copyOf(uses), Option.some(gives), List.of("Failed" + i), changes, inverse, set(replaces), Set.of());
+        var when = other.flatMap(Step::when).map(first -> first.text().equals("A is x") ? "A is y" : "A is x")
+                        .orElse(() -> conditions && random.nextInt(3) == 0 ? Option.some(CONDITIONS.get(random.nextInt(CONDITIONS.size()))) : Option.none());
 
-        calls.put("undo" + i, Call.call("undo" + i, Set.of("F" + i), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
+        calls.put("undo" + i, Call.call("undo" + i, Set.of(gives), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
         calls.put("do" + i, call);
-        return Step.step("s" + i, Action.Calls.calls(call), Set.copyOf(uses), Set.of("F" + i), call.failures(),
+        return Step.step("s" + i, Action.Calls.calls(call), Set.copyOf(uses), Set.of(gives), call.failures(),
                          when.map(text -> Condition.condition(text, Set.of())), false, Option.none(), List.of());
     }
 
@@ -53,11 +58,14 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         return name.stream().collect(java.util.stream.Collectors.toSet());
     }
 
-    /// A fact is replaced once, and only one that is certainly there: a specification that replaces a fact its process
-    /// may not have is wrong in itself.
-    private static Option<String> replaceable(Set<String> uses, List<Step> before) {
-        var replaced = before.stream().flatMap(step -> step.change().stream().flatMap(call -> call.replaces().stream())).toList();
+    private static boolean isOnlyGiver(Step step, List<Step> before) {
+        return before.stream().filter(other -> other.gives().equals(step.gives())).count() == 1;
+    }
 
-        return Option.from(before.stream().filter(step -> step.when().isEmpty()).flatMap(step -> step.gives().stream()).filter(uses::contains).filter(fact -> !replaced.contains(fact)).findFirst());
+    /// Each fact is replaced once, or once in each of two ways that exclude each other. It may not have been given at all.
+    private static Option<String> replaceable(Set<String> uses, List<Step> before, Option<Step> other) {
+        var replaced = before.stream().filter(step -> other.filter(one -> one == step).isEmpty()).flatMap(step -> step.change().stream().flatMap(call -> call.replaces().stream())).toList();
+
+        return Option.from(before.stream().flatMap(step -> step.gives().stream()).filter(uses::contains).filter(fact -> !replaced.contains(fact)).findFirst());
     }
 }

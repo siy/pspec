@@ -1,0 +1,31 @@
+Take a place in a course
+├─ check the input: student, course                                          ✗ InvalidInput
+├─ at the same time:
+│  ├─ in this order:
+│  │  ├─ each as soon as it can:
+│  │  │  ├─ find source                                                      ✗ CourseUnknown
+│  │  │  │  └─ when it fails, undo in this order: order books if done,
+│  │  │  │       join queue if done
+│  │  │  ├─ join queue
+│  │  │  ├─ accept offer  (if place source is queue; waits for: find ───┐    ✗ NoPlaceOffered
+│  │  │  │    source, join queue)                                       │
+│  │  │  │  └─ when it fails, undo in this order: order books if done,  │
+│  │  │  │       join queue                                             │
+│  │  │  └─ hold free place  (if place source is open; waits for: find ─┤    ✗ NoPlaceFree
+│  │  │       source)                                                   │
+│  │  │     └─ when it fails, undo in this order: order books if done,  │
+│  │  │          join queue if done                                     │
+│  │  │                                                                 └─ gives place hold
+│  │  └─ confirm place ───────────────────────────────────────────────────┐  ✗ PlaceLost
+│  │     └─ when it fails, undo in this order: order books if done, hold  │
+│  │          free place if done, accept offer if done, join queue        │
+│  └─ order books ────────────────────────────────────────────────────────┤  ✗ BooksSoldOut
+│     └─ when it fails, undo in this order: confirm place if done, hold   │
+│          free place if done unless confirm place is done, accept offer  │
+│          if done unless confirm place is done, join queue if done       │
+│          unless accept offer and confirm place are both done            │
+│                                                                         └─ gives place, book order
+├─ send letter  (cannot be undone)                                           ✗ LetterNotSent
+│  └─ when it fails, undo in this order: order books, confirm place,
+│       join queue unless accept offer is done
+└─ result: enrolment

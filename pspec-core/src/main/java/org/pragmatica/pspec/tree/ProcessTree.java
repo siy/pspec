@@ -285,16 +285,28 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
 
         return words(reversal.name()) + (reversal.certain()
                                          ? ""
-                                         : " if done") + (reversal.unlessDone()
-                                                                  .isEmpty()
-                                                          ? ""
-                                                          : " unless " + words(reversal.unlessDone(), " or ")
-                                                           + " is done") + (reversal.mayFail()
-                                                                                    .isEmpty()
-                                                                            ? ""
-                                                                            : " (may fail: " + String.join(", ",
-                                                                                                           reversal.mayFail())
-                                                                             + ")");
+                                         : " if done") + unless(reversal.unlessDone()) + (reversal.mayFail()
+                                                                                                  .isEmpty()
+                                                                                          ? ""
+                                                                                          : " (may fail: " + String.join(", ",
+                                                                                                                         reversal.mayFail())
+                                                                                           + ")");
+    }
+
+    private static String unless(List<List<String>> ways) {
+        return ways.isEmpty()
+               ? ""
+               : ways.stream()
+                     .map(steps -> words(steps, " and ") + isDone(steps.size()))
+                     .collect(Collectors.joining(" or ", " unless ", ""));
+    }
+
+    private static String isDone(int steps) {
+        return switch (steps) {
+            case 1 -> " is done";
+            case 2 -> " are both done";
+            default -> " are all done";
+        };
     }
 
     // ---- pieces

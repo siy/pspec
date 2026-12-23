@@ -82,13 +82,19 @@ record Derived(Scope scope) {
         };
     }
 
+    private static Value together(List<String> steps) {
+        return steps.size() == 1
+               ? Value.Text.text(steps.getFirst())
+               : Fields.NONE.withTexts("all", steps.stream());
+    }
+
     private static Fields reversal(Undo.Reversal reversal) {
         return Fields.one("name",
                           reversal.name())
                      .withFlag("onlyIfDone",
                                !reversal.certain())
-                     .withTexts("unlessDone",
-                                reversal.unlessDone().stream())
+                     .withItems("unlessDone",
+                                reversal.unlessDone().stream().map(Derived::together).toList())
                      .withFlag("inverseNotStated",
                                !reversal.stated())
                      .withTexts("mayFail",

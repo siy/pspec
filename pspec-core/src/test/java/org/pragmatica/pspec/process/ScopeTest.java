@@ -100,7 +100,7 @@ class ScopeTest {
             var reversals = parts.stream().map(Undo.Reversal.class::cast).toList();
 
             assertThat(ever).as("%s in %s", said, nested).containsAll(unlessDone);
-            reversals.forEach(reversal -> assertThat(ever).as("%s in %s", said, nested).contains(reversal.name()).containsAll(reversal.unlessDone()));
+            reversals.forEach(reversal -> assertThat(ever).as("%s in %s", said, nested).contains(reversal.name()).containsAll(reversal.unlessDone().stream().flatMap(List::stream).toList()));
             reversals.forEach(reversal -> assertThat(reversal.certain()).as("%s of %s in %s", reversal.name(), said, nested).isEqualTo(always.contains(reversal.name())));
         }
     }
@@ -174,7 +174,7 @@ class ScopeTest {
                                                                 : parts.stream()
                                                                            .map(Undo.Reversal.class::cast)
                                                                            .filter(reversal -> reversal.certain() || shown.containsKey(reversal.name()))
-                                                                           .filter(reversal -> reversal.unlessDone().stream().noneMatch(shown::containsKey))
+                                                                           .filter(reversal -> reversal.unlessDone().stream().noneMatch(shown.keySet()::containsAll))
                                                                            .map(reversal -> shown.getOrDefault(reversal.name(), "not done: " + reversal.name()))
                                                                            .toList();
         };

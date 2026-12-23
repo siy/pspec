@@ -70,7 +70,7 @@ class UndoTest {
             return List.of();
         }
         done.stream().filter(step -> step.change().isPresent()).forEach(step -> {
-            step.change().map(Call::replaces).or(Set.of()).forEach(fact -> inPlace.remove(giver(fact, process)));
+            step.change().map(Call::replaces).or(Set.of()).forEach(fact -> inPlace.remove(giver(fact, done, process)));
             inPlace.add(process.order().position(step));
         });
         while (!inPlace.isEmpty()) {
@@ -82,8 +82,9 @@ class UndoTest {
         return result;
     }
 
-    private static int giver(String fact, RandomProcess process) {
-        return process.order().steps().stream().filter(step -> step.gives().contains(fact)).map(process.order()::position).findFirst().orElse(-1);
+    /// Of steps that exclude each other, the one that ran.
+    private static int giver(String fact, List<Step> done, RandomProcess process) {
+        return done.stream().filter(step -> step.gives().contains(fact)).map(process.order()::position).findFirst().orElse(-1);
     }
 
     /// What a reader who knows which steps are done takes from the text.
@@ -92,7 +93,7 @@ class UndoTest {
             case Undo.Fixed _ -> List.of();
             case Undo.Reversed(var parts, var unlessDone) -> names(done).stream().anyMatch(unlessDone::contains)
                                                                 ? List.of()
-                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::contains)).map(Undo.Reversal::name).toList();
+                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::containsAll)).map(Undo.Reversal::name).toList();
         };
     }
 
