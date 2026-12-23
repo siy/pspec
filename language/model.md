@@ -20,8 +20,8 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 - **Commentary is not included.** Five things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
   a rule), the `meaning` of a case, and `declaredIn`, the guarantees file an item comes from. `source` is the text an expression was read from.
 - **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
-- **`unread` marks a value that the tool did not understand** and passes on as it stands. A tool that meets one should stop
-  and ask.
+- **`unread` marks a value that the tool did not understand** and passes on as it stands. It is found only in drafts: a
+  final specification with such a value is refused. A tool that meets one should stop and ask.
 
 ## 2. The parts
 

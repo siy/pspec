@@ -17,7 +17,7 @@ import org.pragmatica.pspec.model.Inverse;
 /// Reads everything normative in one file, section by section. Defaults are filled in; commentary is left out.
 record Contents(Node root, Names names, Expressions expressions) {
     private static final Pattern VALIDITY = Pattern.compile("(.+?) to (.+)");
-    private static final Pattern BOUND = Pattern.compile("(at least|at most|exactly) (.+)");
+    static final Pattern BOUND = Pattern.compile("(at least|at most|exactly) (.+)");
     private static final Pattern NAMED = Pattern.compile("(.+), (?:smallest amount )?([^,]+)");
     private static final String SMALLEST = ", smallest amount ";
     private static final String CONFIGURED = ", configured";

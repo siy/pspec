@@ -133,7 +133,7 @@ final class Rules {
                   .allMatch(cell -> cell.matches(":?-+:?"));
     }
 
-    private static List<String> cells(String row) {
+    static List<String> cells(String row) {
         return Arrays.stream(row.substring(1).split("(?<!\\\\)\\|"))
                      .map(String::strip)
                      .toList();
