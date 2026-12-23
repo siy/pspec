@@ -15,6 +15,9 @@ import org.pragmatica.pspec.content.Difference;
 import org.pragmatica.pspec.content.Json;
 import org.pragmatica.pspec.content.Model;
 import org.pragmatica.pspec.model.Spec;
+import org.pragmatica.pspec.proving.Finding;
+import org.pragmatica.pspec.proving.Proofs;
+import org.pragmatica.pspec.proving.Solver;
 import org.pragmatica.pspec.reading.Language;
 import org.pragmatica.pspec.refusal.Refusal;
 import org.pragmatica.pspec.tree.Tree;
@@ -22,27 +25,28 @@ import org.pragmatica.pspec.writing.Written;
 
 
 /// Runs one command line and says what to print where.
-record Command(Language language) {
+record Command(Language language, Solver solver) {
     static final String USAGE = """
         usage: pspec check <file>...   say whether each file is a valid specification
                pspec tree <file>       draw the process as a tree
                pspec model <file>      write everything the specification says as JSON
                pspec write <model>     write such JSON as a specification
                pspec diff <a> <b>      say where two specifications mean something else
+               pspec prove <file>      say whether the invariants follow from the rules; needs the solver Z3
                pspec version           say which version this is
         """;
 
     /// 0: as asked; 1: a file was refused or has no tree; 2: the command line is wrong. For `diff`, 1 means that they
-    /// differ, and 2 also that one of them was refused. `write` prints a
-    /// refused text too, as the reasons name its lines.
+    /// differ, and 2 also that one of them was refused. For `prove`, 1 means that something is wrong with an invariant, and 2
+    /// also that the file was refused or there is no solver. `write` prints a refused text too, as the reasons name its lines.
     record Outcome(int exit, String out, String err) {
         static Outcome outcome(int exit, String out, String err) {
             return new Outcome(exit, out, err);
         }
     }
 
-    static Command command(Language language) {
-        return new Command(language);
+    static Command command(Language language, Solver solver) {
+        return new Command(language, solver);
     }
 
     Outcome run(List<String> args) {
@@ -56,6 +60,7 @@ record Command(Language language) {
             case "tree 1" -> tree(files.getFirst());
             case "model 1" -> model(files.getFirst());
             case "write 1" -> write(files.getFirst());
+            case "prove 1" -> prove(files.getFirst());
             case "version 0" -> Outcome.outcome(0, "pspec " + version() + "\n", "");
             case "diff 2" -> diff(files.getFirst(), files.getLast());
             default -> Outcome.outcome(2, "", USAGE);
@@ -155,6 +160,27 @@ record Command(Language language) {
                                           .map(Difference::message)
                                           .map(text -> text + "\n")
                                           .collect(Collectors.joining()),
+                               "");
+    }
+
+    private Outcome prove(String file) {
+        return read(file).flatMap(spec -> Proofs.proofs(spec, solver).findings())
+                   .fold(cause -> Outcome.outcome(2,
+                                                  "",
+                                                  cause.message() + "\n"),
+                         Command::findings);
+    }
+
+    private static Outcome findings(List<Finding> findings) {
+        return Outcome.outcome(findings.stream().map(Finding::verdict).allMatch(Finding.Verdict::isFine)
+                               ? 0
+                               : 1,
+                               findings.isEmpty()
+                               ? "no invariants\n"
+                               : findings.stream()
+                                         .map(Finding::message)
+                                         .map(text -> text + "\n")
+                                         .collect(Collectors.joining()),
                                "");
     }
 
