@@ -12,8 +12,6 @@ import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
-import org.pragmatica.pspec.reading.Draft.Each;
-import org.pragmatica.pspec.reading.Draft.One;
 import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
@@ -86,25 +84,11 @@ record Once(String file, Draft draft, Map<String, List<String>> keys) {
     private Refusal refusal(Step step, Action.Calls calls, String fact) {
         return Refusal.refusal(Fault.KEY_NOT_THERE,
                                file,
-                               line(step.name()),
+                               draft.line(step.name()),
                                calls.call()
                                     .name()
                               + " happens at most once per " + fact
                               + ", which is not there yet when step " + step.name()
                               + " starts; let the step need it, or name facts that are there");
-    }
-
-    private int line(String step) {
-        return draft.steps()
-                    .stream()
-                    .flatMap(part -> switch (part) {
-                                 case One one -> Stream.of(one);
-                                 case Each each -> each.steps().stream();
-                             })
-                    .filter(one -> one.name()
-                                      .equals(step))
-                    .mapToInt(One::line)
-                    .findFirst()
-                    .orElse(1);
     }
 }

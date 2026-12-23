@@ -1,0 +1,30 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["9d0520a29692be53.olean"],
+  "m": false,
+  "i": "1e752ef921221fa9.ilean",
+  "c": "f99490391746084a.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean /private/tmp/claude-501/s/812851924783/scratchpad/lean/lean-4.37.1-darwin_aarch64/bin/lean /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Process.lean -o /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Process.olean -i /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Process.ilean -c /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Process.c --setup /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Process.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["semantics/Process:extraDep", "3bbcb9642bf89ff6"],
+    ["imports", "00000000000006bb"]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+   "485c9e081f019b16"],
+  ["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Process.lean",
+   "ef4f7a9e07b5cf97"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Process", "a25206a1135220ac"],
+  ["Package.id?: (some semantics)", "aa81d1da6f3c87d2"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "b34669cf5e08dd29"}
