@@ -11,6 +11,7 @@ specification and draws its tree, turns it into JSON and back, and compares two 
     pspec model buy-ticket.md      writes everything the file says as JSON, for other tools
     pspec write buy-ticket.json    turns such JSON into a specification again
     pspec diff old.md new.md       says where two files mean something else, whatever their wording
+    pspec prove buy-ticket.md      says whether the invariants follow from the rules; needs the solver Z3
 
 A piece of the tree of [buy a ticket](language/corpus/buy-ticket.md). Nobody wrote the order or the undo; both follow
 from what each step takes, gives and changes:
@@ -62,6 +63,18 @@ seat, or nobody does. Seats are held first and confirmed at the end, so some may
     │          RefundRejected), for each passenger from the last (hold seat
     │          unless confirm seat is done)
 
+`pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
+[issue an invoice](language/corpus/issue-invoice.md) no longer asks whether the buyer is abroad:
+
+    ReverseChargeOnlyAbroad: can break
+        LineVatTreatment of item 1: rate is 0%, reverseCharge is yes
+        BuyerKind is business
+        VatNumberStatus is valid
+        BuyerCountry is "RR"
+        (and more)
+
+[What its answers mean](language/proving.md), and what they do not.
+
 ## Install
 
 Once there is a release, this installs one file into `~/.local/bin`, for Linux and macOS. It needs no Java:
@@ -76,6 +89,7 @@ Building needs Java 25 and Maven: `mvn verify`. `build/native.sh pspec` builds t
 
 - [The language](language/language.md)
 - [The model](language/model.md), the JSON form
+- [What `prove` proves](language/proving.md)
 - [Examples and test files](language/corpus)
 - [What a process does](semantics/README.md), as definitions and proofs in Lean
 

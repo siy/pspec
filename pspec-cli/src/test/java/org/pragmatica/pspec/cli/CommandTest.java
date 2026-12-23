@@ -2,6 +2,7 @@ package org.pragmatica.pspec.cli;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.pragmatica.pspec.proving.Solver;
 import org.pragmatica.pspec.reading.Language;
 
 import java.io.IOException;
@@ -13,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CommandTest {
     private static final String CORPUS = "../language/corpus/";
-    private static final Command COMMAND = Command.command(Language.language().unwrap());
+    private static final Command COMMAND = Command.command(Language.language().unwrap(), Solver.installed("no-such-solver"));
 
     @Test
     void run_drawsTheTree() throws IOException {
@@ -73,6 +74,23 @@ class CommandTest {
     @Test
     void run_saysItsVersion() {
         assertThat(COMMAND.run(List.of("version")).out()).matches("pspec \\d+\\.\\d+\\.\\d+(-SNAPSHOT)?\n");
+    }
+
+    @Test
+    void run_saysWhatIsMissing_whenThereIsNoSolver() {
+        var outcome = COMMAND.run(List.of("prove", "../language/corpus/rent-bike.md"));
+
+        assertThat(outcome.exit()).isEqualTo(2);
+        assertThat(outcome.err()).contains("`no-such-solver` cannot be run", "PSPEC_SOLVER");
+    }
+
+    @Test
+    void run_tellsProvedFromBroken() {
+        var held = Command.command(Language.language().unwrap(), _ -> org.pragmatica.lang.Result.success("sat\nsat\nunsat\n"));
+        var broken = Command.command(Language.language().unwrap(), _ -> org.pragmatica.lang.Result.success("sat\nsat\nsat\n((|Deposit| (- 5.0)))\n"));
+
+        assertThat(held.run(List.of("prove", "../language/corpus/rent-bike.md"))).isEqualTo(Command.Outcome.outcome(0, "DepositNotNegative: proved\n", ""));
+        assertThat(broken.run(List.of("prove", "../language/corpus/rent-bike.md"))).isEqualTo(Command.Outcome.outcome(1, "DepositNotNegative: can break\n    Deposit is -5.00 EUR\n", ""));
     }
 
     @Test

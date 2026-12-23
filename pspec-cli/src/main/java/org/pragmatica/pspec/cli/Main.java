@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.pragmatica.lang.Contract;
+import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.cli.Command.Outcome;
+import org.pragmatica.pspec.proving.Solver;
 import org.pragmatica.pspec.reading.Language;
 
 
@@ -13,10 +15,15 @@ import org.pragmatica.pspec.reading.Language;
 public final class Main {
     private Main() {}
 
+    private static String solver() {
+        return Option.option(System.getenv("PSPEC_SOLVER")).or("z3");
+    }
+
     @Contract
     public static void main(String[] args) {
         var outcome = Language.language()
-                              .map(Command::command)
+                              .map(language -> Command.command(language,
+                                                               Solver.installed(solver())))
                               .map(command -> command.run(List.of(args)))
                               .fold(cause -> Outcome.outcome(2,
                                                              "",
