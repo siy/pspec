@@ -10,8 +10,6 @@ import org.pragmatica.lang.Functions.Fn1;
 import org.pragmatica.lang.Option;
 import org.pragmatica.lang.Result;
 import org.pragmatica.lang.utils.Causes;
-import org.pragmatica.peg.Parser;
-import org.pragmatica.peg.PegParser;
 import org.pragmatica.peg.cst.ParseResult;
 import org.pragmatica.pspec.content.Sharing;
 import org.pragmatica.pspec.content.Value.Fields;
@@ -22,10 +20,10 @@ import org.pragmatica.pspec.refusal.Refused;
 
 
 /// Reads specifications: text in, a checked `Spec` or every reason against it out.
-public record Language(Parser parser, Vocabulary vocabulary) {
+public record Language(Vocabulary vocabulary) {
     private static final Pattern SHARED = Pattern.compile("(?m)^guarantees: (\\S+)$");
     private static final Pattern FINAL = Pattern.compile("\\A---\\n(?:(?!---\\n)[^\\n]*\\n)*?state: final\\n");
-    private static final Cause NO_RESOURCE = Causes.cause("the grammar is missing from the pspec jar");
+    private static final Cause NO_RESOURCE = Causes.cause("the vocabulary is missing from the pspec jar");
 
     /// A parsed file: its text as the parser saw it, and what the parser made of it.
     private record Parsed(String input, ParseResult result) {
@@ -41,9 +39,8 @@ public record Language(Parser parser, Vocabulary vocabulary) {
     }
 
     public static Result<Language> language() {
-        return Result.all(resource("pspec.peg").flatMap(PegParser::fromGrammar),
-                          resource("vocabulary.tsv").map(Vocabulary::vocabulary))
-                     .map(Language::new);
+        return resource("vocabulary.tsv").map(Vocabulary::vocabulary)
+                       .map(Language::new);
     }
 
     /// `file` is only a name for messages. `sibling` finds the text of another file beside it, by name.
@@ -66,7 +63,7 @@ public record Language(Parser parser, Vocabulary vocabulary) {
                                        .map(match -> match.group(1) + ".guarantees.md")
                                        .findFirst());
         var sharedText = shared.flatMap(sibling);
-        var sharedRoot = sharedText.map(this::parse).flatMap(Parsed::root);
+        var sharedRoot = sharedText.map(Language::parse).flatMap(Parsed::root);
         var missing = shared.filter(_ -> sharedRoot.isEmpty())
                             .map(name -> Refusal.refusal(Fault.GUARANTEES_FILE,
                                                          file,
@@ -116,12 +113,7 @@ public record Language(Parser parser, Vocabulary vocabulary) {
     }
 
     private List<Refusal> values(String file, Parsed parsed, List<Placed> lines, List<Refusal> onLines) {
-        return ValueRules.valueRules(file,
-                                     lines,
-                                     onLines,
-                                     vocabulary,
-                                     input -> parser.parse(input, 1))
-                         .refusals(parsed.input());
+        return ValueRules.valueRules(file, lines, onLines, vocabulary, Language::parsed).refusals(parsed.input());
     }
 
     private Result<Spec> check(String file, Node root, Option<Node> sharedRoot, List<Refusal> onText, boolean isFinal) {
@@ -152,10 +144,15 @@ public record Language(Parser parser, Vocabulary vocabulary) {
                            all -> Sharing.withShared(own, all));
     }
 
-    private Parsed parse(String text) {
+    private static Parsed parse(String text) {
         var input = "\n" + text + "\n";
 
-        return Parsed.parsed(input, parser.parse(input, 1));
+        return Parsed.parsed(input, parsed(input));
+    }
+
+    /// `SpecLexer` and `SpecParser` are generated from `language/pspec.peg` by the build.
+    static ParseResult parsed(String input) {
+        return SpecParser.parse(SpecLexer.lex(input), 1);
     }
 
     private static Result<String> resource(String name) {

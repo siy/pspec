@@ -18,7 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// a word. This counts the items a second way, from the shape of the lines alone, and shares no code with the reader.
 class NothingLostTest {
     private static final Path CORPUS = Path.of("..", "language", "corpus");
-    private static final Language LANGUAGE = Language.language().unwrap();
 
     /// What a line counts as: the section it stands in, its shape, and the grammar's name for it.
     private record Shape(String section, Pattern line, String kind) {
@@ -54,7 +53,7 @@ class NothingLostTest {
     }
 
     private static Map<String, Long> inTree(String text) {
-        var root = Node.root(LANGUAGE.parser().parse("\n" + text + "\n", 1).cst());
+        var root = Node.root(Language.parsed("\n" + text + "\n").cst());
         var counts = new TreeMap<String, Long>();
 
         SHAPES.forEach(shape -> counts.put(shape.kind(), root.all(shape.kind()).count()));

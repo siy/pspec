@@ -21,7 +21,7 @@
         </dependency>
         <dependency>
             <groupId>org.pragmatica-lite</groupId>
-            <artifactId>peglib</artifactId>
+            <artifactId>peglib-runtime</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -35,15 +35,57 @@
 
     <build>
         <resources>
-            <!-- The grammar and its word table are kept once, in language/. -->
+            <resource>
+                <directory>${project.basedir}/src/main/resources</directory>
+            </resource>
+            <!-- The word table is kept once, in language/. -->
             <resource>
                 <directory>${project.basedir}/../language</directory>
                 <targetPath>org/pragmatica/pspec</targetPath>
                 <includes>
-                    <include>pspec.peg</include>
                     <include>vocabulary.tsv</include>
                 </includes>
             </resource>
         </resources>
+        <plugins>
+            <!-- The parser is generated from the grammar here, so running it needs no compiler. -->
+            <plugin>
+                <groupId>org.pragmatica-lite</groupId>
+                <artifactId>peglib-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <grammarFile>${project.basedir}/../language/pspec.peg</grammarFile>
+                            <outputDirectory>${project.build.directory}/generated-sources/peg</outputDirectory>
+                            <packageName>org.pragmatica.pspec.reading</packageName>
+                            <lexerClassName>SpecLexer</lexerClassName>
+                            <parserClassName>SpecParser</parserClassName>
+                            <visitorClassName>SpecVisitor</visitorClassName>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- peglib 0.7.5 writes the sources and does not add their directory to the build. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.build.directory}/generated-sources/peg</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
 </project>
