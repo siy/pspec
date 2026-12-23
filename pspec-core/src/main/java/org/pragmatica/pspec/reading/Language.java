@@ -222,19 +222,20 @@ public record Language(Vocabulary vocabulary) {
                                      Typing.typing(file, root, sharedRoot).refusals().stream())
                              .toList();
         var onTables = Tabled.tabled(file, root, kinds, onValues).refusals();
+        var onFormulas = Calculations.calculations(file, root, kinds).refusals();
         var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
                                                 onValues,
-                                                Calculations.calculations(file, root, kinds).refusals(),
+                                                onFormulas,
                                                 onTables,
                                                 Exampled.exampled(file,
                                                                   root,
                                                                   Tabled.tabled(file,
                                                                                 root,
                                                                                 kinds,
-                                                                                Stream.concat(onValues.stream(),
-                                                                                              onTables.stream())
+                                                                                Stream.of(onValues, onTables, onFormulas)
+                                                                                      .flatMap(List::stream)
                                                                                       .toList()))
                                                         .refusals(),
                                                 Once.once(file,
