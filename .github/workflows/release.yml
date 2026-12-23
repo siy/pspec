@@ -1,0 +1,61 @@
+name: Release
+
+# A tag v* builds the command for every platform and puts the files into a draft release.
+# Started by hand, it only builds them.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, name: pspec-linux-x64 }
+          - { runner: ubuntu-22.04-arm, name: pspec-linux-arm64 }
+          - { runner: macos-15, name: pspec-macos-arm64 }
+          - { runner: macos-15-intel, name: pspec-macos-x64 }
+          - { runner: windows-2022, name: pspec-windows-x64.exe }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm-community'
+          cache: maven
+      - name: Build and try
+        run: sh build/native.sh ${{ matrix.name }}
+      - name: Checksum
+        run: |
+          cd target/native
+          if command -v sha256sum >/dev/null; then sha256sum ${{ matrix.name }}; else shasum -a 256 ${{ matrix.name }}; fi > ${{ matrix.name }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            target/native/${{ matrix.name }}
+            target/native/${{ matrix.name }}.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft release
+        run: gh release create "$GITHUB_REF_NAME" files/* --draft --title "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,5 +1,6 @@
 package org.pragmatica.pspec.cli;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ record Command(Language language) {
                pspec tree <file>       draw the process as a tree
                pspec model <file>      write everything the specification says as JSON
                pspec diff <a> <b>      say where two specifications mean something else
+               pspec version           say which version this is
         """;
 
     /// 0: as asked; 1: a file was refused or has no tree; 2: the command line is wrong. For `diff`, 1 means that they
@@ -50,9 +52,17 @@ record Command(Language language) {
             case "check 1", "check 2", "check 3" -> check(files);
             case "tree 1" -> tree(files.getFirst());
             case "model 1" -> model(files.getFirst());
+            case "version 0" -> Outcome.outcome(0, "pspec " + version() + "\n", "");
             case "diff 2" -> diff(files.getFirst(), files.getLast());
             default -> Outcome.outcome(2, "", USAGE);
         };
+    }
+
+    private static String version() {
+        return Result.lift(() -> new String(Command.class.getResourceAsStream("version.txt").readAllBytes(),
+                                            StandardCharsets.UTF_8))
+                     .map(String::strip)
+                     .or("of unknown version");
     }
 
     private Outcome check(List<String> files) {

@@ -56,6 +56,11 @@ class CommandTest {
     }
 
     @Test
+    void run_saysItsVersion() {
+        assertThat(COMMAND.run(List.of("version")).out()).matches("pspec \\d+\\.\\d+\\.\\d+(-SNAPSHOT)?\n");
+    }
+
+    @Test
     void run_showsUsage_whenTheCommandLineIsWrong() {
         assertThat(COMMAND.run(List.of())).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
         assertThat(COMMAND.run(List.of("tree"))).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));

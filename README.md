@@ -38,8 +38,17 @@ A line that is almost right is refused, with what to write instead:
 
 Not supported yet: opening one specification inside another, and the undo of changes made inside `For each`.
 
-Building needs Java 25 and Maven: `mvn verify`. Running needs a JDK, not only a JRE, because the parser is compiled from
-the grammar at start.
+## Install
+
+Once there is a release, this installs one file into `~/.local/bin`, for Linux and macOS. It needs no Java:
+
+    curl -fsSL https://raw.githubusercontent.com/siy/pspec/main/install.sh | sh
+
+For Windows, download `pspec-windows-x64.exe` from the releases page.
+
+Building needs Java 25 and Maven: `mvn verify`. `build/native.sh pspec` builds the single file and needs GraalVM.
+
+## Read on
 
 - [The language](language/language.md)
 - [The model](language/model.md), the JSON form
