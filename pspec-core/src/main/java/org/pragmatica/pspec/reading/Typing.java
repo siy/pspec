@@ -172,7 +172,7 @@ record Typing(String file, Node root, Kinds kinds) {
     }
 
     /// The fact that a rule or a call gives; its fields are the columns that start with a small letter.
-    private static String given(Node node) {
+    static String given(Node node) {
         return Stream.of("RuleKey", "LeafKey")
                      .flatMap(kind -> node.children(kind)
                                           .stream())

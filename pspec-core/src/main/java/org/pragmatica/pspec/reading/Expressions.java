@@ -60,7 +60,7 @@ record Expressions(Names names, Set<String> formulas) {
                    .toList();
     }
 
-    private Fields test(Node test) {
+    Fields test(Node test) {
         return Option.from(test.children("Code").stream().findFirst()).fold(() -> withText(test.text(), is(test)),
                                                                             code -> code(code));
     }

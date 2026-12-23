@@ -146,6 +146,12 @@ and calls are tested against it. An invariant is named after what must hold (`To
 **Expressions** are in backticks: `count of`, `sum of`, `min of`, `max of`, `any of`, `all of`, `min(a, b)`, `max(a, b)`,
 `position of X`, `X where f is over v`, numbers with a unit (`0.00 EUR`), text in double quotes.
 
+An expression must fit together. Amounts are added and compared only in one currency, and with other amounts: `Deposit >= 0.00
+EUR`, not `Deposit >= 0`. An amount times a number or a rate is an amount; divided by an amount, it is a number. A number or an
+amount times an `exchange rate to EUR` is an amount in EUR. A duration is added to a date or a point in time, but hours never
+to a date. Two dates are not subtracted; `days between` counts. A formula gives what its fact or field is, and a whole number
+only when it is one or is rounded to 1. A condition is yes or no; a case is asked for with `X is <case>`.
+
 **Dates and points in time** are written in an expression as in the table below, without quotes: `InvoiceDate >= 2026-03-01`.
 
 **Table cells** hold a value, or one of these: `any`; `not <value>`; `over <value>`; `granted` or `fails with <Failure>`, for
