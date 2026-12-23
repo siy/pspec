@@ -3,7 +3,6 @@ package org.pragmatica.pspec.process;
 import java.util.List;
 import java.util.Map;
 
-import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
 import org.pragmatica.pspec.model.Step;
 
@@ -16,16 +15,26 @@ public sealed interface Undo {
         RECORDED_FOR_A_PERSON
     }
 
-    /// `unlessDone` names parallel steps that cannot be undone: once one of them is done, nothing is undone.
-    record Reversed(List<Reversal> reversals, List<String> unlessDone) implements Undo {
-        public static Reversed reversed(List<Reversal> reversals, List<String> unlessDone) {
-            return new Reversed(reversals, unlessDone);
+    /// `unlessDone` names steps that cannot be undone and may be done: once one of them is, for any item, nothing is
+    /// undone.
+    record Reversed(List<Part> parts, List<String> unlessDone) implements Undo {
+        public static Reversed reversed(List<Part> parts, List<String> unlessDone) {
+            return new Reversed(parts, unlessDone);
+        }
+    }
+
+    sealed interface Part {}
+
+    /// The same for each item, the last one first. What is said of a step is true of each item by itself.
+    record ForEach(String item, List<Part> parts) implements Part {
+        public static ForEach forEach(String item, List<Part> parts) {
+            return new ForEach(item, parts);
         }
     }
 
     /// `name` is a step, or a transaction undone as one. `certain` is false when it may not have been done. `unlessDone`
     /// names steps that take the change out of place for good, and that may or may not have been done.
-    record Reversal(String name, boolean certain, List<String> unlessDone, boolean stated, List<String> mayFail) {
+    record Reversal(String name, boolean certain, List<String> unlessDone, boolean stated, List<String> mayFail) implements Part {
         public static Reversal reversal(String name,
                                         boolean certain,
                                         List<String> unlessDone,
@@ -35,36 +44,12 @@ public sealed interface Undo {
         }
     }
 
-    static Undo undo(Step failed, Order order, Map<String, Call> calls) {
+    static Undo undo(Step failed, Order order, Map<String, Call> calls, Map<String, List<Repeat>> repeats) {
         var possible = order.steps().stream().filter(step -> mayBeInPlace(step, failed, order)).toList();
 
         return possible.isEmpty()
                ? Fixed.NOTHING_TO_UNDO
-               : Undoing.undoing(failed, order, calls, possible).undo();
-    }
-
-    /// Whether undo can be worked out in this order alone: not for changes inside `For each`, nor around one that can fail.
-    static boolean isKnown(Order order) {
-        return order.steps()
-                    .stream()
-                    .allMatch(step -> isKnown(step, order));
-    }
-
-    private static boolean isKnown(Step step, Order order) {
-        if (! (step.action() instanceof Action.ForEach(_, Order items))) {
-            return true;
-        }
-
-        var changesInside = items.steps().stream().anyMatch(item -> item.change()
-                                                                        .isPresent());
-        var canFail = items.steps().stream().anyMatch(Step::canFailProcess);
-        var changedAround = order.steps()
-                                 .stream()
-                                 .anyMatch(other -> other.change()
-                                                         .isPresent() && !order.isBefore(step, other));
-
-        return ! changesInside
-               && !(canFail && changedAround);
+               : Undoing.undoing(failed, order, calls, repeats, possible).undo();
     }
 
     private static boolean mayBeInPlace(Step step, Step failed, Order order) {

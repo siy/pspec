@@ -117,8 +117,11 @@ outer step has `whenTheProcessFailsHere` only for failing before anything inside
 an invariant does not hold. In `undo`, `hold of takePayment` is the step `hold` inside `takePayment`, where the outer
 process has a `hold` too; the plain name is then the outer one.
 
-`undoNotWorkedOut` is there when a change is made inside a repetition, or around one that can fail. The tool does not
-derive the undo of such a process yet.
+In `undo`, `{"forEach": "Seat", "undo": […]}` is done for each item, the last one first. What it says of a step is true of
+each item by itself: with `onlyIfDone` the step may have run for some items and not for others, and with `unlessDone` the
+change is gone for the items for which the other step has run. `hold of this Seat` is a step of another specification that
+was running for the item that failed, and is undone for that item only. A step in `recordedForAPersonIfDone` counts when it
+is done for any item.
 
 ## 7. Comparing two specifications
 

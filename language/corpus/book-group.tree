@@ -1,0 +1,26 @@
+Book group
+├─ check the input: payer, price, flight, passengers  ✗ InvalidInput
+├─ for each passenger
+│  └─ hold seat                                       ✗ FlightFull
+│     └─ when it fails, undo for each passenger from the last (hold seat
+│          if done)
+├─ take payment  (see take-payment)
+│  ├─ hold funds                                      ✗ PaymentDeclined
+│  │  └─ when it fails, undo for each passenger from the last (hold
+│  │       seat)
+│  ├─ check traveller                                 ✗ TravellerSuspected
+│  │  └─ when it fails, undo in this order: hold funds, for each
+│  │       passenger from the last (hold seat)
+│  └─ capture funds                                   ✗ CaptureFailed
+│     └─ when it fails, undo in this order: hold funds, for each
+│          passenger from the last (hold seat)
+├─ for each seat hold
+│  └─ confirm seat                                    ✗ SeatNotConfirmed
+│     └─ when it fails, undo in this order: for each seat hold from the
+│          last (confirm seat if done), take payment (may fail:
+│          RefundRejected), for each passenger from the last (hold seat
+│          unless confirm seat is done)
+├─ send tickets  (cannot be undone)                   ✗ TicketsNotSent
+│  └─ when it fails, undo in this order: for each seat hold from the
+│       last (confirm seat), take payment (may fail: RefundRejected)
+└─ result: group trip

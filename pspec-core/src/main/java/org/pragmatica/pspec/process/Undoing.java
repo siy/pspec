@@ -1,5 +1,6 @@
 package org.pragmatica.pspec.process;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -12,18 +13,39 @@ import org.pragmatica.pspec.model.Step;
 
 
 /// Works out the undo of one failed step. `possible` holds the changes that may be in place by then, in position.
-record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> possible) {
-    static Undoing undoing(Step failed, Order order, Map<String, Call> calls, List<Step> possible) {
-        return new Undoing(failed, order, calls, possible);
+/// `repeats` says in which repetitions each step stands.
+record Undoing(Step failed,
+               Order order,
+               Map<String, Call> calls,
+               Map<String, List<Repeat>> repeats,
+               List<Step> possible) {
+    static Undoing undoing(Step failed,
+                           Order order,
+                           Map<String, Call> calls,
+                           Map<String, List<Repeat>> repeats,
+                           List<Step> possible) {
+        return new Undoing(failed, order, calls, repeats, possible);
+    }
+
+    private record Placed(List<Repeat> repeats, Undo.Reversal reversal) {
+        static Placed placed(List<Repeat> repeats, Undo.Reversal reversal) {
+            return new Placed(repeats, reversal);
+        }
+
+        boolean isWithin(Repeat repeat, int depth) {
+            return repeats.size() > depth && repeats.get(depth)
+                                                    .loop()
+                                                    .equals(repeat.loop());
+        }
     }
 
     Undo undo() {
         var irreversible = possible.stream().filter(Step::isIrreversible).toList();
 
         return irreversible.stream()
-                           .anyMatch(step -> isDoneBy(step, failed))
+                           .anyMatch(step -> isDoneForSure(step, failed))
                ? Undo.Fixed.RECORDED_FOR_A_PERSON
-               : Undo.Reversed.reversed(reversals(), first(irreversible));
+               : Undo.Reversed.reversed(parts(reversals(), 0), first(irreversible));
     }
 
     /// Whether `step` is certainly done when `later` runs. One with a condition of its own may have been skipped, and
@@ -40,22 +62,67 @@ record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> pos
                       .isEmpty();
     }
 
+    /// The same, and not only for each item: a list may have none.
+    private boolean isDoneForSure(Step step, Step later) {
+        return isDoneBy(step, later) && repeatsOf(later).containsAll(repeatsOf(step));
+    }
+
+    private List<Repeat> repeatsOf(Step step) {
+        return repeats.getOrDefault(step.name(), List.of());
+    }
+
     /// Of steps that are done one after another, the first says enough.
     private List<String> first(List<Step> irreversible) {
         return irreversible.stream()
                            .filter(step -> irreversible.stream()
-                                                       .noneMatch(other -> isDoneBy(other, step)))
-                           .map(Step::name)
+                                                       .noneMatch(other -> isDoneForSure(other, step)))
+                           .map(Undoing::shown)
+                           .distinct()
                            .toList();
     }
 
-    private List<Undo.Reversal> reversals() {
+    /// Among all items the one that fails is nothing special, so a name means the step for each of them.
+    private static String shown(Step step) {
+        return step.name()
+                   .split(Scope.MARK, 2) [0];
+    }
+
+    /// What stands in one repetition stands together.
+    private static List<Undo.Part> parts(List<Placed> all, int depth) {
+        var parts = new ArrayList<Undo.Part>();
+        int next = 0;
+
+        while (next < all.size()) {
+            var first = all.get(next);
+
+            if (first.repeats().size() == depth) {
+                parts.add(first.reversal());
+                next++;
+                continue;
+            }
+
+            var repeat = first.repeats().get(depth);
+            var together = all.stream().skip(next).takeWhile(placed -> placed.isWithin(repeat, depth)).toList();
+
+            parts.add(Undo.ForEach.forEach(repeat.item(), parts(together, depth + 1)));
+            next += together.size();
+        }
+
+        return List.copyOf(parts);
+    }
+
+    /// The steps for the item that fails are left out: what is said for the others holds for it too.
+    private List<Placed> reversals() {
         return possible.reversed()
                        .stream()
                        .filter(step -> !step.isIrreversible()
                                        && !isGone(step)
                                        && isLastOfTransaction(step))
-                       .map(this::reversal)
+                       .map(step -> Placed.placed(repeatsOf(step),
+                                                  reversal(step)))
+                       .filter(placed -> !placed.reversal()
+                                                .name()
+                                                .contains(Scope.MARK))
                        .toList();
     }
 
@@ -79,8 +146,8 @@ record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> pos
 
         return Undo.Reversal.reversal(step.transaction().or(step.name()),
                                       together(step).stream().anyMatch(other -> isDoneBy(other, failed)),
-                                      removers(step).filter(remover -> !isDoneBy(remover, failed))
-                                              .map(Step::name)
+                                      removers(step).filter(remover -> !hasRemoved(remover, step))
+                                              .map(Undoing::shown)
                                               .distinct()
                                               .toList(),
                                       inverse.isPresent(),
@@ -89,7 +156,14 @@ record Undoing(Step failed, Order order, Map<String, Call> calls, List<Step> pos
 
     /// Certainly replaced for good.
     private boolean isGone(Step step) {
-        return removers(step).anyMatch(remover -> isDoneBy(remover, failed));
+        return removers(step).anyMatch(remover -> hasRemoved(remover, step));
+    }
+
+    /// For the item that fails this may be certain, and still not for the others.
+    private boolean hasRemoved(Step remover, Step step) {
+        return isDoneBy(remover, failed) && repeatsOf(remover).stream()
+                                                     .filter(Repeat::own)
+                                                     .allMatch(repeatsOf(step)::contains);
     }
 
     /// The steps that take this change out of place for good: those that replaced it and do not restore it, and those

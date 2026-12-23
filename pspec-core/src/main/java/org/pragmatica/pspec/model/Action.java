@@ -25,9 +25,10 @@ public sealed interface Action {
         }
     }
 
-    record ForEach(String item, Order steps) implements Action {
-        public static ForEach forEach(String item, Order steps) {
-            return new ForEach(item, steps);
+    /// Goes through `list`. Every `element` that the steps give is collected into the fact that the whole gives.
+    record ForEach(String item, String list, String element, Order steps) implements Action {
+        public static ForEach forEach(String item, String list, String element, Order steps) {
+            return new ForEach(item, list, element, steps);
         }
     }
 }

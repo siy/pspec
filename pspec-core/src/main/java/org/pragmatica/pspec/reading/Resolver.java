@@ -39,6 +39,8 @@ record Resolver(String file,
                 Map<String, Invariant> invariants,
                 Others others,
                 Map<String, String> types) {
+    private static final String LIST_OF = "list of ";
+
     /// `process` is absent when `refusals` hide the order of the steps, or when there are no steps.
     record Resolved(Option<Process> process, List<Refusal> refusals) {
         static Resolved resolved(Option<Process> process, List<Refusal> refusals) {
@@ -82,7 +84,12 @@ record Resolver(String file,
     }
 
     private Resolved complete(Order order) {
-        var refusals = Stream.of(failures(order), outputs(order), specifications()).flatMap(all -> all).toList();
+        var refusals = Stream.of(failures(order),
+                                 outputs(order),
+                                 specifications(),
+                                 repetitions(order))
+                             .flatMap(all -> all)
+                             .toList();
         var output = draft.result()
                           .uses()
                           .stream()
@@ -97,6 +104,16 @@ record Resolver(String file,
                                                              Set.copyOf(output),
                                                              draft.result().fact())),
                                  refusals);
+    }
+
+    private Stream<Refusal> repetitions(Order order) {
+        return Repetitions.repetitions(file,
+                                       draft,
+                                       order,
+                                       calls,
+                                       others.oneByOne())
+                          .refusals()
+                          .stream();
     }
 
     // ---- names
@@ -140,9 +157,24 @@ record Resolver(String file,
     private Result<Step> step(Part part, List<? extends Part> all) {
         return switch (part) {
             case One one -> one(one, all);
-            case Each each -> steps(each.steps()).flatMap(steps -> ordered(steps, each.line())).map(order -> each(each,
-                                                                                                                  order));
+            case Each each -> steps(each.steps()).flatMap(steps -> withoutItsOwnList(steps, each)).flatMap(steps -> ordered(steps,
+                                                                                                                            each.line())).map(order -> each(each,
+                                                                                                                                                            order));
         };
+    }
+
+    /// What is collected is there only when every item is done.
+    private Result<List<Step>> withoutItsOwnList(List<Step> steps, Each each) {
+        return refuseAll(steps,
+                         steps.stream()
+                              .filter(step -> step.uses()
+                                                  .contains(each.collected()))
+                              .map(step -> refusal(Fault.CYCLE,
+                                                   each.line(),
+                                                   "step " + step.name()
+                                                  + " uses " + each.collected()
+                                                  + ", which is complete only after the last item; move it out of this `For each`"))
+                              .toList());
     }
 
     private Result<Step> one(One one, List<? extends Part> all) {
@@ -266,7 +298,7 @@ record Resolver(String file,
         };
     }
 
-    private static Step each(Each each, Order order) {
+    private Step each(Each each, Order order) {
         var inside = order.steps().stream().flatMap(step -> step.gives()
                                                                 .stream()).collect(Collectors.toSet());
         var uses = order.steps()
@@ -279,7 +311,7 @@ record Resolver(String file,
         uses.add(each.list());
 
         return Step.step(each.name(),
-                         Action.ForEach.forEach(each.item(), order),
+                         Action.ForEach.forEach(each.item(), each.list(), elementOf(each.collected()), order),
                          uses,
                          Set.of(each.collected()),
                          List.of(),
@@ -287,6 +319,13 @@ record Resolver(String file,
                          false,
                          Option.none(),
                          List.of());
+    }
+
+    private String elementOf(String list) {
+        return Option.option(types.get(list))
+                     .filter(type -> type.startsWith(LIST_OF))
+                     .map(type -> type.substring(LIST_OF.length()))
+                     .or("");
     }
 
     // ---- order

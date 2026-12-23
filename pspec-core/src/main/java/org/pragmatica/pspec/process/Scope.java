@@ -1,19 +1,18 @@
 package org.pragmatica.pspec.process;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
-import org.pragmatica.pspec.model.Condition;
-import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Step;
 
 
@@ -21,22 +20,35 @@ import org.pragmatica.pspec.model.Step;
 /// nothing to try instead, a failure inside it ends the outer process too, so its steps stand here in its place, among
 /// the outer ones. A specification that has finished is undone as one, by its own inverse.
 ///
-/// `names` and `facts` say what the steps and facts of the innermost specification are called here: two specifications
-/// may use one name for different things.
-public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> names, UnaryOperator<String> facts) {
+/// The steps of a `For each` stand behind it, once for all items. When one of them fails they stand there twice: for
+/// the item that fails, whose finished steps are known, and for the others, which may have come to any point.
+///
+/// `level` says what the steps and facts of the innermost specification or `For each` are called here, and `declared`
+/// has the calls of that specification. `items` has the names of the steps of each `For each`. `own` is added to the
+/// name of a step of another specification that runs for one item.
+public record Scope(Order order,
+                    Map<String, Call> calls,
+                    Level level,
+                    Map<String, Call> declared,
+                    Map<String, List<Repeat>> repeats,
+                    Map<String, UnaryOperator<String>> items,
+                    String own) {
     private static final String OF = " of ";
 
+    /// No name in a specification has this in it.
+    static final String MARK = "@";
+
     public static Scope scope(Order order, Map<String, Call> calls) {
-        return new Scope(order, calls, UnaryOperator.identity(), UnaryOperator.identity());
+        return new Scope(order, calls, Level.PLAIN, calls, Map.of(), Map.of(), "").withLoops(order);
     }
 
     public static Scope scope(Process process) {
         return scope(process.order(), process.calls());
     }
 
-    /// `step` is one of the innermost specification.
+    /// `step` is one of the innermost specification or `For each`.
     public Undo undo(Step step) {
-        return find(step).map(failed -> Undo.undo(failed, order, calls))
+        return find(step).map(failed -> Undo.undo(failed, order, calls, repeats))
                    .or(Undo.Fixed.NOTHING_TO_UNDO);
     }
 
@@ -49,33 +61,30 @@ public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> 
                      .or(scope(process));
     }
 
-    /// Whether undo can be worked out for every step of `process`, and of every specification it runs.
-    public static boolean isKnown(Process process) {
-        return scope(process).isKnownFor(process);
-    }
-
-    private boolean isKnownFor(Process process) {
-        return Undo.isKnown(order) && process.order()
-                                             .steps()
-                                             .stream()
-                                             .allMatch(step -> step.opened()
-                                                                   .filter(inner -> !inside(step, inner).isKnownFor(inner))
-                                                                   .isEmpty());
+    /// The scope of the steps inside `step`, which does `each`.
+    public Scope inside(Step step, Action.ForEach each) {
+        return find(step).map(loop -> forOneItem(loop, each))
+                   .or(scope(each.steps(),
+                             declared));
     }
 
     /// Whether `process` can fail and leave a change in place that cannot be undone, so that a person must finish it.
     public static boolean mayNeedAPerson(Process process) {
-        return scope(process).mayNeedAPersonIn(process);
+        return scope(process).mayNeedAPersonIn(process.order());
     }
 
-    private boolean mayNeedAPersonIn(Process process) {
-        return process.order()
-                      .steps()
-                      .stream()
-                      .filter(Step::canFailProcess)
-                      .anyMatch(step -> needsAPerson(undo(step)) || step.opened()
-                                                                        .filter(inner -> inside(step, inner).mayNeedAPersonIn(inner))
-                                                                        .isPresent());
+    private boolean mayNeedAPersonIn(Order steps) {
+        return steps.steps()
+                    .stream()
+                    .anyMatch(step -> step.canFailProcess() && needsAPerson(undo(step)) || mayNeedAPersonInside(step));
+    }
+
+    private boolean mayNeedAPersonInside(Step step) {
+        return switch (step.action()) {
+            case Action.ForEach each -> inside(step, each).mayNeedAPersonIn(each.steps());
+            case Action.Runs(_, Process inner) -> step.canFailProcess() && inside(step, inner).mayNeedAPersonIn(inner.order());
+            case Action.Calls _, Action.Applies _ -> false;
+        };
     }
 
     private static boolean needsAPerson(Undo undo) {
@@ -86,7 +95,153 @@ public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> 
     }
 
     private Option<Step> find(Step step) {
-        return order.find(names.apply(step.name()));
+        return order.find(level.names().apply(step.name()));
+    }
+
+    private List<Repeat> repeatsOf(Step step) {
+        return repeats.getOrDefault(step.name(), List.of());
+    }
+
+    // ---- the steps of a repetition
+    private Scope withLoops(Order steps) {
+        return steps.steps()
+                    .stream()
+                    .reduce(this,
+                            (scope, step) -> step.action() instanceof Action.ForEach each
+                                             ? scope.withItems(step, each)
+                                             : scope,
+                            (one, _) -> one);
+    }
+
+    private Scope withItems(Step step, Action.ForEach each) {
+        return find(step).map(loop -> forAllItems(loop, each))
+                   .or(this);
+    }
+
+    private Scope forAllItems(Step loop, Action.ForEach each) {
+        var taken = taken(order.steps());
+        UnaryOperator<String> names = name -> free(name + own, "each " + each.item(), taken);
+        var all = new HashMap<>(items);
+
+        all.put(loop.name(), names);
+        var copied = copied(loop,
+                            each,
+                            level(loop, each, names, ""),
+                            Repeat.repeat(loop.name(), each.item(), false));
+
+        return new Scope(copied.order, copied.calls, level, declared, copied.repeats, Map.copyOf(all), own);
+    }
+
+    private Scope forOneItem(Step loop, Action.ForEach each) {
+        var others = items.get(loop.name());
+        var mine = level(loop,
+                         each,
+                         name -> others.apply(name) + MARK + each.item(),
+                         MARK);
+        var copied = copied(loop,
+                            each,
+                            mine,
+                            Repeat.repeat(loop.name(), each.item(), true));
+
+        return new Scope(copied.order, copied.calls, mine, declared, copied.repeats, items, OF + "this " + each.item());
+    }
+
+    /// Each item has its own facts. The item itself is one of them, but a change that uses it up takes it out of the list.
+    private Level level(Step loop, Action.ForEach each, UnaryOperator<String> names, String mark) {
+        var inside = each.steps().steps().stream().flatMap(step -> step.gives()
+                                                                       .stream()).collect(Collectors.toSet());
+        var key = MARK + loop.name() + mark;
+
+        return Level.level(names,
+                           fact -> inside.contains(fact) || fact.equals(each.item())
+                                   ? fact + key
+                                   : level.facts()
+                                          .apply(fact),
+                           fact -> inside.contains(fact)
+                                   ? fact + key
+                                   : level.replaced()
+                                          .apply(fact.equals(each.item())
+                                                 ? each.list()
+                                                 : fact),
+                           call -> call + key);
+    }
+
+    private Scope copied(Step loop, Action.ForEach each, Level to, Repeat repeat) {
+        var steps = each.steps()
+                        .steps()
+                        .stream()
+                        .map(step -> collected(to.renamed(step,
+                                                          Option.none()),
+                                               loop,
+                                               to.facts().apply(each.element())))
+                        .toList();
+        var names = steps.stream().map(Step::name).collect(Collectors.toSet());
+        var before = new HashMap<String, Set<String>>();
+        var path = new HashMap<>(repeats);
+
+        order.before()
+             .forEach((name, earlier) -> before.put(name,
+                                                    earlier.contains(loop.name())
+                                                    ? Level.both(earlier, names)
+                                                    : earlier));
+        each.steps()
+            .steps()
+            .forEach(step -> before.put(to.names().apply(step.name()),
+                                        Level.both(Level.all(each.steps().before().get(step.name()),
+                                                             to.names()),
+                                                   order.before().get(loop.name()))));
+        steps.forEach(step -> path.put(step.name(), with(repeatsOf(loop), repeat)));
+
+        return new Scope(new Order(behind(loop, steps), Map.copyOf(before)),
+                         callsWith(calls, declared, to),
+                         level,
+                         declared,
+                         Map.copyOf(path),
+                         items,
+                         own);
+    }
+
+    /// The step that gives what is collected also gives the list.
+    private static Step collected(Step step, Step loop, String element) {
+        return step.gives()
+                   .contains(element)
+               ? Step.step(step.name(),
+                           step.action(),
+                           step.uses(),
+                           Level.both(step.gives(), loop.gives()),
+                           step.failures(),
+                           step.when(),
+                           step.fallback(),
+                           step.instead(),
+                           step.checks())
+               : step;
+    }
+
+    private static <T> List<T> with(List<T> some, T last) {
+        return Stream.concat(some.stream(),
+                             Stream.of(last))
+                     .toList();
+    }
+
+    /// All behind the `For each`, or each behind the same step for the other items, so that both keep their position.
+    private List<Step> behind(Step loop, List<Step> steps) {
+        var others = order.steps().stream().filter(step -> isDirectlyIn(loop, step)).toList();
+        var all = new ArrayList<>(order.steps());
+
+        if (others.isEmpty()) {
+            all.addAll(all.indexOf(loop) + 1, steps);
+        } else {
+            IntStream.range(0, steps.size()).forEach(i -> all.add(all.indexOf(others.get(i)) + 1,
+                                                                  steps.get(i)));
+        }
+
+        return List.copyOf(all);
+    }
+
+    private boolean isDirectlyIn(Step loop, Step step) {
+        return ! repeatsOf(step).isEmpty() && repeatsOf(step).getLast()
+                                                       .loop()
+                                                       .equals(loop.name());
     }
 
     // ---- putting the steps of a specification in the place of the step that runs it
@@ -97,18 +252,30 @@ public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> 
                           .toList();
         var taken = taken(around);
         var shared = step.call().map(Scope::crossing).or(Set.of());
-        var inner = new Scope(process.order(),
-                              process.calls(),
-                              name -> free(name, step.name(), taken),
-                              fact -> shared.contains(fact)
-                                      ? facts.apply(fact)
-                                      : own(fact, outer));
-        var inside = process.order().steps().stream().map(one -> inner.renamed(one, outer)).toList();
+        var key = MARK + outer.name();
+        var inner = Level.level(name -> free(name + own, step.name(), taken),
+                                fact -> shared.contains(fact)
+                                        ? level.facts()
+                                               .apply(fact)
+                                        : fact + key,
+                                fact -> shared.contains(fact)
+                                        ? level.replaced()
+                                               .apply(fact)
+                                        : fact + key,
+                                call -> call + key);
+        var inside = process.order().steps().stream().map(one -> inner.renamed(one, outer.when())).toList();
+        var path = new HashMap<>(repeats);
 
-        return new Scope(new Order(inPlaceOf(outer, inside, around), before(outer, inside, around, inner)),
-                         inner.callsWith(calls, outer),
-                         inner.names,
-                         inner.facts);
+        inside.forEach(one -> path.put(one.name(), repeatsOf(outer)));
+
+        return new Scope(new Order(inPlaceOf(outer, inside, around),
+                                   before(outer, inside, around, inner, process.order())),
+                         callsWith(calls, process.calls(), inner),
+                         inner,
+                         process.calls(),
+                         Map.copyOf(path),
+                         items,
+                         own).withLoops(process.order());
     }
 
     /// The facts that both specifications mean by their names.
@@ -131,11 +298,6 @@ public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> 
                : name;
     }
 
-    /// No name in a specification has this form.
-    private static String own(String name, Step outer) {
-        return name + "@" + outer.name();
-    }
-
     private List<Step> inPlaceOf(Step outer, List<Step> inside, List<Step> around) {
         return order.steps()
                     .stream()
@@ -146,88 +308,35 @@ public record Scope(Order order, Map<String, Call> calls, UnaryOperator<String> 
                     .toList();
     }
 
-    private Map<String, Set<String>> before(Step outer, List<Step> inside, List<Step> around, Scope inner) {
+    private Map<String, Set<String>> before(Step outer,
+                                            List<Step> inside,
+                                            List<Step> around,
+                                            Level inner,
+                                            Order steps) {
         var before = new HashMap<String, Set<String>>();
         var insideNames = inside.stream().map(Step::name).collect(Collectors.toSet());
 
         around.forEach(step -> before.put(step.name(),
                                           order.isBefore(outer, step)
-                                          ? both(order.before().get(step.name()),
-                                                 insideNames)
+                                          ? Level.both(order.before().get(step.name()),
+                                                       insideNames)
                                           : order.before()
                                                  .get(step.name())));
-        inner.order.steps()
-                   .forEach(step -> before.put(inner.names.apply(step.name()),
-                                               both(all(inner.order.before().get(step.name()),
-                                                        inner.names),
+        steps.steps()
+             .forEach(step -> before.put(inner.names().apply(step.name()),
+                                         Level.both(Level.all(steps.before().get(step.name()),
+                                                              inner.names()),
                                                     order.before().get(outer.name()))));
 
         return Map.copyOf(before);
     }
 
-    private Map<String, Call> callsWith(Map<String, Call> around, Step outer) {
+    private static Map<String, Call> callsWith(Map<String, Call> around, Map<String, Call> declared, Level level) {
         var all = new HashMap<>(around);
 
-        calls.forEach((name, call) -> all.put(own(name, outer), renamed(call, outer)));
+        declared.forEach((name, call) -> all.put(level.calls().apply(name),
+                                                 level.renamed(call)));
 
         return Map.copyOf(all);
-    }
-
-    /// What the step does is left as it is written for a specification that it runs in turn, which is opened by its own
-    /// names.
-    private Step renamed(Step step, Step outer) {
-        return Step.step(names.apply(step.name()),
-                         step.call().map(call -> (Action) Action.Calls.calls(renamed(call, outer))).or(step.action()),
-                         all(step.uses(), facts),
-                         all(step.gives(), facts),
-                         step.failures(),
-                         conditions(step, outer),
-                         step.fallback(),
-                         step.instead().map(names::apply),
-                         step.checks());
-    }
-
-    private Option<Condition> conditions(Step step, Step outer) {
-        var own = step.when().map(when -> when.renamed(facts));
-
-        return own.map(when -> outer.when()
-                                    .map(when::and)
-                                    .or(when))
-                  .orElse(outer::when);
-    }
-
-    private Call renamed(Call call, Step outer) {
-        return Call.call(own(call.name(), outer),
-                         all(call.takes(), facts),
-                         call.gives().map(facts::apply),
-                         call.failures(),
-                         call.changes(),
-                         renamed(call.inverse(), outer),
-                         all(call.replaces(), facts),
-                         all(call.restores(), facts));
-    }
-
-    private Inverse renamed(Inverse inverse, Step outer) {
-        return switch (inverse) {
-            case Inverse.By(String call) -> Inverse.By.by(own(call, outer));
-            case Inverse.OfTransaction(String transaction, String call) -> Inverse.OfTransaction.ofTransaction(names.apply(transaction),
-                                                                                                               own(call,
-                                                                                                                   outer));
-            case Inverse.Absent absent -> absent;
-        };
-    }
-
-    private static Set<String> all(Set<String> some, UnaryOperator<String> name) {
-        return some.stream()
-                   .map(name)
-                   .collect(Collectors.toUnmodifiableSet());
-    }
-
-    private static Set<String> both(Set<String> some, Set<String> others) {
-        var all = new HashSet<>(some);
-
-        all.addAll(others);
-
-        return Set.copyOf(all);
     }
 }

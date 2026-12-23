@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -20,11 +21,17 @@ import org.pragmatica.pspec.process.Process;
 
 
 /// Another specification that a step runs. `call` is what it looks like from outside: it takes the facts it is given,
-/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares.
-record Opened(Call call, Process process, boolean draft, Map<String, String> types) {
+/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares, and
+/// `oneByOne` the lists it is given whose items it uses up one after another.
+record Opened(Call call, Process process, boolean draft, Map<String, String> types, Set<String> oneByOne) {
     private static final Pattern FACT = Pattern.compile("\\b[A-Z]\\w*");
 
-    static Opened opened(String name, Draft draft, Process process, boolean isDraft, Map<String, String> types) {
+    static Opened opened(String name,
+                         Draft draft,
+                         Process process,
+                         boolean isDraft,
+                         Map<String, String> types,
+                         Set<String> oneByOne) {
         var steps = withItems(process.order()).toList();
         var changes = steps.stream().anyMatch(step -> step.change()
                                                           .isPresent());
@@ -37,46 +44,52 @@ record Opened(Call call, Process process, boolean draft, Map<String, String> typ
                                     changes
                                     ? draft.inverse()
                                     : Inverse.Absent.UNSTATED,
-                                    usedUp(steps),
+                                    usedUp(process.order()),
                                     Set.of()),
                           process,
                           isDraft,
-                          types);
+                          types,
+                          oneByOne);
     }
 
     static Stream<Step> withItems(Order order) {
         return order.steps()
                     .stream()
-                    .flatMap(step -> step.action() instanceof Action.ForEach(_, Order items)
+                    .flatMap(step -> step.action() instanceof Action.ForEach(_, _, _, Order items)
                                      ? Stream.concat(Stream.of(step),
                                                      items.steps().stream())
                                      : Stream.of(step));
     }
 
     /// The facts it was given and takes out of place.
-    private static Set<String> usedUp(List<Step> steps) {
-        var own = steps.stream().flatMap(step -> step.gives()
-                                                     .stream()).collect(Collectors.toSet());
+    private static Set<String> usedUp(Order order) {
+        var own = withItems(order).flatMap(step -> step.gives()
+                                                       .stream()).collect(Collectors.toSet());
 
-        return replacing(steps).flatMap(step -> replacedBy(step))
-                        .filter(fact -> !own.contains(fact))
-                        .collect(Collectors.toSet());
+        return used(order, _ -> true).filter(fact -> !own.contains(fact))
+                   .collect(Collectors.toSet());
     }
 
     /// The facts that it uses up on some ways through and leaves in place on others.
     Set<String> sometimesUsedUp() {
-        return replacing(process.order().steps()).filter(step -> step.when()
-                                                                     .isPresent() || step.fallback() || step.instead()
-                                                                                                            .isPresent())
-                        .flatMap(Opened::replacedBy)
-                        .filter(call.replaces()::contains)
-                        .collect(Collectors.toSet());
+        return used(process.order(),
+                    step -> step.when()
+                                .isPresent() || step.fallback() || step.instead()
+                                                                       .isPresent()).filter(call.replaces()::contains)
+                   .collect(Collectors.toSet());
     }
 
-    private static Stream<Step> replacing(List<Step> steps) {
-        return steps.stream()
-                    .filter(step -> step.change()
-                                        .isPresent());
+    /// The facts that the steps in question use up. An item that is used up is one of its list.
+    private static Stream<String> used(Order order, Predicate<Step> isInQuestion) {
+        return order.steps()
+                    .stream()
+                    .flatMap(step -> step.action() instanceof Action.ForEach(String item, String list, _, Order items)
+                                     ? used(items, isInQuestion).map(fact -> fact.equals(item)
+                                                                             ? list
+                                                                             : fact)
+                                     : isInQuestion.test(step)
+                                       ? replacedBy(step)
+                                       : Stream.<String> empty());
     }
 
     private static Stream<String> replacedBy(Step step) {

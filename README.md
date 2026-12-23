@@ -51,7 +51,15 @@ A step can run another specification. The tree opens it, and what is undone reac
     │  └─ when it fails, undo in this order: take payment (may fail:
     │       RefundRejected), hold seat
 
-Not supported yet: the undo of changes made inside `For each`.
+What is done `For each` item is undone for each item. In [book a group](language/corpus/book-group.md) every traveller gets a
+seat, or nobody does. Seats are held first and confirmed at the end, so some may be confirmed when one fails:
+
+    ├─ for each seat hold
+    │  └─ confirm seat                                    ✗ SeatNotConfirmed
+    │     └─ when it fails, undo in this order: for each seat hold from the
+    │          last (confirm seat if done), take payment (may fail:
+    │          RefundRejected), for each passenger from the last (hold seat
+    │          unless confirm seat is done)
 
 ## Install
 
