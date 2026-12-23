@@ -126,6 +126,11 @@ what it `replaces`, and its inverse has an effect and restores only what the cal
 **No fact is given twice in one run, and no change is used up twice.** Two steps may give the same fact, or use up the same
 one, only when never both run: their conditions exclude each other, or one is the fallback of the other.
 
+**What a step uses is there whenever the step runs**, and what the output uses is always there. A fact that is given only under
+a condition needs another step that gives it otherwise, or a user that runs only when it is there: `runs when: VatNumberStatus
+is present`. This is refused only when it is certain: when one answer, such as `VatNumber is missing`, is enough to leave the
+fact out. Two conditions on different facts may depend on each other, and two expressions are not compared.
+
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
 **`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.

@@ -248,6 +248,12 @@ public record Language(Vocabulary vocabulary) {
                                                                               draft,
                                                                               draft.declared().callsWith(shared))
                                                               .refusals(resolved.process()),
+                                                Supplied.supplied(file,
+                                                                  root,
+                                                                  draft,
+                                                                  kinds.names(),
+                                                                  others)
+                                                        .refusals(resolved.process()),
                                                 resolved.refusals())
                                             .flatMap(List::stream)
                                             .toList());

@@ -3,6 +3,7 @@ package org.pragmatica.pspec.reading;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -20,6 +21,7 @@ import org.pragmatica.pspec.reading.Draft.Part;
 
 /// Reads the sections of a draft from the parse tree.
 final class Drafting {
+    private static final Pattern OPTIONAL = Pattern.compile("^[^,]*,\\s*optional\\b");
     private static final String BECOMES = " becomes ";
     private static final String LIST_OF = "list of ";
 
@@ -63,6 +65,10 @@ final class Drafting {
                                .flatMap(node -> node.children("Name")
                                                     .stream())
                                .map(Node::text)
+                               .collect(Collectors.toSet()),
+                           root.all("FieldDecl")
+                               .filter(field -> OPTIONAL.matcher(field.text()).find())
+                               .map(Drafting::becomes)
                                .collect(Collectors.toSet()));
     }
 
