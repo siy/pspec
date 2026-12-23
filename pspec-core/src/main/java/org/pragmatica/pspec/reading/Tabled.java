@@ -66,9 +66,7 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
         var rows = Rules.rows(table);
         var data = Rules.data(table);
 
-        if (table.children().stream().map(Node::line).anyMatch(wrong::contains) || data.isEmpty() || data.stream()
-                                                                                                         .anyMatch(row -> row.size() != rows.getFirst()
-                                                                                                                                            .size())) {
+        if (!isWhole(table)) {
             return Stream.empty();
         }
 
@@ -99,17 +97,36 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
                                .mapToObj(i -> regions(columns.get(i),
                                                       known.stream().map(row -> row.get(i)).toList()))
                                .toList();
-        var lines = table.children()
-                         .stream()
-                         .skip(1)
-                         .filter(line -> !Rules.isRule(Rules.cells(line.text())))
-                         .map(Node::line)
-                         .toList();
+        var lines = lines(table);
 
         return refusals(Coverage.coverage(columns, regions, known), rule, table.line(), lines);
     }
 
-    private static boolean isAsked(String column, String given) {
+    /// It has rows, every row has all its cells, and nothing in it is refused already.
+    boolean isWhole(Node table) {
+        int columns = Rules.rows(table).getFirst().size();
+
+        return ! Rules.data(table).isEmpty()
+               && Rules.data(table)
+                       .stream()
+                       .allMatch(row -> row.size() == columns)
+               && table.children()
+                       .stream()
+                       .map(Node::line)
+                       .noneMatch(wrong::contains);
+    }
+
+    /// Where the rows stand.
+    static List<Integer> lines(Node table) {
+        return table.children()
+                    .stream()
+                    .skip(1)
+                    .filter(line -> !Rules.isRule(Rules.cells(line.text())))
+                    .map(Node::line)
+                    .toList();
+    }
+
+    static boolean isAsked(String column, String given) {
         return ! column.equals(NUMBER)
                && !column.equals(given)
                && (column.contains(" ") || Node.isFact(column));
@@ -176,7 +193,7 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
     }
 
     /// Nothing, when what the cell compares with is not known here.
-    private Option<Question> question(String cell, String column) {
+    Option<Question> question(String cell, String column) {
         if (cell.equals("any")) {
             return Option.some(Question.any());
         }
@@ -194,7 +211,7 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
                : constant(cell, column).map(Question.Is::is);
     }
 
-    private Option<Constant> constant(String text, String column) {
+    Option<Constant> constant(String text, String column) {
         if (Names.YES_NO.contains(text) || Tables.isList(text) || kinds.names().cases(column).contains(text)) {
             return Option.some(Constant.constant(text, Option.none()));
         }
@@ -239,7 +256,7 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
                : Option.some(new BigDecimal(number).multiply(BigDecimal.valueOf(SECONDS.getOrDefault(unit, 1))));
     }
 
-    private static Option<BigDecimal> day(String date) {
+    static Option<BigDecimal> day(String date) {
         return read(() -> LocalDate.parse(date).toEpochDay());
     }
 
@@ -251,9 +268,15 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
     }
 
     // ---- versions
-    private record Span(int line, String text, Option<BigDecimal> from, Option<BigDecimal> to) {
+    record Span(int line, String text, Option<BigDecimal> from, Option<BigDecimal> to) {
         static Span span(int line, String text, Option<BigDecimal> from, Option<BigDecimal> to) {
             return new Span(line, text, from, to);
+        }
+
+        boolean has(BigDecimal day) {
+            return from.filter(first -> first.compareTo(day) > 0)
+                       .isEmpty() && to.filter(last -> last.compareTo(day) < 0)
+                                       .isEmpty();
         }
 
         boolean startsBefore(Span other) {
@@ -273,10 +296,7 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
     private Stream<Refusal> versions(Node rule) {
         var spans = new ArrayList<>(rule.children("Version")
                                         .stream()
-                                        .flatMap(version -> version.first("Text")
-                                                                   .flatMap(text -> span(version.line(),
-                                                                                         text.text()))
-                                                                   .stream())
+                                        .flatMap(version -> span(version).stream())
                                         .toList());
 
         spans.sort((one, other) -> one.startsBefore(other)
@@ -319,6 +339,12 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
                                            file,
                                            next.line(),
                                            "`" + one.text() + "` and `" + next.text() + "` are valid on the same day"));
+    }
+
+    static Option<Span> span(Node version) {
+        return version.first("Text")
+                      .flatMap(text -> span(version.line(),
+                                            text.text()));
     }
 
     private static Option<Span> span(int line, String text) {
