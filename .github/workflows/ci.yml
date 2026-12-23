@@ -19,6 +19,8 @@ jobs:
           cache: maven
       - name: Vocabulary
         run: python3 language/vocabulary.py --check
+      - name: Solver
+        run: sudo apt-get update -q && sudo apt-get install -y -q z3
       - name: Build and test
         run: mvn -B verify
 
