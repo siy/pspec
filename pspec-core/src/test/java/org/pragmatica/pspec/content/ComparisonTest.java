@@ -72,12 +72,12 @@ class ComparisonTest {
 
     @Test
     void comparison_reportsTheOrder_whenRowsOfAFirstMatchTableSwap() {
-        var rule = "| 1 | business  | invalid         | over VatNumberLimit | fails with MissingBuyerVatNumber |\n";
-        var other = "| 2 | any       | any             | any                 | granted                          |\n";
+        var rule = "| 1 | business  | not Ruritania | any                  | valid           | 0%   | yes           |\n";
+        var other = "| 2 | any       | any           | books                | any             | 5%   | no            |\n";
 
         assertThat(INVOICE).contains(rule + other);
         assertThat(differences(INVOICE, INVOICE.replace(rule + other, other + rule)))
-            .singleElement().asString().startsWith("rules / BuyerVatNumberRequirement / versions / valid the beginning to further notice / rows in order / order\n");
+            .singleElement().asString().startsWith("rules / VatRate / versions / valid 2026-01-01 to further notice / rows in order / order\n");
     }
 
     @Test
