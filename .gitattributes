@@ -1,0 +1,2 @@
+# The same line ends everywhere: the expected files are compared byte by byte.
+* text=auto eol=lf

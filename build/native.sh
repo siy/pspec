@@ -8,7 +8,20 @@ name=$1
 mvn -B -q -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib
 cp pspec-cli/target/pspec-cli-*.jar pspec-cli/target/lib/
 mkdir -p target/native
-native-image --no-fallback -Os -cp "pspec-cli/target/lib/*" -o "target/native/${name%.exe}" org.pragmatica.pspec.cli.Main
+# On Windows it is a .cmd file, which this shell does not find by name.
+native_image=native-image
+if [ -f "${JAVA_HOME:-}/bin/native-image.cmd" ]; then native_image=$JAVA_HOME/bin/native-image.cmd; fi
+# The arguments are in a file because the Windows shell would expand the `*`.
+cat > target/native/arguments <<END
+--no-fallback
+-Os
+-cp
+pspec-cli/target/lib/*
+-o
+target/native/${name%.exe}
+org.pragmatica.pspec.cli.Main
+END
+"$native_image" @target/native/arguments
 
 pspec=target/native/$name
 corpus=language/corpus
