@@ -77,6 +77,7 @@ Building needs Java 25 and Maven: `mvn verify`. `build/native.sh pspec` builds t
 - [The language](language/language.md)
 - [The model](language/model.md), the JSON form
 - [Examples and test files](language/corpus)
+- [What a process does](semantics/README.md), as definitions and proofs in Lean
 
 The name has a history. "PSPEC" was the short name for a process specification in the structured analysis of the 1980s
 (Hatley and Pirbhai), where decision tables and structured English described one step of a data flow diagram. That idea
