@@ -87,6 +87,7 @@ class TypingTest {
             | # | Parts | Total |
             |---|---|---|
             | 1 | %s | 1 |
+            | 2 | any | 2 |
             """.formatted(cell))).isEqualTo(message.isEmpty() ? "" : "probe.md:19: " + message);
     }
 
@@ -95,6 +96,21 @@ class TypingTest {
         var text = Files.readString(CORPUS.resolve("rent-bike.md"));
 
         assertThat(messages("rent-bike.md", text.replace("| 2 | gold       | 0.00 EUR  |", "| 2 | gold | Free |").replace("- EUR: currency", "- Free: 0.00 EUR\n- EUR: currency"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '~', textBlock = """
+        amount in EUR, configured; ~~
+        exchange rate to EUR, configured; ~~
+        zone, configured; ~~
+        amount in EUR, configured 5.00 EUR; PS102 a configured value states its type only
+        money, configured; PS123 `money` is no type
+        """)
+    void read_takesAConfiguredValue_withItsType(String value, String message) throws IOException {
+        var said = messages("rent-bike.md", Files.readString(CORPUS.resolve("rent-bike.md")).replace("- EUR: currency", "- Cap: " + value + "\n- EUR: currency"));
+
+        assertThat(said.isEmpty()).isEqualTo(message.isEmpty());
+        assertThat(said).contains(message);
     }
 
     private static void assertRefused(String file, String right, String wrong, String message) throws IOException {

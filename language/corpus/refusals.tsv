@@ -27,7 +27,10 @@ rounding-unworded.refuse.md	PS001
 section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 specification-missing.refuse.md	PS208
+table-gap.refuse.md	PS129
+table-row-never-decides.refuse.md	PS131
 table-row-short.refuse.md	PS112
+table-rows-overlap.refuse.md	PS130
 two-steps-give-one-fact.refuse.md	PS127
 two-steps-use-up-one-fact.refuse.md	PS128
 type-unknown.refuse.md	PS123
