@@ -173,15 +173,18 @@ record Typing(String file, Node root, Kinds kinds) {
 
     /// The fact that a rule or a call gives; its fields are the columns that start with a small letter.
     static String given(Node node) {
-        return Stream.of("RuleKey", "LeafKey")
-                     .flatMap(kind -> node.children(kind)
-                                          .stream())
-                     .map(Node::pair)
-                     .filter(pair -> pair.key()
-                                         .equals("gives"))
-                     .map(Node.Pair::value)
-                     .findFirst()
-                     .orElse("");
+        return key(node, "gives").or("");
+    }
+
+    static Option<String> key(Node node, String name) {
+        return Option.from(Stream.of("RuleKey", "LeafKey")
+                                 .flatMap(kind -> node.children(kind)
+                                                      .stream())
+                                 .map(Node::pair)
+                                 .filter(pair -> pair.key()
+                                                     .equals(name))
+                                 .map(Node.Pair::value)
+                                 .findFirst());
     }
 
     private Stream<Refusal> table(Node table, String given) {

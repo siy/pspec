@@ -170,6 +170,9 @@ every row decides something that the rows above it do not. The versions of a rul
 valid on the same day. A combination that cannot come still needs a row; `any`, or `fails with`, is enough. A table that
 compares with a fact or a configured value is not checked, because what fits is known only when the process runs.
 
+**An example says what its rule says.** In `#### Examples` the answer is the one that the table gives, in the version valid on
+the day of the example.
+
 **Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
 `X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,
 `<List> [in place] grouped by <field>, ...`.

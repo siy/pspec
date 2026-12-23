@@ -221,12 +221,22 @@ public record Language(Vocabulary vocabulary) {
         var onValues = Stream.concat(FactRules.factRules(file, root, draft, shared, others).refusals().stream(),
                                      Typing.typing(file, root, sharedRoot).refusals().stream())
                              .toList();
+        var onTables = Tabled.tabled(file, root, kinds, onValues).refusals();
         var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
                                                 onValues,
                                                 Calculations.calculations(file, root, kinds).refusals(),
-                                                Tabled.tabled(file, root, kinds, onValues).refusals(),
+                                                onTables,
+                                                Exampled.exampled(file,
+                                                                  root,
+                                                                  Tabled.tabled(file,
+                                                                                root,
+                                                                                kinds,
+                                                                                Stream.concat(onValues.stream(),
+                                                                                              onTables.stream())
+                                                                                      .toList()))
+                                                        .refusals(),
                                                 Once.once(file,
                                                           draft,
                                                           Stream.concat(sharedRoot.stream(),
