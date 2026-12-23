@@ -21,6 +21,7 @@ rounding-unworded.refuse.md	PS001
 section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 table-row-short.refuse.md	PS112
+undeclared-fact.refuse.md	PS114
 unicode-operator.refuse.md	PS002 PS001
 unknown-key.refuse.md	PS005
 weekday-without-zone.refuse.md	PS101

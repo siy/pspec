@@ -10,6 +10,11 @@ origin: authored
 - country: text, required, not empty else CountryMissing becomes Country
 - taxId: text, optional becomes TaxId
 
+## Facts
+- Country: value text
+- TaxId: value text
+- Rate: value rate
+
 ## Invariants
 
 ### RateKnown

@@ -18,6 +18,14 @@ them all.
 - PrinterEmpty
 - AddressUnknown
 
+## Facts
+- OrderId: value text
+- Weight: value whole number
+- Wrapped: handle
+- Label: handle
+- Sealed: handle
+- Address: value text
+
 ## Contract
 
 ### Adapter Bench

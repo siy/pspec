@@ -35,7 +35,9 @@ time zone is a question to the author.
    `mechanism`, `carries`, `from`) stays on one line.
 4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
 5. **A key stands once** under its heading; only a trigger may have several `aspect` lines.
-6. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
+6. **A fact is declared before it counts**: every fact that is used stands under `## Facts`, here or in the guarantees file.
+   Only the output's own name needs no declaration.
+7. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
 
 ## 3. Frontmatter
 
