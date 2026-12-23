@@ -67,7 +67,7 @@ a seat. The group flies together or not at all: when one traveller cannot get a 
 - can fail with: none
 - effect: changes
 #### confirm
-- takes: SeatHold
+- takes: SeatHold, Payment
 - gives: Seat
 - can fail with: SeatNotConfirmed
 - effect: changes
