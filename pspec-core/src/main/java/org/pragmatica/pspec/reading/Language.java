@@ -55,9 +55,9 @@ public record Language(Vocabulary vocabulary) {
     }
 
     /// A specification with what another one needs of it.
-    private record Checked(Spec spec, Draft draft, Map<String, String> types) {
-        static Checked checked(Spec spec, Draft draft, Map<String, String> types) {
-            return new Checked(spec, draft, types);
+    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others) {
+        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others) {
+            return new Checked(spec, draft, types, others);
         }
     }
 
@@ -134,7 +134,11 @@ public record Language(Vocabulary vocabulary) {
                                                     checked.draft(),
                                                     process,
                                                     checked.spec().draft(),
-                                                    checked.types()))
+                                                    checked.types(),
+                                                    Repetitions.oneByOne(process.order(),
+                                                                         process.calls(),
+                                                                         checked.others().oneByOne(),
+                                                                         checked.draft().known().asked())))
                       .toResult(Causes.cause(checked.spec()
                                                     .questions()
                                                     .stream()
@@ -232,7 +236,8 @@ public record Language(Vocabulary vocabulary) {
                                                           resolved.process(),
                                                           content(root, sharedRoot)),
                                                 draft,
-                                                types));
+                                                types,
+                                                others));
     }
 
     private static Fields content(Node root, Option<Node> shared) {

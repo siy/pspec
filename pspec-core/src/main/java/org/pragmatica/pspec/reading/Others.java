@@ -51,6 +51,16 @@ record Others(Map<String, Result<Opened>> opened, Map<String, Option<String>> ou
         return new Others(opened, Map.copyOf(outputs), Map.copyOf(undoing));
     }
 
+    /// The lists whose items each of them uses up one after another.
+    Map<String, Set<String>> oneByOne() {
+        return opened.values()
+                     .stream()
+                     .flatMap(Result::stream)
+                     .collect(Collectors.toMap(one -> one.call()
+                                                         .name(),
+                                               Opened::oneByOne));
+    }
+
     static boolean isSpecification(String name) {
         return name.contains(WORDS);
     }
@@ -109,14 +119,34 @@ record Others(Map<String, Result<Opened>> opened, Map<String, Option<String>> ou
                                                         with(open, name))));
     }
 
-    /// The facts that its steps put back in place.
+    /// The facts that its steps put back in place. An item that is put back is one of its list.
     private static Set<String> putBack(Outline found, Fn1<Option<Outline>, String> outline, Set<String> open) {
-        return does(found.draft()).flatMap(name -> isSpecification(name)
-                                                   ? undoing(name, outline, open).stream()
-                                                   : Option.option(found.calls().get(name)).stream())
-                   .flatMap(call -> call.restores()
-                                        .stream())
-                   .collect(Collectors.toSet());
+        return found.draft()
+                    .steps()
+                    .stream()
+                    .flatMap(part -> switch (part) {
+                                 case Draft.One one -> restored(one, found, outline, open);
+                                 case Draft.Each each -> each.steps().stream().flatMap(one -> restored(one,
+                                                                                                       found,
+                                                                                                       outline,
+                                                                                                       open)).map(fact -> fact.equals(each.item())
+                                                                                                                          ? each.list()
+                                                                                                                          : fact);
+                             })
+                    .collect(Collectors.toSet());
+    }
+
+    private static Stream<String> restored(Draft.One one,
+                                           Outline found,
+                                           Fn1<Option<Outline>, String> outline,
+                                           Set<String> open) {
+        var call = isSpecification(one.does())
+                   ? undoing(one.does(), outline, open)
+                   : Option.option(found.calls().get(one.does()));
+
+        return call.stream()
+                   .flatMap(done -> done.restores()
+                                        .stream());
     }
 
     private static Set<String> with(Set<String> open, String name) {

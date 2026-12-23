@@ -7,6 +7,7 @@ import org.pragmatica.pspec.model.Step;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -40,7 +41,7 @@ class UndoTest {
     private static void assertInWorld(long seed, RandomProcess process, Step failed, Set<String> world) {
         var order = process.order();
         var running = order.steps().stream().filter(step -> runs(step, world)).toList();
-        var said = Undo.undo(failed, order, process.calls());
+        var said = Undo.undo(failed, order, process.calls(), Map.of());
 
         IntStream.range(0, 1 << running.size())
                  .mapToObj(bits -> IntStream.range(0, running.size()).filter(i -> (bits >> i & 1) == 1).mapToObj(running::get).toList())
@@ -89,9 +90,9 @@ class UndoTest {
     private static List<String> told(Undo undo, List<Step> done) {
         return switch (undo) {
             case Undo.Fixed _ -> List.of();
-            case Undo.Reversed(var reversals, var unlessDone) -> names(done).stream().anyMatch(unlessDone::contains)
+            case Undo.Reversed(var parts, var unlessDone) -> names(done).stream().anyMatch(unlessDone::contains)
                                                                 ? List.of()
-                                                                : reversals.stream().filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::contains)).map(Undo.Reversal::name).toList();
+                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::contains)).map(Undo.Reversal::name).toList();
         };
     }
 

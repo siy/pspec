@@ -111,6 +111,19 @@ too. The calls of a transaction happen together or not at all, and are undone by
 
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
+**`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.
+When a step fails for one item, the process fails, and what was done for every other item is undone too. One change that
+cannot be undone, for any item, and nothing more is undone. A step that uses up the item takes only that item out of place:
+in [book a group](corpus/book-group.md) a seat that was confirmed is cancelled, and one that was only held is released.
+
+Each item has its own facts. So inside `For each`
+
+- `replaces` can only name the item, or what was given for it. A fact from outside belongs to all items, and the first one
+  would leave nothing for the second;
+- the item can be used up only if the items were given one by one too, by another `For each`, or if the inverse `restores`
+  it. When one call gave the whole list, its change can only be undone as a whole;
+- the calls of a transaction are all in the same `For each`, once for each item, or all outside.
+
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
 can have, is not in it.
 

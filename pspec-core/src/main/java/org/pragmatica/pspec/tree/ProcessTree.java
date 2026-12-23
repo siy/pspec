@@ -2,6 +2,7 @@ package org.pragmatica.pspec.tree;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -32,7 +33,6 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
     static Result<String> draw(Spec spec) {
         return spec.process()
                    .toResult(TreeError.NO_ORDER)
-                   .filter(TreeError.CHANGE_AROUND_LOOP, Scope::isKnown)
                    .map(process -> draw(spec, process));
     }
 
@@ -205,9 +205,8 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
 
     private List<Item> inside(Step step) {
         return switch (step.action()) {
-            case Action.ForEach(_, Order items) -> processTree(canvas,
-                                                               Scope.scope(items, scope.calls()),
-                                                               items).flow(Flow.flow(items, Set.of()));
+            case Action.ForEach each -> processTree(canvas, scope.inside(step, each), each.steps()).flow(Flow.flow(each.steps(),
+                                                                                                                   Set.of()));
             case Action.Runs(_, Process inner) -> opened(step, inner);
             case Action.Calls _, Action.Applies _ -> List.of();
         };
@@ -252,13 +251,12 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
         return switch (undo) {
             case Undo.Fixed.NOTHING_TO_UNDO -> Option.none();
             case Undo.Fixed.RECORDED_FOR_A_PERSON -> Option.some("nothing is undone; what was done is recorded for a person");
-            case Undo.Reversed(List<Undo.Reversal> reversals, List<String> unlessDone) -> Option.some(reversed(reversals,
-                                                                                                               unlessDone)).filter(text -> !text.isEmpty());
+            case Undo.Reversed(List<Undo.Part> parts, List<String> unlessDone) -> Option.some(reversed(parts, unlessDone)).filter(text -> !text.isEmpty());
         };
     }
 
-    private static String reversed(List<Undo.Reversal> reversals, List<String> unlessDone) {
-        var names = reversals.stream().map(ProcessTree::reversal).toList();
+    private static String reversed(List<Undo.Part> parts, List<String> unlessDone) {
+        var names = parts.stream().map(ProcessTree::part).toList();
         var undo = names.isEmpty()
                    ? ""
                    : "undo " + (names.size() > 1
@@ -271,6 +269,13 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
                 + " is already done, nothing is undone" + (undo.isEmpty()
                                                            ? ""
                                                            : "; otherwise " + undo);
+    }
+
+    private static String part(Undo.Part part) {
+        return switch (part) {
+            case Undo.ForEach(String item, List<Undo.Part> parts) -> "for each " + words(item) + " from the last (" + parts.stream().map(ProcessTree::part).collect(Collectors.joining(", ")) + ")";
+            case Undo.Reversal reversal -> reversal(reversal);
+        };
     }
 
     private static String reversal(Undo.Reversal reversal) {

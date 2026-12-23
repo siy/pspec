@@ -101,8 +101,8 @@ class TreeTest {
     }
 
     @Test
-    void tree_fails_whenALoopChangesSomething() {
-        assertThat(tree("### For each Order of Orders, collected as AllSaved\n#### saveOrder\n- does: Shop.save\n")).isEqualTo(TreeError.CHANGE_AROUND_LOOP.message());
+    void tree_undoesEveryOtherItem_whenOneFails() {
+        assertThat(tree("### For each Order of Orders, collected as AllSaved\n#### saveOrder\n- does: Shop.save\n")).containsIgnoringWhitespaces("when it fails, undo for each order from the last (save order if done)");
     }
 
     private static String tree(String steps) {
