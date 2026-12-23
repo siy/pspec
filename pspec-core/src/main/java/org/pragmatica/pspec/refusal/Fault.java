@@ -5,6 +5,8 @@ public enum Fault {
     SYNTAX("PS001", Reach.FILE),
     OPERATOR("PS002", Reach.FILE),
     FRONTMATTER("PS003", Reach.FILE),
+    HEADING("PS004", Reach.FILE),
+    LINE("PS005", Reach.FILE),
     ZONE("PS101", Reach.CONTENT),
     CONFIGURED_VALUE("PS102", Reach.CONTENT),
     PROBLEM_NAME("PS103", Reach.CONTENT),

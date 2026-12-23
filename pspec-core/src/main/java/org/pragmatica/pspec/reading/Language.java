@@ -48,16 +48,32 @@ public record Language(Parser parser, Vocabulary vocabulary) {
 
     /// `file` is only a name for messages. `sibling` finds the text of another file beside it, by name.
     public Result<Spec> read(String file, String text, Fn1<Option<String>, String> sibling) {
+        return readPlain(file,
+                         plain(text),
+                         name -> sibling.apply(name)
+                                        .map(Language::plain));
+    }
+
+    /// Windows line ends and a byte order mark say nothing.
+    private static String plain(String text) {
+        return text.replaceFirst("^\uFEFF", "")
+                   .replace("\r\n", "\n");
+    }
+
+    private Result<Spec> readPlain(String file, String text, Fn1<Option<String>, String> sibling) {
         var shared = Option.from(SHARED.matcher(text)
                                        .results()
                                        .map(match -> match.group(1) + ".guarantees.md")
                                        .findFirst());
         var sharedText = shared.flatMap(sibling);
-        var missing = shared.filter(_ -> sharedText.isEmpty())
+        var sharedRoot = sharedText.map(this::parse).flatMap(Parsed::root);
+        var missing = shared.filter(_ -> sharedRoot.isEmpty())
                             .map(name -> Refusal.refusal(Fault.GUARANTEES_FILE,
                                                          file,
                                                          1,
-                                                         "the guarantees file " + name + " was not found"));
+                                                         "the guarantees file " + name + (sharedText.isEmpty()
+                                                                                          ? " was not found"
+                                                                                          : " cannot be read; check it first")));
         var onText = Stream.concat(missing.stream(),
                                    TextRules.textRules(file,
                                                        text,
@@ -65,16 +81,47 @@ public record Language(Parser parser, Vocabulary vocabulary) {
                                                        vocabulary).refusals().stream())
                            .toList();
         var parsed = parse(text);
-        var sharedRoot = sharedText.map(this::parse).flatMap(Parsed::root);
+        var onLines = lineFaults(file, text, parsed);
 
         return parsed.root()
+                     .filter(_ -> onLines.isEmpty())
                      .fold(() -> Refused.refused(Stream.concat(onText.stream(),
-                                                               syntax(file, parsed)).toList()).<Spec> result(),
+                                                               onLines.stream()).toList()).<Spec> result(),
                            root -> check(file,
                                          root,
                                          sharedRoot,
                                          onText,
                                          FINAL.matcher(text).find()));
+    }
+
+    /// A wrong heading moves the lines below it to another place, so their values are looked at only when there is none.
+    private List<Refusal> lineFaults(String file, String text, Parsed parsed) {
+        if (!TextRules.hasFrontmatter(text)) {
+            return List.of();
+        }
+
+        var lines = Placed.lines(text, vocabulary);
+        var onHeadings = HeadingRules.headingRules(file, lines, vocabulary).refusals();
+        var onLines = Stream.concat(onHeadings.stream(),
+                                    LineRules.lineRules(file, lines, vocabulary).refusals().stream())
+                            .toList();
+
+        if (parsed.result().isSuccess() || !onHeadings.isEmpty()) {
+            return onLines;
+        }
+
+        return Stream.concat(onLines.stream(),
+                             values(file, parsed, lines, onLines).stream())
+                     .toList();
+    }
+
+    private List<Refusal> values(String file, Parsed parsed, List<Placed> lines, List<Refusal> onLines) {
+        return ValueRules.valueRules(file,
+                                     lines,
+                                     onLines,
+                                     vocabulary,
+                                     input -> parser.parse(input, 1))
+                         .refusals(parsed.input());
     }
 
     private Result<Spec> check(String file, Node root, Option<Node> sharedRoot, List<Refusal> onText, boolean isFinal) {
@@ -109,33 +156,6 @@ public record Language(Parser parser, Vocabulary vocabulary) {
         var input = "\n" + text + "\n";
 
         return Parsed.parsed(input, parser.parse(input, 1));
-    }
-
-    private static Stream<Refusal> syntax(String file, Parsed parsed) {
-        return parsed.result()
-                     .diagnostics()
-                     .stream()
-                     .limit(1)
-                     .map(diagnostic -> {
-                              int line = Node.lineOf(parsed.input(),
-                                                     diagnostic.offset());
-
-                              return Refusal.refusal(Fault.SYNTAX,
-                                                     file,
-                                                     line,
-                                                     "not understood: `" + lineText(parsed.input(),
-                                                                                    line)
-                                                    + "` (" + diagnostic.message()
-                                                    + ")");
-                          });
-    }
-
-    private static String lineText(String input, int line) {
-        return input.lines()
-                    .skip(line)
-                    .findFirst()
-                    .orElse("")
-                    .strip();
     }
 
     private static Result<String> resource(String name) {

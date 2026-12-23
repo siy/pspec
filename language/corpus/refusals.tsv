@@ -10,7 +10,7 @@ fact-redeclared.refuse.md	PS106
 frontmatter-key.refuse.md	PS003 PS202
 guarantee-mode-missing.refuse.md	PS108
 input-rule-without-problem.refuse.md	PS109
-key-in-wrong-section.refuse.md	PS001
+key-in-wrong-section.refuse.md	PS005
 key-said-twice.refuse.md	PS113
 leaf-without-effect.refuse.md	PS107
 must-follow-final.refuse.md	PS202 PS202 PS104
@@ -18,9 +18,9 @@ no-origin.refuse.md	PS003
 problem-on-later-fact.refuse.md	PS109
 rounding-unknown.refuse.md	PS001
 rounding-unworded.refuse.md	PS001
-section-order.refuse.md	PS001
+section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 table-row-short.refuse.md	PS112
 unicode-operator.refuse.md	PS002 PS001
-unknown-key.refuse.md	PS001
+unknown-key.refuse.md	PS005
 weekday-without-zone.refuse.md	PS101

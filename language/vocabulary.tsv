@@ -92,6 +92,57 @@ key	FailureMode	message duplication	Text
 key	FailureMode	message reordering	Text
 key	FailureMode	clock skew	Text
 key	FailureMode	storage unavailable	Text
+# form	value of a key	an example that parses	what a message says the value is
+form	Name	X	one name
+form	Name KwGives Name	X gives Y	`<Name> gives <Name>`
+form	NameList	X	one name, or several with commas between them
+form	Path	X	a fact, or a field of one (`Order.total`)
+form	PathList	X	facts or their fields (`Order.total`), with commas between them
+form	SpecRef	X	a rule, or a call with its adapter (`Payments.hold`)
+form	Inverse	cannot be undone	the call that undoes it (`Payments.release`), or `cannot be undone`
+form	(KwNone / NameList)	none	failure names with commas between them, or `none`
+form	(KwNone / KwChanges)	none	`none` or `changes`
+form	Text	x	plain words
+form	Scope	the process	`the process`, `each <Item> of <List>`, or `<List> grouped by <field>`
+form	Condition	`1 = 1`	an expression between backticks (Total > 0.00 EUR) or `<Fact> is <case>`, joined by `and`
+form	(KwFails KwWith Name / KwProblem Name)	problem X	`fails with <Failure>` or `problem <Problem>`
+form	RunsWhen	always	`always`, `as fallback`, an expression between backticks, or `<Fact> is <case>`
+form	IfFails	the process fails	`try <step>` or `the process fails`
+# place	section	heading (a trailing space is written _)	rules of the keys	an example of any other item	what a message says it is
+place	-	#_	-	-	-
+place	Trigger	##	TriggerKey	-	-
+place	Input	##	InputFact	x: text, optional becomes X	`- <field>: <type>, required else <Problem> becomes <Fact>`
+place	Input	### Each_	-	x: text, optional becomes X	`- <field>: <type>, required else <Problem> becomes <Fact>`
+place	On invalid input	##	OnInvalidKey	-	-
+place	Output	##	OutputFact	x: X	`- <field>: <Fact or Fact.field>`
+place	Failures	##	-	X	`- <Failure>` or `- <Failure>: carries <what>`
+place	Facts	##	-	X: handle	`- <Fact>: value <type>`, or `record of`, `list of`, `choice of`, `handle`, `permission`
+place	Named values	##	-	X: 1	`- <Name>: <value>`
+place	Rules	##	-	-	-
+place	Rules	###_	RuleKey	x: `1`, exact	`- <name>: <expression between backticks>, exact`, or `rounded half up to 0.01` at the end
+place	Rules	#### valid_	-	x: `1`, exact	`- <name>: <expression between backticks>, exact`, or `rounded half up to 0.01` at the end
+place	Rules	#### Examples	-	-	-
+place	Contract	##	ContractKey	-	-
+place	Contract	### Adapter_	-	-	-
+place	Contract	### Company rule_	-	-	-
+place	Contract	### Transaction_	TransactionOf TransactionInverse	-	-
+place	Contract	####_	LeafKey	-	-
+place	Contract	##### Examples	-	-	-
+place	Adapter guarantees	##	-	-	-
+place	Adapter guarantees	###_	GuarKey	-	-
+place	Invariants	##	-	-	-
+place	Invariants	###_	InvKey	-	-
+place	Steps	##	-	-	-
+place	Steps	###_	StepKey	-	-
+place	Steps	### For each_	-	-	-
+place	Steps	####_	StepKey	-	-
+place	Undo	##	UndoKey	-	-
+place	States	##	-	X	`- <State>`
+place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`
+place	Entries	##	-	-	-
+place	Entries	###_	EntryKey	-	-
+place	Entries	####_	InvKey	-	-
+place	Entries	#### Under failure	FailureMode	-	-
 # word	words with a meaning inside a value (space-separated)
 word	gives of becomes required optional carries value record handle list choice permission
 word	exact rounded half even up down to else

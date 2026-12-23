@@ -30,6 +30,12 @@ from what each step takes, gives and changes:
       - holdDeposit
     (and more)
 
+A line that is almost right is refused, with what to write instead:
+
+    rent-bike.md:29: PS004 there is no section `## Failure`; did you mean `## Failures`?
+    rent-bike.md:77: PS001 `effect` takes `none` or `changes`; not understood from here on: nothing
+    rent-bike.md:122: PS005 the colon belongs right after the key; write `- needs: ...`
+
 Not supported yet: opening one specification inside another, and the undo of changes made inside `For each`.
 
 Building needs Java 25 and Maven: `mvn verify`. Running needs a JDK, not only a JRE, because the parser is compiled from

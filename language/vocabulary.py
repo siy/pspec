@@ -16,8 +16,9 @@ NOTE_ROW = {"TriggerKey": "Trigger", "InputFact": "Input", "OnInvalidKey": "On i
 
 
 def read():
-    rows = {k: [] for k in ("frontmatter", "section", "heading", "key", "word", "operator", "refused")}
-    width = {"frontmatter": 2, "section": 1, "heading": 2, "key": 3, "word": 1, "operator": 2, "refused": 2}
+    rows = {k: [] for k in ("frontmatter", "section", "heading", "key", "form", "place", "word", "operator", "refused")}
+    width = {"frontmatter": 2, "section": 1, "heading": 2, "key": 3, "form": 3, "place": 5, "word": 1, "operator": 2,
+             "refused": 2}
     for n, line in enumerate((HERE / "vocabulary.tsv").read_text().splitlines(), 1):
         if not line or line.startswith("#"):
             continue
@@ -27,7 +28,7 @@ def read():
         rows[kind].append(tuple(cells))
     rows["word"] = [w for (line,) in rows["word"] for w in line.split()]
     for kind, items in rows.items():
-        seen = [i[:2] if kind == "key" else i[0] if isinstance(i, tuple) else i for i in items]
+        seen = [i[:2] if kind in ("key", "place") else i[0] if isinstance(i, tuple) else i for i in items]
         for i in set(seen):
             if seen.count(i) > 1:
                 sys.exit(f"vocabulary.tsv: {kind} {i} is listed twice")
@@ -117,6 +118,14 @@ def check(v, grammar):
         | {t for t, _ in v["heading"]} | {token("Kw", w) for w in v["word"]} | {r for r, _, _ in v["key"]}
     for n in sorted(vocabulary - beyond_lists):
         bad.append(f"{n} is in the vocabulary and no grammar rule uses it")
+    forms, values = {f for f, _, _ in v["form"]}, {val for _, _, val in v["key"]}
+    for value in sorted(forms ^ values):
+        bad.append(f"vocabulary.tsv: the value {value} has a key and no form, or a form and no key")
+    placed = {rule for _, _, listed, _, _ in v["place"] for rule in listed.split()} - {"-"}
+    for rule in sorted(placed ^ {rule for rule, _, _ in v["key"]}):
+        bad.append(f"vocabulary.tsv: the keys of {rule} have no place, or a place names keys that do not exist")
+    for s in sorted({s for s, *_ in v["place"]} - {"-"} ^ {s for (s,) in v["section"]}):
+        bad.append(f"vocabulary.tsv: the section {s} has no place, or a place names a section that does not exist")
     # A token missing from the prose list ends commentary silently.
     tokens = grammar.split("# ---- in-line tokens\n")[1]
     reach, todo = set(), ["AnyTok"]
