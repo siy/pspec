@@ -28,9 +28,12 @@ section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 specification-missing.refuse.md	PS208
 table-row-short.refuse.md	PS112
+two-steps-give-one-fact.refuse.md	PS127
+two-steps-use-up-one-fact.refuse.md	PS128
 type-unknown.refuse.md	PS123
 undeclared-fact.refuse.md	PS114
 unicode-operator.refuse.md	PS002 PS001
 unknown-key.refuse.md	PS005
+uses-up-without-effect.refuse.md	PS126
 value-of-another-type.refuse.md	PS122
 weekday-without-zone.refuse.md	PS101

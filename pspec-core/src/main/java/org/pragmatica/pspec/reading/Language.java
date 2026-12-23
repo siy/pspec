@@ -231,6 +231,11 @@ public record Language(Vocabulary vocabulary) {
                                                           Stream.concat(sharedRoot.stream(),
                                                                         Stream.of(root)))
                                                     .refusals(resolved.process()),
+                                                Contradictions.contradictions(file,
+                                                                              root,
+                                                                              draft,
+                                                                              draft.declared().callsWith(shared))
+                                                              .refusals(resolved.process()),
                                                 resolved.refusals())
                                             .flatMap(List::stream)
                                             .toList());
