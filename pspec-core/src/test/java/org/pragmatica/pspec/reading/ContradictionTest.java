@@ -21,7 +21,7 @@ class ContradictionTest {
     @CsvSource(delimiter = ';', textBlock = """
         - can fail with: NoPlaceOffered|- effect: changes|- inverse: returnOffer; - can fail with: NoPlaceOffered|- effect: none; PS126 Courses.acceptOffer uses up QueuePlace, and has no effect
         - gives: PlaceSource|; - gives: PlaceSource|- inverse: leaveQueue|;       PS126 Courses.source says how it is undone, and has no effect
-        - takes: PlaceHold|- can fail with: none|- effect: changes|- restores; - takes: PlaceHold|- can fail with: none|- effect: none|- restores; PS126 Courses.returnOffer restores QueuePlace, and has no effect
+        - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: changes|- restores; - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: none|- restores; PS126 Courses.returnOffer restores QueuePlace, and has no effect
         - takes: BookOrder|- can fail with: none|- effect: changes; - takes: BookOrder|- can fail with: none|- effect: none; PS126 Books.order is undone by Books.cancelOrder, which has no effect
         - takes: Place|- can fail with: none|- effect: changes; - takes: Place|- can fail with: none|- effect: changes|- restores: QueuePlace; PS126 Courses.confirm is undone by Courses.cancel, which restores QueuePlace; but it was never used up
         - takes: PlaceHold|- gives: Place|; - takes: StudentId|- gives: Place|;   PS126 Courses.confirm replaces PlaceHold, which it does not take

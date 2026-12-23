@@ -1,10 +1,10 @@
 {"synthetic": false,
  "schemaVersion": "2025-09-10",
  "outputs":
- {"o": ["c9366f4074ac32de.olean"],
+ {"o": ["769c2986d34d86ce.olean"],
   "m": false,
-  "i": "073571a6dde8e5f6.ilean",
-  "c": "9fbf422ee7f0013a.c"},
+  "i": "48cfe407770e016d.ilean",
+  "c": "dbfbae127b35e45d.c"},
  "log":
  [{"message":
    ".> LEAN_PATH=/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean /private/tmp/claude-501/s/812851924783/scratchpad/lean/lean-4.37.1-darwin_aarch64/bin/lean /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Try.lean -o /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Try.olean -i /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Try.ilean -c /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Try.c --setup /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Try.setup.json --json",
@@ -13,8 +13,8 @@
  [["deps",
    [["semantics/try:extraDep", "3bbcb9642bf89ff6"],
     ["imports",
-     [["Derive transitive imports (legacy)", "ccbce2b43717ed85"],
-      ["Derive:importAllArts", "28675b0118e00ffa"]]]]],
+     [["Derive transitive imports (legacy)", "38337796c1211408"],
+      ["Derive:importAllArts", "0ea6efcbf77a18b7"]]]]],
   ["libs",
    [["import dynlibs", "00000000000006bb"],
     ["package external libraries", "00000000000006bb"],
@@ -23,10 +23,10 @@
   ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
    "485c9e081f019b16"],
   ["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Try.lean",
-   "8947035f4bda5d45"],
+   "e3eca0ebe28bb27a"],
   ["options", "00000000000006bb"],
   ["isModule: false", "feefd2a0d3a1847e"],
   ["Module.name: Try", "cb666c63a52d646d"],
   ["Package.id?: (some semantics)", "aa81d1da6f3c87d2"],
   ["Module.leanArgs: #[]", "00000000000006bb"]],
- "depHash": "21a83d44a2d2f43f"}
+ "depHash": "ca539066c43b39b4"}

@@ -70,16 +70,23 @@ def wild (size : Nat) : Gen Process := do
 partial def histories (p : Process) (w : World) (done : List Nat) : List (List Nat) :=
   done :: ((List.range p.length).filter (mayStart p w done)).flatMap fun k => histories p w (k :: done)
 
+/-- Which inverses fail. One that brings another change back may let that one fail too. -/
+def subsets : List Nat → List (List Nat)
+  | [] => [[]]
+  | k :: rest => (subsets rest).flatMap fun some => [some, k :: some]
+
 /-- The first case where they differ, and how many cases there were. -/
-def check (derive : Process → Nat → Told) (p : Process) : Nat × Option (Nat × List Nat) := Id.run do
+def check (derive : Process → Nat → Told) (p : Process) : Nat × Option (Nat × List Nat × List Nat) := Id.run do
   let told := (List.range p.length).map (derive p)
   let mut count := 0
   for w in worlds do
     for done in histories p w [] do
       for f in List.range p.length do
         if mayStart p w done f then
-          count := count + 1
-          if (told[f]?.bind (·.read done)) != (ending p done).order then return (count, some (f, done))
+          for failing in subsets (done.filter fun k => at? p k (·.changes)) do
+            count := count + 1
+            if (told[f]?.bind (·.read done failing.contains)) != (ending p done failing.contains).read then
+              return (count, some (f, done, failing))
   return (count, none)
 
 /-- As the tool was before: the last step of a way was named alone. It must be found out. -/
@@ -87,6 +94,33 @@ def deriveWrongly (p : Process) (f : Nat) : Told :=
   match derive p f with
   | .recorded => .recorded
   | .undo parts stops => .undo (parts.map fun r => { r with goneWith := r.goneWith.map fun way => way.drop (way.length - 1) }) stops
+
+/-- As the tool is before this: it does not say what stays gone when undoing fails. -/
+def deriveForgetful (p : Process) (f : Nat) : Told :=
+  match derive p f with
+  | .recorded => .recorded
+  | .undo parts stops => .undo (parts.map fun r => { r with backWith := [] }) stops
+
+/-- A place in the queue is used up by accepting an offer, which only some do; then every place is confirmed, and somebody is
+told at the same time. As in
+`language/corpus/take-place.md`. -/
+def takePlace : Process := [
+  { name := "queue", gives := ["Queued"], effect := .change [] },
+  { name := "accept", uses := ["Queued"], gives := ["Place"], replaces := ["Queued"], effect := .change ["Queued"],
+    condition := some ⟨"A", "x"⟩ },
+  { name := "choose", gives := ["Place"], effect := .change [], condition := some ⟨"A", "y"⟩ },
+  { name := "confirm", uses := ["Place"], gives := ["Confirmed"], replaces := ["Place"], effect := .change [] },
+  { name := "tell" }]
+
+/-- The same, but a confirmed place can be given back too, and that may fail. -/
+def giveBack : Process := takePlace.map fun s =>
+  if s.name == "confirm" then { s with effect := .change ["Place"] } else s
+
+/-- Names only the step whose undoing fails, and not how the change went to it. -/
+def deriveWithoutTheWay (p : Process) (f : Nat) : Told :=
+  match derive p f with
+  | .recorded => .recorded
+  | .undo parts stops => .undo (parts.map fun r => { r with backWith := r.backWith.map fun way => way.drop (way.length - 1) }) stops
 
 def run (make : Nat → Gen Process) (derive : Process → Nat → Told) (processes : Nat) : IO (Nat × Bool) := do
   let mut count := 0
@@ -97,8 +131,8 @@ def run (make : Nat → Gen Process) (derive : Process → Nat → Told) (proces
       return (count, false)
     let (n, wrong) := check derive p
     count := count + n
-    if let some (f, done) := wrong then
-      IO.println s!"seed {seed}: {f} fails after {done.reverse}\n{repr p}\ntold {repr (derive p f)}\ndone {repr (ending p done)}"
+    if let some (f, done, failing) := wrong then
+      IO.println s!"seed {seed}: {f} fails after {done.reverse}, and undoing {failing} fails\n{repr p}\ntold {repr (derive p f)}\ndone {repr (ending p done failing.contains)}"
       return (count, false)
   return (count, true)
 
@@ -110,9 +144,15 @@ def main (args : List String) : IO UInt32 := do
     let (count, right) ← Try.run make derive processes
     if !right then return 1
     IO.println s!"{processes} {name} processes, {count} failures: the reader is always told what is done"
-  let (_, unnoticed) ← Try.run Try.process Try.deriveWrongly processes
-  if unnoticed then
-    IO.println "a wrong derivation was not found out"
-    return 1
-  IO.println "(above: a wrong derivation, found out as it must be)"
+  for p in [Try.takePlace, Try.giveBack] do
+    if !wellFormed p || (Try.check derive p).2.isSome then
+      IO.println s!"wrong for {repr p}"
+      return 1
+  for (name, wrong, p) in [("names one step of two", Try.deriveWrongly, Try.takePlace),
+      ("forgets what stays gone", Try.deriveForgetful, Try.giveBack),
+      ("does not say by which way", Try.deriveWithoutTheWay, Try.giveBack)] do
+    if (Try.check wrong p).2.isNone then
+      IO.println s!"a derivation that {name} was not found out"
+      return 1
+  IO.println "three wrong derivations were found out, as they must be"
   return 0

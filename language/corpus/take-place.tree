@@ -18,12 +18,16 @@ Take a place in a course
 │  │  │                                                                 └─ gives place hold
 │  │  └─ confirm place ───────────────────────────────────────────────────┐  ✗ PlaceLost
 │  │     └─ when it fails, undo in this order: order books if done, hold  │
-│  │          free place if done, accept offer if done, join queue        │
+│  │          free place if done, accept offer if done (may fail:         │
+│  │          OfferNotReturned), join queue (not when undoing accept      │
+│  │          offer fails)                                                │
 │  └─ order books ────────────────────────────────────────────────────────┤  ✗ BooksSoldOut
 │     └─ when it fails, undo in this order: confirm place if done, hold   │
 │          free place if done unless confirm place is done, accept offer  │
-│          if done unless confirm place is done, join queue if done       │
-│          unless accept offer and confirm place are both done            │
+│          if done unless confirm place is done (may fail:                │
+│          OfferNotReturned), join queue if done unless accept offer and  │
+│          confirm place are both done (not when undoing accept offer     │
+│          fails)                                                         │
 │                                                                         └─ gives place, book order
 ├─ send letter  (cannot be undone)                                           ✗ LetterNotSent
 │  └─ when it fails, undo in this order: order books, confirm place,

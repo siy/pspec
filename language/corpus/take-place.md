@@ -77,7 +77,7 @@ offered place uses up the place in the queue. The books are ordered meanwhile.
 - at most once per: QueuePlace
 #### returnOffer
 - takes: PlaceHold
-- can fail with: none
+- can fail with: OfferNotReturned
 - effect: changes
 - restores: QueuePlace
 #### holdFree

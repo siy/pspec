@@ -147,6 +147,7 @@ record Undoing(Step failed,
         return Undo.Reversal.reversal(step.transaction().or(step.name()),
                                       together(step).stream().anyMatch(other -> isDoneBy(other, failed)),
                                       unlessDone(step),
+                                      unlessNotUndone(step),
                                       inverse.isPresent(),
                                       inverse.map(Call::failures).or(List.of()));
     }
@@ -194,6 +195,43 @@ record Undoing(Step failed,
                        .flatMap(other -> restores(other, step)
                                          ? removals(other).map(more -> with(other, more))
                                          : Stream.of(List.of(other)));
+    }
+
+    /// Only what may fail is named, last. Before it stand the steps by way of which the change went to it, when that is not
+    /// certain once it is done. A way on which the change is gone for good anyway says nothing new.
+    private List<List<String>> unlessNotUndone(Step step) {
+        var gone = unlessDone(step);
+
+        return returning(step).filter(steps -> inverse(steps.getLast()).filter(call -> !call.failures()
+                                                                                            .isEmpty())
+                                                      .isPresent())
+                        .map(this::way)
+                        .filter(way -> gone.stream()
+                                           .noneMatch(way::containsAll))
+                        .distinct()
+                        .toList();
+    }
+
+    private List<String> way(List<Step> steps) {
+        var last = steps.getLast();
+
+        return Stream.concat(steps.stream()
+                                  .filter(step -> step != last
+                                                  && !hasRun(step, last)
+                                                  && !isDoneBy(step, last))
+                                  .map(Undoing::shown),
+                             Stream.of(last.transaction().or(shown(last))))
+                     .distinct()
+                     .toList();
+    }
+
+    private Stream<List<Step>> returning(Step step) {
+        return possible.stream()
+                       .filter(other -> !other.isIrreversible()
+                                        && replaces(other, step)
+                                        && restores(other, step))
+                       .flatMap(other -> Stream.concat(Stream.of(List.of(other)),
+                                                       returning(other).map(more -> with(other, more))));
     }
 
     private static List<Step> with(Step first, List<Step> more) {

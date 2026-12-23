@@ -95,6 +95,8 @@ record Derived(Scope scope) {
                                !reversal.certain())
                      .withItems("unlessDone",
                                 reversal.unlessDone().stream().map(Derived::together).toList())
+                     .withItems("unlessNotUndone",
+                                reversal.unlessNotUndone().stream().map(Derived::together).toList())
                      .withFlag("inverseNotStated",
                                !reversal.stated())
                      .withTexts("mayFail",

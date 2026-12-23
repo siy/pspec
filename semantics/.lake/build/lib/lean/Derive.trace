@@ -1,10 +1,10 @@
 {"synthetic": false,
  "schemaVersion": "2025-09-10",
  "outputs":
- {"o": ["1b8e474d50a1464e.olean"],
+ {"o": ["1156765109a5567a.olean"],
   "m": false,
-  "i": "7cb91c51509ad71f.ilean",
-  "c": "f27c4436f6692d1d.c"},
+  "i": "6da87bb696c4d2ec.ilean",
+  "c": "ff13002b440403b3.c"},
  "log":
  [{"message":
    ".> LEAN_PATH=/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean /private/tmp/claude-501/s/812851924783/scratchpad/lean/lean-4.37.1-darwin_aarch64/bin/lean /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Derive.lean -o /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Derive.olean -i /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/lib/lean/Derive.ilean -c /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Derive.c --setup /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Derive.setup.json --json",
@@ -14,7 +14,7 @@
    [["semantics/Derive:extraDep", "3bbcb9642bf89ff6"],
     ["imports",
      [["Process transitive imports (legacy)", "00000000000006bb"],
-      ["Process:importAllArts", "fb579fb436382019"]]]]],
+      ["Process:importAllArts", "cf1352033dd5df29"]]]]],
   ["libs",
    [["import dynlibs", "00000000000006bb"],
     ["package external libraries", "00000000000006bb"],
@@ -23,10 +23,10 @@
   ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
    "485c9e081f019b16"],
   ["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/Derive.lean",
-   "7092dce5d24cf205"],
+   "08c8296e2a87115f"],
   ["options", "00000000000006bb"],
   ["isModule: false", "feefd2a0d3a1847e"],
   ["Module.name: Derive", "88d6c7f36ccb27fc"],
   ["Package.id?: (some semantics)", "aa81d1da6f3c87d2"],
   ["Module.leanArgs: #[]", "00000000000006bb"]],
- "depHash": "55b26dbd85e5d6c3"}
+ "depHash": "d397e7b997b2aca9"}

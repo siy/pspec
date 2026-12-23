@@ -1,6 +1,6 @@
 {"synthetic": false,
  "schemaVersion": "2025-09-10",
- "outputs": "36ff40b926be09ad",
+ "outputs": "1d92a60c9acf9c4a",
  "log":
  [{"message":
    ".> MACOSX_DEPLOYMENT_TARGET=99.0 /private/tmp/claude-501/s/812851924783/scratchpad/lean/lean-4.37.1-darwin_aarch64/bin/clang -o /Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/bin/try @/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/bin/try.rsp",
@@ -9,11 +9,11 @@
  [["Try:linkInfo",
    [["Module.moreLinkObjs",
      [["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Try.c.o.export",
-       "8fb65904050c0394"],
+       "17feb1963e3dd73d"],
       ["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Process.c.o.export",
-       "56d025b0779d3d26"],
+       "b6a9eb331e5d088a"],
       ["/Users/sergiyyevtushenko/IdeaProjects/pspec/semantics/.lake/build/ir/Derive.c.o.export",
-       "707180e247429162"]]],
+       "cec16fdb1c0c67b1"]]],
     ["Module.moreLinkLibs", "00000000000006bb"],
     ["Module.moreLinkArgs: #[]", "00000000000006bb"]]],
   ["LeanExe.exeOnlyLinkArgs: #[]", "00000000000006bb"],
@@ -21,4 +21,4 @@
    "485c9e081f019b16"],
   ["arm64-apple-darwin24.6.0", "77c16133d139df5a"],
   ["MACOSX_DEPLOYMENT_TARGET: 99.0", "841efb403ba0ed2d"]],
- "depHash": "b2f82b130b77c64a"}
+ "depHash": "603be90b055accbc"}

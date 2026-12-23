@@ -46,8 +46,20 @@ class UndoTest {
         IntStream.range(0, 1 << running.size())
                  .mapToObj(bits -> IntStream.range(0, running.size()).filter(i -> (bits >> i & 1) == 1).mapToObj(running::get).toList())
                  .filter(done -> isPossible(done, running, failed, order))
+                 .peek(done -> assertWhenUndoingFails(seed, process, failed, said, done))
                  .forEach(done -> assertThat(told(said, done)).as("seed %d, %s fails after %s, told %s", seed, failed.name(), names(done), said)
                                                              .isEqualTo(undone(done, process)));
+    }
+
+    /// Undoing goes on when it fails for one step, and a person is told of that one. What it would have given back is not
+    /// undone. Nothing that was not there can have been used up.
+    private static void assertWhenUndoingFails(long seed, RandomProcess process, Step failed, Undo said, List<Step> done) {
+        if (!done.stream().allMatch(step -> step.change().map(Call::replaces).or(Set.of()).stream().allMatch(fact -> giver(fact, done, process) >= 0))) {
+            return;
+        }
+        done.stream().filter(step -> step.change().isPresent()).map(Step::name).map(Set::of)
+            .forEach(fails -> assertThat(told(said, done, fails)).as("seed %d, %s fails after %s, undoing %s fails, told %s", seed, failed.name(), names(done), fails, said)
+                                                                .isEqualTo(undone(done, process, fails)));
     }
 
     private static boolean runs(Step step, Set<String> world) {
@@ -63,6 +75,10 @@ class UndoTest {
 
     /// The language: changes in place are undone, latest position first; nothing is once one cannot be undone.
     private static List<String> undone(List<Step> done, RandomProcess process) {
+        return undone(done, process, Set.of());
+    }
+
+    private static List<String> undone(List<Step> done, RandomProcess process, Set<String> fails) {
         var inPlace = new TreeSet<Integer>();
         var result = new ArrayList<String>();
 
@@ -77,6 +93,9 @@ class UndoTest {
             var step = process.order().steps().get(inPlace.pollLast());
 
             result.add(step.name());
+            if (fails.contains(step.name())) {
+                continue;
+            }
             Option.option(process.calls().get("undo" + step.name().substring(1))).map(Call::restores).or(Set.of()).forEach(fact -> done.stream().filter(other -> other.gives().contains(fact) && other.change().isPresent()).forEach(other -> inPlace.add(process.order().position(other))));
         }
         return result;
@@ -89,11 +108,15 @@ class UndoTest {
 
     /// What a reader who knows which steps are done takes from the text.
     private static List<String> told(Undo undo, List<Step> done) {
+        return told(undo, done, Set.of());
+    }
+
+    private static List<String> told(Undo undo, List<Step> done, Set<String> fails) {
         return switch (undo) {
             case Undo.Fixed _ -> List.of();
             case Undo.Reversed(var parts, var unlessDone) -> names(done).stream().anyMatch(unlessDone::contains)
                                                                 ? List.of()
-                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::containsAll)).map(Undo.Reversal::name).toList();
+                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::containsAll)).filter(reversal -> reversal.unlessNotUndone().stream().noneMatch(way -> names(done).containsAll(way) && fails.contains(way.getLast()))).map(Undo.Reversal::name).toList();
         };
     }
 

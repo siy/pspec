@@ -110,6 +110,8 @@ here so that no two tools work it out differently.
 - `whenTheProcessFailsHere`: absent when it cannot. `undo` names the steps and transactions to undo, in this order.
   `onlyIfDone` marks one that may not have run yet, and `unlessDone` the steps that take its change away for good.
   `{"all": ["acceptOffer", "confirmPlace"]}` in it means that these steps do so together: once all of them are done.
+  `unlessNotUndone` names steps that give the change back when they are undone: when such a step is done and undoing it
+  fails, the change stays gone. In `{"all": [...]}` it is the last one whose undoing fails, and the others must be done too. `mayFail` has the failures of the inverse itself.
   `recordedForAPerson` says that nothing is undone; `recordedForAPersonIfDone` names steps after which nothing is.
 - `steps`: for a repetition, what is done for each item; for a step that runs another specification, the steps of that one.
 
