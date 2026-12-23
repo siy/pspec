@@ -64,9 +64,18 @@ class ComparisonTest {
                              "rules / LineAmounts / formulas / vat / rounding\n  - half up to 0.01\n  + half even to 0.01");
     }
 
+    /// An example that the changed table would contradict.
+    private static String without(String text, String example) {
+        assertThat(text).containsOnlyOnce(example);
+
+        return text.replace(example, "");
+    }
+
     @Test
     void comparison_showsTheRow_ofAChangedTable() {
-        assertThat(differences(BIKE, BIKE.replaceFirst("gold       \\| 0.00 EUR", "gold       | 5.00 EUR")))
+        var bike = without(BIKE, "\n| gold       | 0.00 EUR  |");
+
+        assertThat(differences(bike, bike.replaceFirst("gold       \\| 0.00 EUR", "gold       | 5.00 EUR")))
             .containsExactly("rules / DepositAmount / versions / valid the beginning to further notice / rows\n  - MemberTier gold -> Deposit 0.00 EUR\n  + MemberTier gold -> Deposit 5.00 EUR");
     }
 
@@ -75,8 +84,10 @@ class ComparisonTest {
         var rule = "| 1 | business  | not Ruritania | any                  | valid           | 0%   | yes           |\n";
         var other = "| 2 | any       | any           | books                | any             | 5%   | no            |\n";
 
-        assertThat(INVOICE).contains(rule + other);
-        assertThat(differences(INVOICE, INVOICE.replace(rule + other, other + rule)))
+        var invoice = without(INVOICE, "\n| 2026-03-01  | business  | \"DE\"         | books                | valid           | 0%   | yes           |");
+
+        assertThat(invoice).contains(rule + other);
+        assertThat(differences(invoice, invoice.replace(rule + other, other + rule)))
             .singleElement().asString().startsWith("rules / VatRate / versions / valid 2026-01-01 to further notice / rows in order / order\n");
     }
 
