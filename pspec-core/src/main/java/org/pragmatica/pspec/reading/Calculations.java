@@ -90,7 +90,8 @@ record Calculations(String file, Node root, Kinds kinds) {
         var expressions = Expressions.expressions(kinds.names()).among(all.stream().map(Node::name));
         var types = new HashMap<String, Option<String>>();
 
-        all.forEach(formula -> types.put(formula.name(), wanted(formula.name(), given)));
+        all.forEach(formula -> types.put(formula.name(),
+                                         kinds.ofFormula(formula.name(), given)));
         all.forEach(_ -> all.stream()
                             .filter(formula -> types.get(formula.name())
                                                     .isEmpty())
@@ -100,8 +101,8 @@ record Calculations(String file, Node root, Kinds kinds) {
         return all.stream()
                   .flatMap(formula -> formula(formula,
                                               read(formula, expressions, types),
-                                              wanted(formula.name(),
-                                                     given)));
+                                              kinds.ofFormula(formula.name(),
+                                                              given)));
     }
 
     private Calculation.Typed read(Node formula, Expressions expressions, Map<String, Option<String>> types) {
@@ -109,12 +110,6 @@ record Calculations(String file, Node root, Kinds kinds) {
                       .map(code -> Calculation.calculation(kinds, types).typed(expressions.code(code)))
                       .or(() -> Calculation.Typed.typed(Option.none(),
                                                         List.of()));
-    }
-
-    private Option<String> wanted(String name, String given) {
-        return kinds.of(name.equals(given)
-                        ? name
-                        : given + "." + name);
     }
 
     private Stream<Refusal> formula(Node formula, Calculation.Typed typed, Option<String> wanted) {
