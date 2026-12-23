@@ -4,10 +4,12 @@ A Process Specification (PS) says what a business process does, completely enoug
 Markdown file that people read as a document and tools read as data. `pspec` checks such files and draws the process.
 
 **Status: early work, version 0.1.0 in progress.** The language is described and has examples. The tool checks a
-specification and draws its tree. There is no release yet.
+specification and draws its tree, writes it as JSON and compares two of them. There is no release yet.
 
     pspec check buy-ticket.md      says whether the file is valid, or every reason why it is not
     pspec tree buy-ticket.md       draws the process
+    pspec model buy-ticket.md      writes everything the file says as JSON, for other tools
+    pspec diff old.md new.md       says where two files mean something else, whatever their wording
 
 A piece of the tree of [buy a ticket](language/corpus/buy-ticket.md). Nobody wrote the order or the undo; both follow
 from what each step takes, gives and changes:
@@ -17,12 +19,24 @@ from what each step takes, gives and changes:
     ├─ authorize payment                                       ✗ PaymentDeclined, PaymentProviderUnavailable
     │  └─ when it fails, undo reserve seat
 
+`pspec diff` also shows what follows from a change. Here somebody took one line out of
+[rent a bike](language/corpus/rent-bike.md), the one that says that unlocking the bike needs the deposit hold. The bike can now leave first:
+
+    steps / unlockBike / needs
+      - DepositHold
+    derived / steps / unlockBike / after
+      - findTier
+      - priceDeposit
+      - holdDeposit
+    (and more)
+
 Not supported yet: opening one specification inside another, and the undo of changes made inside `For each`.
 
 Building needs Java 25 and Maven: `mvn verify`. Running needs a JDK, not only a JRE, because the parser is compiled from
 the grammar at start.
 
 - [The language](language/language.md)
+- [The model](language/model.md), the JSON form
 - [Examples and test files](language/corpus)
 
 The name has a history. "PSPEC" was the short name for a process specification in the structured analysis of the 1980s

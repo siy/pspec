@@ -92,7 +92,7 @@ record Declared(List<String> facts, Map<String, Call> calls) {
                      .or(Inverse.Absent.UNSTATED);
     }
 
-    private static Inverse statedInverse(String container, String text) {
+    static Inverse statedInverse(String container, String text) {
         if (text.equals("cannot be undone")) {
             return Inverse.Absent.IMPOSSIBLE;
         }

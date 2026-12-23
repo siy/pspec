@@ -65,6 +65,14 @@ record Node(CstArray tree, int index) {
                    .orElse("");
     }
 
+    /// What stands between this node and a later one: an operator or a word that is no node of its own.
+    String gap(Node later) {
+        return tree.input()
+                   .substring(tree.spanEnd(index),
+                              tree.spanStart(later.index))
+                   .strip();
+    }
+
     int line() {
         return lineOf(tree.input(), tree.spanStart(index));
     }

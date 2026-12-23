@@ -6,6 +6,8 @@ A Process Specification (PS) is a Markdown file that says what a business proces
 has to guess: what starts it, what it needs, which steps it takes, how each can fail, and what is undone when one does.
 A person reads it as a document. A tool reads the same file, checks it, and works out what follows from it.
 
+What a tool reads out of such a file is described in [the model](model.md).
+
 Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corpus/issue-invoice.md),
 [reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md).
 
@@ -29,7 +31,8 @@ time zone is a question to the author.
 3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
    `mechanism`, `carries`, `from`) stays on one line.
 4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
-5. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
+5. **A key stands once** under its heading; only a trigger may have several `aspect` lines.
+6. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
 
 ## 3. Frontmatter
 
@@ -118,6 +121,12 @@ and calls are tested against it. An invariant is named after what must hold (`To
 
 **Expressions** are in backticks: `count of`, `sum of`, `min of`, `max of`, `any of`, `all of`, `min(a, b)`, `max(a, b)`,
 `position of X`, `X where f is over v`, numbers with a unit (`0.00 EUR`), text in double quotes.
+
+**Dates and points in time** are written in an expression as in the table below, without quotes: `InvoiceDate >= 2026-03-01`.
+
+**Table cells** hold a value, or one of these: `any`; `not <value>`; `over <value>`; `granted` or `fails with <Failure>`, for
+a permission; `empty`; a list as `(a, b), (c, d)`, each item written as the values of its fields. The first column of a
+rule's table, `#`, numbers the rows. Every row has as many cells as there are columns, and no two columns have one name.
 
 **Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
 `X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,

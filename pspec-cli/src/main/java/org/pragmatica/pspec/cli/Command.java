@@ -9,6 +9,10 @@ import java.util.stream.Collectors;
 import org.pragmatica.lang.Option;
 import org.pragmatica.lang.Result;
 import org.pragmatica.lang.utils.Causes;
+import org.pragmatica.pspec.content.Comparison;
+import org.pragmatica.pspec.content.Difference;
+import org.pragmatica.pspec.content.Json;
+import org.pragmatica.pspec.content.Model;
 import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.reading.Language;
 import org.pragmatica.pspec.refusal.Refusal;
@@ -20,9 +24,12 @@ record Command(Language language) {
     static final String USAGE = """
         usage: pspec check <file>...   say whether each file is a valid specification
                pspec tree <file>       draw the process as a tree
+               pspec model <file>      write everything the specification says as JSON
+               pspec diff <a> <b>      say where two specifications mean something else
         """;
 
-    /// 0: as asked; 1: a file was refused or has no tree; 2: the command line is wrong.
+    /// 0: as asked; 1: a file was refused or has no tree; 2: the command line is wrong. For `diff`, 1 means that they
+    /// differ, and 2 also that one of them was refused.
     record Outcome(int exit, String out, String err) {
         static Outcome outcome(int exit, String out, String err) {
             return new Outcome(exit, out, err);
@@ -34,14 +41,18 @@ record Command(Language language) {
     }
 
     Outcome run(List<String> args) {
-        if (args.size() >= 2 && args.getFirst().equals("check")) {
-            return check(args.subList(1, args.size()));
-        }
+        var command = args.isEmpty()
+                      ? ""
+                      : args.getFirst();
+        var files = args.stream().skip(1).toList();
 
-        return args.size() == 2 && args.getFirst()
-                                       .equals("tree")
-               ? tree(args.getLast())
-               : Outcome.outcome(2, "", USAGE);
+        return switch (command + " " + Math.min(files.size(), 3)) {
+            case "check 1", "check 2", "check 3" -> check(files);
+            case "tree 1" -> tree(files.getFirst());
+            case "model 1" -> model(files.getFirst());
+            case "diff 2" -> diff(files.getFirst(), files.getLast());
+            default -> Outcome.outcome(2, "", USAGE);
+        };
     }
 
     private Outcome check(List<String> files) {
@@ -82,6 +93,34 @@ record Command(Language language) {
                                                                                     + ": " + cause.message()
                                                                                     + "\n" + questions(spec)),
                                                             text -> Outcome.outcome(0, text, "")));
+    }
+
+    private Outcome model(String file) {
+        return read(file).fold(cause -> Outcome.outcome(1, "", cause.message() + "\n"),
+                               spec -> Outcome.outcome(0,
+                                                       Json.json(Model.model(spec)),
+                                                       ""));
+    }
+
+    private Outcome diff(String first, String second) {
+        return Result.all(read(first),
+                          read(second))
+                     .map(Comparison::comparison)
+                     .fold(cause -> Outcome.outcome(2,
+                                                    "",
+                                                    cause.message() + "\n"),
+                           Command::differences);
+    }
+
+    private static Outcome differences(List<Difference> differences) {
+        return Outcome.outcome(differences.isEmpty()
+                               ? 0
+                               : 1,
+                               differences.stream()
+                                          .map(Difference::message)
+                                          .map(text -> text + "\n")
+                                          .collect(Collectors.joining()),
+                               "");
     }
 
     private Result<Spec> read(String file) {

@@ -13,6 +13,8 @@ import org.pragmatica.lang.utils.Causes;
 import org.pragmatica.peg.Parser;
 import org.pragmatica.peg.PegParser;
 import org.pragmatica.peg.cst.ParseResult;
+import org.pragmatica.pspec.content.Sharing;
+import org.pragmatica.pspec.content.Value.Fields;
 import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
@@ -63,19 +65,20 @@ public record Language(Parser parser, Vocabulary vocabulary) {
                                                        vocabulary).refusals().stream())
                            .toList();
         var parsed = parse(text);
-        var declared = sharedText.map(this::parse).flatMap(Parsed::root).map(Declared::declared).or(Declared.NOTHING);
+        var sharedRoot = sharedText.map(this::parse).flatMap(Parsed::root);
 
         return parsed.root()
                      .fold(() -> Refused.refused(Stream.concat(onText.stream(),
                                                                syntax(file, parsed)).toList()).<Spec> result(),
                            root -> check(file,
                                          root,
-                                         declared,
+                                         sharedRoot,
                                          onText,
                                          FINAL.matcher(text).find()));
     }
 
-    private Result<Spec> check(String file, Node root, Declared shared, List<Refusal> onText, boolean isFinal) {
+    private Result<Spec> check(String file, Node root, Option<Node> sharedRoot, List<Refusal> onText, boolean isFinal) {
+        var shared = sharedRoot.map(Declared::declared).or(Declared.NOTHING);
         var draft = Draft.draft(root);
         var resolved = Resolver.resolver(file, draft, shared).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
@@ -89,7 +92,17 @@ public record Language(Parser parser, Vocabulary vocabulary) {
 
         return refused
                ? Refused.refused(all).result()
-               : Result.success(Spec.spec(draft.title(), !isFinal, all, resolved.process()));
+               : Result.success(Spec.spec(draft.title(), !isFinal, all, resolved.process(), content(root, sharedRoot)));
+    }
+
+    private static Fields content(Node root, Option<Node> shared) {
+        var own = Contents.contents(root, shared).read();
+
+        return shared.map(node -> Contents.contents(node,
+                                                    Option.none())
+                                          .read())
+                     .fold(() -> own,
+                           all -> Sharing.withShared(own, all));
     }
 
     private Parsed parse(String text) {

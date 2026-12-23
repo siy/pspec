@@ -3,6 +3,7 @@ package org.pragmatica.pspec.process;
 import java.util.List;
 import java.util.Map;
 
+import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
 import org.pragmatica.pspec.model.Step;
 
@@ -40,6 +41,30 @@ public sealed interface Undo {
         return possible.isEmpty()
                ? Fixed.NOTHING_TO_UNDO
                : Undoing.undoing(failed, order, calls, possible).undo();
+    }
+
+    /// Whether undo can be worked out: not for changes inside `For each`, nor around one that can fail.
+    static boolean isKnown(Order order) {
+        return order.steps()
+                    .stream()
+                    .allMatch(step -> isKnown(step, order));
+    }
+
+    private static boolean isKnown(Step step, Order order) {
+        if (! (step.action() instanceof Action.ForEach(_, Order items))) {
+            return true;
+        }
+
+        var changesInside = items.steps().stream().anyMatch(item -> item.change()
+                                                                        .isPresent());
+        var canFail = items.steps().stream().anyMatch(Step::canFailProcess);
+        var changedAround = order.steps()
+                                 .stream()
+                                 .anyMatch(other -> other.change()
+                                                         .isPresent() && !order.isBefore(step, other));
+
+        return ! changesInside
+               && !(canFail && changedAround);
     }
 
     private static boolean mayBeInPlace(Step step, Step failed, Order order) {
