@@ -18,6 +18,7 @@ import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.reading.Language;
 import org.pragmatica.pspec.refusal.Refusal;
 import org.pragmatica.pspec.tree.Tree;
+import org.pragmatica.pspec.writing.Written;
 
 
 /// Runs one command line and says what to print where.
@@ -26,12 +27,14 @@ record Command(Language language) {
         usage: pspec check <file>...   say whether each file is a valid specification
                pspec tree <file>       draw the process as a tree
                pspec model <file>      write everything the specification says as JSON
+               pspec write <model>     write such JSON as a specification
                pspec diff <a> <b>      say where two specifications mean something else
                pspec version           say which version this is
         """;
 
     /// 0: as asked; 1: a file was refused or has no tree; 2: the command line is wrong. For `diff`, 1 means that they
-    /// differ, and 2 also that one of them was refused.
+    /// differ, and 2 also that one of them was refused. `write` prints a
+    /// refused text too, as the reasons name its lines.
     record Outcome(int exit, String out, String err) {
         static Outcome outcome(int exit, String out, String err) {
             return new Outcome(exit, out, err);
@@ -52,6 +55,7 @@ record Command(Language language) {
             case "check 1", "check 2", "check 3" -> check(files);
             case "tree 1" -> tree(files.getFirst());
             case "model 1" -> model(files.getFirst());
+            case "write 1" -> write(files.getFirst());
             case "version 0" -> Outcome.outcome(0, "pspec " + version() + "\n", "");
             case "diff 2" -> diff(files.getFirst(), files.getLast());
             default -> Outcome.outcome(2, "", USAGE);
@@ -110,6 +114,27 @@ record Command(Language language) {
                                spec -> Outcome.outcome(0,
                                                        Json.json(Model.model(spec)),
                                                        ""));
+    }
+
+    /// The files beside the model are the ones that the text names.
+    private Outcome write(String file) {
+        var path = Path.of(file);
+
+        return text(path).flatMap(json -> Written.written(language,
+                                                          file.replaceFirst("\\.json$", "") + ".md",
+                                                          json,
+                                                          name -> text(path.resolveSibling(name)).option())
+                                                 .mapError(cause -> Causes.cause(file + ": " + cause.message())))
+                   .fold(cause -> Outcome.outcome(1,
+                                                  "",
+                                                  cause.message() + "\n"),
+                         written -> written.read()
+                                           .fold(cause -> Outcome.outcome(1,
+                                                                          written.text(),
+                                                                          cause.message() + "\n"),
+                                                 _ -> Outcome.outcome(0,
+                                                                      written.text(),
+                                                                      "")));
     }
 
     private Outcome diff(String first, String second) {

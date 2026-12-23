@@ -28,13 +28,12 @@ record Tables(Names names, String given) {
     }
 
     List<Fields> rows(Node table) {
-        var rows = Rules.rows(table);
+        var header = Rules.rows(table).getFirst();
 
-        return rows.stream()
-                   .skip(2)
-                   .map(row -> row(rows.getFirst(),
-                                   row))
-                   .toList();
+        return Rules.data(table)
+                    .stream()
+                    .map(row -> row(header, row))
+                    .toList();
     }
 
     private Fields row(List<String> header, List<String> cells) {

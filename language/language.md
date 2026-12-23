@@ -146,7 +146,8 @@ and calls are tested against it. An invariant is named after what must hold (`To
 
 **Table cells** hold a value, or one of these: `any`; `not <value>`; `over <value>`; `granted` or `fails with <Failure>`, for
 a permission; `empty`; a list as `(a, b), (c, d)`, each item written as the values of its fields. The first column of a
-rule's table, `#`, numbers the rows. Every row has as many cells as there are columns, and no two columns have one name.
+rule's table, `#`, numbers the rows. The line of dashes under the names is required, and so is at least
+one row. Every row has as many cells as there are columns, and no two columns have one name.
 
 **Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
 `X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,

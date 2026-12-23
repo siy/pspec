@@ -13,11 +13,24 @@ import org.pragmatica.pspec.content.Value.Fields;
 /// Adds to a specification what it uses of a guarantees file, so that nobody needs the second file to understand it.
 public final class Sharing {
     private static final List<String> SHARED = List.of("facts", "calls", "transactions", "guarantees");
+    /// Names the guarantees file that an item comes from.
+    static final String DECLARED_IN = "declaredIn";
 
     private Sharing() {}
 
+    public static boolean isShared(Fields item) {
+        return item.text(DECLARED_IN)
+                   .isPresent();
+    }
+
     /// Everything mentioned, and everything that mentions in turn.
-    public static Fields withShared(Fields own, Fields shared) {
+    public static Fields withShared(Fields own, Fields guarantees) {
+        var name = own.get("about")
+                      .filter(Fields.class::isInstance)
+                      .map(Fields.class::cast)
+                      .flatMap(about -> about.text("guarantees"))
+                      .or("");
+        var shared = marked(name, guarantees);
         var all = own;
         var more = mentioned(all, shared);
 
@@ -27,6 +40,17 @@ public final class Sharing {
         }
 
         return all;
+    }
+
+    private static Fields marked(String name, Fields shared) {
+        return SHARED.stream().reduce(Fields.NONE,
+                                      (all, key) -> all.withItems(key,
+                                                                  items(shared).filter(item -> item.key()
+                                                                                                   .equals(key))
+                                                                       .map(item -> item.value()
+                                                                                        .with(DECLARED_IN, name))
+                                                                       .toList()),
+                                      (one, _) -> one);
     }
 
     private record Item(String key, Fields value) {
