@@ -8,6 +8,10 @@ origin: authored
 
 A promise about one adapter: after two calls, a third with the same facts must succeed.
 
+## Facts
+- SeatHold: handle
+- PaymentAuthorization: handle
+
 ## Adapter guarantees
 ### a held and paid seat can always be confirmed
 - after: ReservationStore.claim, PaymentProvider.authorize

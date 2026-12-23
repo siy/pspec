@@ -8,3 +8,6 @@ origin: authored
 
 ## Input
 - number: whole number, required else NumberMissing, at least 1 becomes SeatNumber
+
+## Facts
+- SeatNumber: value whole number

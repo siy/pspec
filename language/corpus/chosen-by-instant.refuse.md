@@ -7,6 +7,7 @@ origin: authored
 # Probe
 
 ## Facts
+- Kind: handle
 - OrderedAt: value date and time in UTC
 
 ## Rules

@@ -6,6 +6,10 @@ origin: authored
 ---
 # Probe
 
+## Facts
+- SeatLocation: value text
+- SeatHold: handle
+
 ## Contract
 ### Adapter ReservationStore
 #### claim

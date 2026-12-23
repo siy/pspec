@@ -122,6 +122,7 @@ public record Language(Vocabulary vocabulary) {
         var resolved = Resolver.resolver(file, draft, shared).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
+                                                FactRules.factRules(file, root, draft, shared).refusals(),
                                                 resolved.refusals())
                                             .flatMap(List::stream)
                                             .toList());

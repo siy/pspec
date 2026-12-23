@@ -108,7 +108,7 @@ class ComparisonTest {
     private static String twoHolds(String first, String second) {
         var call = "#### %s\n- takes: Id\n- gives: %s\n- can fail with: none\n- effect: changes\n- inverse: %s\n#### %s\n- takes: %s\n- can fail with: none\n- effect: changes\n";
 
-        return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Trip\n\n## Trigger\n- started by: request\n- gives: Id\n\n## Failures\n- NotPaid\n\n## Contract\n### Adapter A\n"
+        return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Trip\n\n## Trigger\n- started by: request\n- gives: Id\n\n## Failures\n- NotPaid\n\n## Facts\n- Id: value text\n- Room: handle\n- Car: handle\n\n## Contract\n### Adapter A\n"
                + call.formatted("holdRoom", "Room", "freeRoom", "freeRoom", "Room") + call.formatted("holdCar", "Car", "freeCar", "freeCar", "Car")
                + "#### pay\n- takes: Room, Car\n- can fail with: NotPaid\n- effect: none\n\n## Steps\n### %1$s\n- does: A.%1$s\n### %2$s\n- does: A.%2$s\n### pay\n- does: A.pay\n".formatted(first, second);
     }
