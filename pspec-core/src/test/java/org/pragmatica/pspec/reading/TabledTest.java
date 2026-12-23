@@ -92,6 +92,23 @@ class TabledTest {
         assertThat(messages(PROBE.formatted("exclusive table\n- chosen by: Due") + "#### valid " + one + "\n" + rows + "\n#### valid " + other + "\n" + rows)).isEqualTo(message);
     }
 
+    /// Only the examples differ; the table asks for the day, the country, the category and the number.
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', textBlock = """
+        | 2026-03-01  | consumer  | "RR"         | books                | invalid         | 5%   |; | 2026-03-01  | consumer  | "RR"         | books                | invalid         | 8%   |; PS132 the example says that rate is 8%, and row 2 of VatRate says 5%
+        | 2025-12-20  | consumer  | "RR"         | books                | invalid         | 8%   |; | 2026-12-20  | consumer  | "RR"         | books                | invalid         | 8%   |; PS132 the example says that rate is 8%, and row 2 of VatRate says 5%
+        | 2025-12-20  | business  | "DE"         | standard             | valid           | 0%   |; | 2025-12-20  | business  | Ruritania    | standard             | valid           | 0%   |; PS132 the example says that rate is 0%, and row 4 of VatRate says 23%
+        | business  | invalid         | 15 000.00 RUR       | granted                          |; | business  | invalid         | 15 000.01 RUR       | granted                          |; PS132 the example says that InvoiceSavePermitted is granted, and row 1 of BuyerVatNumberRequirement says fails with MissingBuyerVatNumber
+        | business  | invalid         | 15 000.00 RUR       | granted                          |; | business  | invalid         | 15000 RUR | granted |; ''
+        """)
+    void read_comparesExamples_withTheTable(String right, String wrong, String message) throws java.io.IOException {
+        var text = java.nio.file.Files.readString(java.nio.file.Path.of("..", "language", "corpus", "issue-invoice.md"));
+
+        assertThat(text).contains(right);
+        assertThat(messages(text.replace(right, wrong)).replaceAll("(?m)^(?!.*PS132).*\\R?", "")).contains(message);
+        assertThat(messages(text.replace(right, wrong)).contains("PS132")).isEqualTo(!message.isEmpty());
+    }
+
     @Test
     void read_isFast_whenATableIsWide() {
         var facts = IntStream.range(0, 16).mapToObj(i -> "- Kind" + i + ": choice of a, b, c, d\n").collect(Collectors.joining());
