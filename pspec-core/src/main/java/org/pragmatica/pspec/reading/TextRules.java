@@ -174,7 +174,7 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
     private Stream<Refusal> configured(Line line) {
         return line.text()
                    .matches("- \\w+: .*\\bconfigured\\b.*") && !line.text()
-                                                                    .matches("- \\w+: [a-z][a-z ]*, configured")
+                                                                    .matches("- \\w+: [a-z][a-z ]*(?: (?:in|to) (?:\"[^\"]+\"|[A-Z][\\w.]*))?, configured")
                ? Stream.of(refusal(Fault.CONFIGURED_VALUE,
                                    line,
                                    "a configured value states its type only (`- Name: zone, configured`)"))

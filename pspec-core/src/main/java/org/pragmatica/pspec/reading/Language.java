@@ -213,19 +213,20 @@ public record Language(Vocabulary vocabulary) {
         var shared = sharedRoot.map(Declared::declared).or(Declared.NOTHING);
         var draft = Draft.draft(root);
         var types = types(root, sharedRoot);
+        var kinds = Typing.typing(file, root, sharedRoot).kinds();
         var others = Others.others(draft,
                                    draft.declared().callsWith(shared),
                                    name -> open(name, sibling, open),
                                    name -> outline(name, sibling));
+        var onValues = Stream.concat(FactRules.factRules(file, root, draft, shared, others).refusals().stream(),
+                                     Typing.typing(file, root, sharedRoot).refusals().stream())
+                             .toList();
         var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
-                                                FactRules.factRules(file, root, draft, shared, others).refusals(),
-                                                Typing.typing(file, root, sharedRoot).refusals(),
-                                                Calculations.calculations(file,
-                                                                          root,
-                                                                          Typing.typing(file, root, sharedRoot).kinds())
-                                                            .refusals(),
+                                                onValues,
+                                                Calculations.calculations(file, root, kinds).refusals(),
+                                                Tabled.tabled(file, root, kinds, onValues).refusals(),
                                                 Once.once(file,
                                                           draft,
                                                           Stream.concat(sharedRoot.stream(),
