@@ -31,6 +31,18 @@ class CommandTest {
     }
 
     @Test
+    void run_writesTheModel() throws IOException {
+        assertThat(COMMAND.run(List.of("model", CORPUS + "rent-bike.md"))).isEqualTo(Command.Outcome.outcome(0, Files.readString(Path.of(CORPUS + "rent-bike.json")), ""));
+    }
+
+    @Test
+    void run_tellsSameFromDifferentFromRefused_whenComparing() {
+        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "rent-bike.md"))).isEqualTo(Command.Outcome.outcome(0, "", ""));
+        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "rent-bike-unordered.md")).exit()).isEqualTo(1);
+        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "no-origin.refuse.md")).exit()).isEqualTo(2);
+    }
+
+    @Test
     void run_listsTheOpenQuestionsOfADraft() {
         var outcome = COMMAND.run(List.of("check", CORPUS + "prose-hazards.md"));
 

@@ -58,7 +58,8 @@ AdapterGuar  <- SecAdapterGuarantees Para* (H3 Text Para* GuarKey+)+
 Invariants   <- SecInvariants Para* (H3 Name Para* InvKey+)+
 Scope        <- KwThe KwProcess / KwEach Name KwOf Name / Name (KwIn Name)? KwGrouped KwBy PathList
 Condition    <- Test (KwAnd Test)*
-Test         <- Code / Path KwIs KwNot? Name (KwOr Name)*
+Test         <- Code / Path KwIs KwNot? CaseName (KwOr CaseName)*
+CaseName     <- (!KwAnd !KwOr Name)+
 
 # ---- steps
 Steps        <- SecSteps Para* (Step / Repetition)+
@@ -123,7 +124,7 @@ Unary        <- Agg / KwMin LParen Expr (Comma Expr)* RParen / KwMax LParen Expr
               / Atom (KwWhere Name KwIs KwOver Atom)?
 DateOperand  <- KwDay KwOf Path KwIn ZoneRef / Path
 Agg          <- (KwCount / KwSum / KwMin / KwMax / KwAny / KwAll) KwOf Path
-Atom         <- TimeOfDay / Number (Word / KwDay / KwDays)? / String / Path / LParen Expr RParen
+Atom         <- Date / TimeOfDay / Number (Word / KwDay / KwDays)? / String / Path / LParen Expr RParen
 ZoneRef      <- String / Path
 CmpOp        <- Le / Ge / Ne / Lt / Gt / Eq
 
@@ -137,8 +138,8 @@ Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries
               / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
 Op           <- Colon / Comma / Dot / Plus / Minus / Star / Slash / LParen / RParen / Le / Ge / Ne / Lt / Gt / Eq
 # end: choices
-InlineTok    <- Word / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
-CellTok      <- Word / TimeOfDay / Number / String / Op / Punct / Kw / Any
+InlineTok    <- Word / Date / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
+CellTok      <- Word / Date / TimeOfDay / Number / String / Op / Punct / Kw / Any
 ProseTok     <- CellTok / Pipe
 AnyTok       <- ProseTok / Tick
 LineStart    <- NL0 / NL1
@@ -300,6 +301,7 @@ KwOr <- 'or'
 KwNot <- 'not'
 # end: words
 Word         <- < [A-Za-z_][A-Za-z0-9_]* >
+Date         <- < [0-9][0-9][0-9][0-9] '-' [0-9][0-9] '-' [0-9][0-9] ('T' [0-9][0-9] ':' [0-9][0-9] ':' [0-9][0-9] 'Z')? >
 TimeOfDay    <- < [0-9][0-9] ':' [0-9][0-9] >
 Number       <- < [0-9]+ ('.' [0-9]+)? ('%')? >
 String       <- < '"' [^"\n]* '"' >

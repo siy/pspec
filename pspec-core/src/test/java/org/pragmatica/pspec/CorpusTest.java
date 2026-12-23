@@ -6,6 +6,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.pragmatica.lang.Cause;
 import org.pragmatica.lang.Option;
 import org.pragmatica.lang.Result;
+import org.pragmatica.pspec.content.Json;
+import org.pragmatica.pspec.content.Model;
 import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.reading.Language;
 import org.pragmatica.pspec.refusal.Refusal;
@@ -22,7 +24,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Every file in language/corpus is accepted or refused as its name says. `<name>.refuse.md` has the codes it is
-/// refused with in `refusals.tsv`; `<name>.tree` is the exact tree of `<name>.md`.
+/// refused with in `refusals.tsv`; `<name>.tree` is the exact tree of `<name>.md`, and `<name>.json` its exact model.
 class CorpusTest {
     static final Path CORPUS = Path.of("..", "language", "corpus");
     static final Language LANGUAGE = Language.language().unwrap();
@@ -65,6 +67,18 @@ class CorpusTest {
         var spec = expected.resolveSibling(expected.getFileName().toString().replace(".tree", ".md"));
 
         assertThat(read(spec).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).isEqualTo(Files.readString(expected));
+    }
+
+    @Test
+    void model_isExactlyTheExpectedOne() throws IOException {
+        assertThat(read(CORPUS.resolve("rent-bike.md")).map(Model::model).map(Json::json).unwrap()).isEqualTo(Files.readString(CORPUS.resolve("rent-bike.json")));
+    }
+
+    /// `unread` marks what the tool passes on without understanding it.
+    @ParameterizedTest
+    @MethodSource("accepted")
+    void model_understandsEverything_inEveryOtherFile(Path file) {
+        assertThat(read(file).map(Model::model).map(Json::json).unwrap()).doesNotContain("\"unread\"");
     }
 
     @Test

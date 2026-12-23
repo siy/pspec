@@ -1,0 +1,126 @@
+# The model: a specification as JSON
+
+Model version 0.1. It may still change; the first key, `model`, says which version a file has.
+
+`pspec model <file>` writes everything a specification says as one JSON document. It is meant for tools that build
+something from a specification (code, tests, diagrams) and for tools that read a specification back from code. Such a
+tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-bike.json), made from
+[this text](corpus/rent-bike.md).
+
+## 1. What to expect
+
+- **Only checked specifications have a model.** A refused file has none. A draft has one, with its `openQuestions`.
+- **What is not said is left out.** There is no `null`. A list is empty only where that says something:
+  `canFailWith: []` is the promise that a call does not fail, `undo: []` says that there is nothing to undo, and
+  `list: []` is an empty list in a table.
+- **Defaults are filled in** where leaving them out would make a reader guess: `for`, `ifItFails`, `driver`, and the
+  adapter in the name of an inverse.
+- **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included.
+- **Commentary is not included.** Four things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
+  a rule), and the `meaning` of a case. `source` is the text an expression was read from.
+- **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
+- **`unread` marks a value that the tool did not understand** and passes on as it stands. A tool that meets one should stop
+  and ask.
+
+## 2. The parts
+
+| Key | Holds |
+|---|---|
+| `title`, `kind`, `about` | the heading and the frontmatter |
+| `trigger` | `startedBy`, `gives`, `aspects` |
+| `input` | `facts`; `fields`; `each` with the fields of list items |
+| `onInvalidInput` | `failsWith`, `problemsReported` |
+| `output` | `fact`; `fields`, each `from` a fact or a field of one |
+| `failures` | `name`, `carries` |
+| `facts` | `name`; `is`: `value` (`type`), `record` (`fields`), `list` (`of`), `choice` (`cases`), `handle`, `permission` |
+| `namedValues` | `value`; or `type` with `value`, `smallestAmount` or `configured` |
+| `rules` | `kind`, `gives`, `chosenBy`, `formulas`, `versions`, `examples` |
+| `contract` | `reconciliation`, `reliesOn` |
+| `calls` | `name` (`Payments.hold`), `of` (`adapter` or `company rule`), `takes`, `gives`, `canFailWith`, `effect`, `inverse`, `replaces`, `restores`, `atMostOncePer`, `examples` |
+| `transactions` | `of`, `inverse` |
+| `adapterGuarantees` | `after`, `calling`, `withTheSame`, `must` |
+| `invariants` | `for`, `when`, `mustHold`, `else` |
+| `steps` | `when` or `fallback`, `does`, `needs`, `ifItFails`; a repetition has `each`, `of`, `collectedAs` and its own `steps` |
+| `undo`, `states`, `transitions` | the sections of that name |
+| `guarantees` | the entries of a guarantees file |
+| `derived` | what follows from the rest; see section 6 |
+
+An input field has a list of `checks`, in order, each with the `problem` it reports (a draft may not say it). `of its type` and `present` are
+checks like the others.
+
+## 3. Values and types
+
+A value has one key that says what it is:
+
+| Value | Means |
+|---|---|
+| `{"number": "0.50", "unit": "EUR"}` | a number; `unit` is a currency, `%`, or a unit in the plural (`days`) |
+| `{"text": "RR"}` | a text |
+| `{"date": …}`, `{"instant": …}`, `{"time": …}`, `{"weekday": …}` | a time literal |
+| `{"case": "gold"}` | a case of a choice; `yes` and `no` are cases too |
+| `{"fact": "Deposit"}`, `{"named": "Par"}` | a fact, or a field of one (`InvoiceLine.quantity`); a named value |
+| `{"formula": "net"}` | another formula of the same rule |
+
+A type is `{"fact": "TicketId"}` or `{"type": …}`, with a parameter where it has one: `amount` with `currency`,
+`date and time` with `zone`, `exchange rate` with `to`, `list` with `of`.
+
+## 4. Expressions and conditions
+
+An operation is `{"op": …, "args": […]}`, so an expression is a tree and precedence is settled. Operators work from left
+to right: `a - b - c` is `(a - b) - c`.
+
+| `op` | `args` and other keys |
+|---|---|
+| `+ - * /`, `= != < > <= >=` | two |
+| `min`, `max` | one or more |
+| `count of`, `sum of`, `min of`, `max of`, `any of`, `all of` | a list, or a field of its items |
+| `day of`, `time of`, `weekday of` | one, and the `zone` it is read in |
+| `days between` | two dates |
+| `position of` | the item of a repetition; the first is 1 |
+| `where` | a list; its items whose `field` is over `over` |
+| `is`, `is not` | a fact, and the `cases` one of which it is |
+| `is present`, `is missing` | a fact |
+
+`when` and `mustHold` are lists of tests, and all of them must hold. `for` is `{"the": "process"}`,
+`{"each": …, "of": …}`, or `{"groupsOf": …, "by": […]}`, with `inPlace` when only what is in place counts.
+
+## 5. Tables
+
+A rule has one `version` for each span of dates; a missing `validFrom` or `validTo` is an open end, and a rule without
+versions in its text has one with neither. A row says what it asks (`when`) and what it answers (`then`), by column. In a
+`first-match table` the order of the rows decides; in an `exclusive table` it says nothing.
+
+A cell is a value, or `{"any": true}`, `{"not": value}`, `{"over": value}`, `{"granted": true}`, `{"failsWith": …}`, or
+`{"list": […]}`. An item of a list that is a record is `{"record": […]}`: the values of its fields, in the order in which
+the fact declares them.
+
+## 6. What is derived
+
+`derived` holds nothing new: it follows from the facts the steps take and give, and from the inverses of the calls. It is
+here so that no two tools work it out differently.
+
+`steps` stand in position: by facts first, then by the order of the headings. Each has
+
+- `after`: every step that is finished before this one starts. Steps that are in neither's `after` may run at the same
+  time;
+- `uses`: the facts that what it does takes, those it `needs`, and those its condition and its checks ask about;
+- `gives`, `failures`: what it leaves behind, and how it can fail;
+- `checksFirst`: the invariants that must hold before it runs;
+- `whenTheProcessFailsHere`: absent when it cannot. `undo` names the steps and transactions to undo, in this order.
+  `onlyIfDone` marks one that may not have run yet, and `unlessDone` the steps that take its change away for good.
+  `recordedForAPerson` says that nothing is undone; `recordedForAPersonIfDone` names steps after which nothing is.
+
+`undoNotWorkedOut` is there when a change is made inside a repetition, or around one that can fail. The tool does not
+derive the undo of such a process yet.
+
+## 7. Comparing two specifications
+
+`pspec diff <a> <b>` compares two models by what they mean. It writes each place where they differ, with `-` for the first
+and `+` for the second. It exits with 0 when they mean the same, 1 when they differ, and 2 when one of them is refused.
+
+- Things with a name are matched by name. A renamed step is one step gone and one step new.
+- Order counts only where it says something: the rows of a first-match table, the operands of an operation, the order of
+  undoing. The order of the headings counts only through the order of undoing.
+- What only informs a person (section 1) is not compared. Promises in prose (`guarantee`, `mechanism`, `must`, the lines
+  under `Under failure`, what a failure carries) are compared as text.
+- Expressions are compared as they are built, not by algebra: `a + b` and `b + a` differ.

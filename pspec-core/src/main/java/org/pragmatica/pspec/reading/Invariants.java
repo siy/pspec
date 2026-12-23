@@ -25,9 +25,13 @@ final class Invariants {
 
     /// Splits flat children into groups, each a name and what follows it.
     static List<List<Node>> grouped(List<Node> nodes) {
+        return grouped(nodes, "Name");
+    }
+
+    static List<List<Node>> grouped(List<Node> nodes, String first) {
         var starts = IntStream.range(0, nodes.size()).filter(i -> nodes.get(i)
                                                                        .kind()
-                                                                       .equals("Name")).boxed().toList();
+                                                                       .equals(first)).boxed().toList();
         var groups = new ArrayList<List<Node>>();
 
         for (int i = 0; i < starts.size(); i++) {

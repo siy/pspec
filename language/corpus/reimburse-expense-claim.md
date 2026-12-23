@@ -363,6 +363,12 @@ The head of the claim and its lines are stored together or not at all.
 - must hold: `weekday of ExpenseLine.date <= friday`
 - else: problem MealOnWeekend
 
+### TransportByTheDay
+- for: each ExpenseLine of ExpenseLines
+- when: ExpenseLine.category is local transport or lodging
+- must hold: `ExpenseLine.units <= 60`
+- else: problem StayTooLong
+
 ### RatePositive
 - for: each ExpenseLine of ExpenseLines
 - must hold: `ExchangeRate > 0`

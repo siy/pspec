@@ -1,7 +1,12 @@
 package org.pragmatica.pspec.reading;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.pragmatica.pspec.model.Invariant;
@@ -11,6 +16,21 @@ import org.pragmatica.pspec.refusal.Refusal;
 
 /// What each declaration must state, whatever the rest of the file says.
 record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabulary vocabulary) {
+    private static final Set<String> STARTS = Set.of("Name", "Text");
+
+    private static final Set<String> KEYED = Set.of("TriggerKey",
+                                                    "InputFact",
+                                                    "OnInvalidKey",
+                                                    "OutputFact",
+                                                    "RuleKey",
+                                                    "ContractKey",
+                                                    "LeafKey",
+                                                    "GuarKey",
+                                                    "InvKey",
+                                                    "StepKey",
+                                                    "UndoKey",
+                                                    "EntryKey");
+
     static TreeRules treeRules(String file, Node root, Draft draft, Declared shared, Vocabulary vocabulary) {
         return new TreeRules(file, root, draft, shared, vocabulary);
     }
@@ -19,6 +39,8 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
         return Stream.of(redeclared(),
                          incompleteCalls(),
                          missingModes(),
+                         tables(),
+                         repeatedKeys(root),
                          draft.invariants().stream().flatMap(this::inputRule))
                      .flatMap(refusals -> refusals)
                      .toList();
@@ -62,6 +84,61 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                    .anyMatch(node -> node.pair()
                                          .key()
                                          .equals(key));
+    }
+
+    /// A row that does not fill the columns would be read as something nobody wrote.
+    private Stream<Refusal> tables() {
+        return root.all("Table")
+                   .flatMap(table -> table(table.children(),
+                                           Rules.rows(table)));
+    }
+
+    private Stream<Refusal> table(List<Node> lines, List<List<String>> rows) {
+        var columns = rows.getFirst();
+        var wrong = IntStream.range(1,
+                                    rows.size())
+                             .filter(i -> rows.get(i)
+                                              .size() != columns.size())
+                             .mapToObj(i -> refusal(Fault.TABLE_SHAPE,
+                                                    lines.get(i).line(),
+                                                    "the row has " + rows.get(i)
+                                                                         .size()
+                                                   + " cells and the table has " + columns.size()
+                                                   + " columns"));
+        var twice = columns.stream()
+                           .filter(name -> Collections.frequency(columns, name) > 1)
+                           .distinct()
+                           .map(name -> refusal(Fault.TABLE_SHAPE,
+                                                lines.getFirst().line(),
+                                                "the table has more than one column " + name));
+
+        return Stream.concat(wrong, twice);
+    }
+
+    /// Only the first of two equal keys would be read. A trigger may have several aspects.
+    private Stream<Refusal> repeatedKeys(Node node) {
+        var seen = new HashSet<String>();
+        var refusals = new ArrayList<Refusal>();
+
+        node.children()
+            .forEach(child -> {
+                         if (STARTS.contains(child.kind())) {
+                             seen.clear();
+                         }
+
+                         if (KEYED.contains(child.kind())
+                             && !child.pair()
+                                      .key()
+                                      .equals("aspect")
+                             && !seen.add(child.pair().key())) {
+                             refusals.add(refusal(Fault.REPEATED_KEY,
+                                                  child.line(),
+                                                  "`" + child.pair().key() + "` is already said above"));
+                         }
+                     });
+
+        return Stream.concat(refusals.stream(),
+                             node.children().stream().flatMap(this::repeatedKeys));
     }
 
     private Stream<Refusal> missingModes() {

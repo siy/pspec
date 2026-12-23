@@ -107,11 +107,12 @@ final class Rules {
     private static String cases_(List<List<String>> rows) {
         return rows.stream()
                    .skip(2)
+                   .filter(row -> row.size() == GLANCE_COLUMNS)
                    .map(row -> row.get(1) + ": " + row.get(2))
                    .collect(Collectors.joining(", "));
     }
 
-    private static List<List<String>> rows(Node table) {
+    static List<List<String>> rows(Node table) {
         return table.children()
                     .stream()
                     .map(Node::text)

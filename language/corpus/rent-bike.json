@@ -1,0 +1,173 @@
+{
+  "model": "0.1",
+  "title": "Rent bike",
+  "kind": "use case",
+  "about": {"ps": "1.0-pre.1", "state": "final", "origin": "authored", "confirmed-by": "nobody, design example"},
+  "trigger": {"startedBy": "request", "gives": ["RentalRequestedAt"]},
+  "input": {
+    "fields": [
+      {
+        "name": "member",
+        "type": {"type": "text"},
+        "required": true,
+        "becomes": "MemberId",
+        "checks": [{"check": "present", "problem": "MemberMissing"}, {"check": "not empty", "problem": "MemberMissing"}]
+      },
+      {
+        "name": "dock",
+        "type": {"type": "text"},
+        "required": true,
+        "becomes": "DockId",
+        "checks": [
+          {"check": "present", "problem": "DockMissing"},
+          {"check": "exactly", "value": {"number": "6", "unit": "characters"}, "problem": "DockMalformed"}
+        ]
+      }
+    ]
+  },
+  "onInvalidInput": {"failsWith": "InvalidInput", "problemsReported": "all of them"},
+  "output": {
+    "fact": "Rental",
+    "fields": [{"name": "rental", "from": "StartedRental.id"}, {"name": "deposit", "from": "Deposit"}]
+  },
+  "failures": [
+    {"name": "InvalidInput", "carries": "problems"},
+    {"name": "UnknownMember"},
+    {"name": "DepositDeclined"},
+    {"name": "NoBikeAvailable"}
+  ],
+  "facts": [
+    {"name": "RentalRequestedAt", "is": "value", "type": {"type": "date and time", "zone": {"text": "UTC"}}},
+    {"name": "MemberId", "is": "value", "type": {"type": "text"}},
+    {"name": "DockId", "is": "value", "type": {"type": "text"}},
+    {
+      "name": "MemberTier",
+      "is": "choice",
+      "cases": [
+        {"name": "basic", "meaning": "a member without a yearly plan"},
+        {"name": "gold", "meaning": "a member with a yearly plan"}
+      ]
+    },
+    {"name": "Deposit", "is": "value", "type": {"type": "amount", "currency": {"named": "EUR"}}},
+    {"name": "DepositHold", "is": "handle"},
+    {
+      "name": "StartedRental",
+      "is": "record",
+      "fields": [{"name": "id", "type": {"fact": "RentalId"}}, {"name": "bike", "type": {"fact": "BikeId"}}]
+    },
+    {"name": "RentalId", "is": "value", "type": {"type": "text"}},
+    {"name": "BikeId", "is": "value", "type": {"type": "text"}}
+  ],
+  "namedValues": [{"name": "EUR", "type": {"type": "currency"}, "smallestAmount": {"number": "0.01"}}],
+  "rules": [
+    {
+      "name": "DepositAmount",
+      "kind": "exclusive table",
+      "gives": "Deposit",
+      "basis": "rental terms, section 4",
+      "versions": [
+        {
+          "rows": [
+            {
+              "when": {"MemberTier": {"case": "basic"}},
+              "then": {"Deposit": {"number": "50.00", "unit": "EUR"}}
+            },
+            {"when": {"MemberTier": {"case": "gold"}}, "then": {"Deposit": {"number": "0.00", "unit": "EUR"}}}
+          ]
+        }
+      ],
+      "examples": [
+        {"when": {"MemberTier": {"case": "basic"}}, "then": {"Deposit": {"number": "50.00", "unit": "EUR"}}},
+        {"when": {"MemberTier": {"case": "gold"}}, "then": {"Deposit": {"number": "0.00", "unit": "EUR"}}}
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "Members.tier",
+      "of": "adapter",
+      "takes": ["MemberId"],
+      "gives": "MemberTier",
+      "canFailWith": ["UnknownMember"],
+      "effect": "none"
+    },
+    {
+      "name": "Payments.hold",
+      "of": "adapter",
+      "takes": ["MemberId", "Deposit"],
+      "gives": "DepositHold",
+      "canFailWith": ["DepositDeclined"],
+      "effect": "changes",
+      "inverse": {"call": "Payments.release"},
+      "atMostOncePer": ["MemberId", "RentalRequestedAt"]
+    },
+    {
+      "name": "Payments.release",
+      "of": "adapter",
+      "takes": ["DepositHold"],
+      "canFailWith": [],
+      "effect": "changes"
+    },
+    {
+      "name": "Docks.unlock",
+      "of": "adapter",
+      "takes": ["DockId", "MemberId"],
+      "gives": "StartedRental",
+      "canFailWith": ["NoBikeAvailable"],
+      "effect": "changes",
+      "inverse": {"impossible": true}
+    }
+  ],
+  "invariants": [
+    {
+      "name": "DepositNotNegative",
+      "for": {"the": "process"},
+      "mustHold": [
+        {
+          "source": "Deposit >= 0.00 EUR",
+          "op": ">=",
+          "args": [{"fact": "Deposit"}, {"number": "0.00", "unit": "EUR"}]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {"name": "findTier", "does": "Members.tier", "ifItFails": {"process": "fails"}},
+    {"name": "priceDeposit", "does": "DepositAmount", "ifItFails": {"process": "fails"}},
+    {"name": "holdDeposit", "does": "Payments.hold", "ifItFails": {"process": "fails"}},
+    {
+      "name": "unlockBike",
+      "does": "Docks.unlock",
+      "needs": ["DepositHold"],
+      "ifItFails": {"process": "fails"}
+    }
+  ],
+  "derived": {
+    "steps": [
+      {
+        "name": "findTier",
+        "uses": ["MemberId"],
+        "gives": ["MemberTier"],
+        "failures": ["UnknownMember"],
+        "whenTheProcessFailsHere": {"undo": []}
+      },
+      {"name": "priceDeposit", "after": ["findTier"], "uses": ["MemberTier"], "gives": ["Deposit"]},
+      {
+        "name": "holdDeposit",
+        "after": ["findTier", "priceDeposit"],
+        "uses": ["Deposit", "MemberId"],
+        "gives": ["DepositHold"],
+        "failures": ["DepositDeclined"],
+        "whenTheProcessFailsHere": {"undo": []}
+      },
+      {
+        "name": "unlockBike",
+        "after": ["findTier", "priceDeposit", "holdDeposit"],
+        "uses": ["DepositHold", "DockId", "MemberId"],
+        "gives": ["StartedRental"],
+        "failures": ["NoBikeAvailable"],
+        "whenTheProcessFailsHere": {"undo": [{"name": "holdDeposit"}]}
+      }
+    ]
+  }
+}

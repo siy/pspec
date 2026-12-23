@@ -81,6 +81,14 @@ the next day. Exercises every form of the time types.
 ### ReadyAfterOrder
 - must hold: `ReadyFrom >= OrderedAt + 2 hours`
 
+### PickupInSeason
+- must hold: `PickupDate >= 2026-03-01`
+- else: problem PickupOutOfSeason
+
+### OrderedAfterLaunch
+- must hold: `OrderedAt >= 2026-01-01T08:00:00Z`
+- else: problem OrderedBeforeLaunch
+
 ### OpensBeforeCutoff
 - must hold: `Store.opensAt < 18:00`
 

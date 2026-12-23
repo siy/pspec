@@ -31,33 +31,9 @@ record ProcessTree(Canvas canvas, Process process, Order order, Set<String> outp
     static Result<String> draw(Spec spec) {
         return spec.process()
                    .toResult(TreeError.NO_ORDER)
-                   .filter(TreeError.CHANGE_AROUND_LOOP, ProcessTree::canShowUndo)
+                   .filter(TreeError.CHANGE_AROUND_LOOP,
+                           process -> Undo.isKnown(process.order()))
                    .map(process -> draw(spec, process));
-    }
-
-    private static boolean canShowUndo(Process process) {
-        return process.order()
-                      .steps()
-                      .stream()
-                      .allMatch(step -> canShowUndo(step,
-                                                    process.order()));
-    }
-
-    private static boolean canShowUndo(Step step, Order order) {
-        if (! (step.action() instanceof Action.ForEach(_, Order items))) {
-            return true;
-        }
-
-        var changesInside = items.steps().stream().anyMatch(item -> item.change()
-                                                                        .isPresent());
-        var canFail = items.steps().stream().anyMatch(Step::canFailProcess);
-        var changedAround = order.steps()
-                                 .stream()
-                                 .anyMatch(other -> other.change()
-                                                         .isPresent() && !order.isBefore(step, other));
-
-        return ! changesInside
-               && !(canFail && changedAround);
     }
 
     private static String draw(Spec spec, Process process) {
