@@ -1,0 +1,12 @@
+name = "semantics"
+defaultTargets = ["try"]
+
+[[lean_lib]]
+name = "Process"
+
+[[lean_lib]]
+name = "Derive"
+
+[[lean_exe]]
+name = "try"
+root = "Try"
