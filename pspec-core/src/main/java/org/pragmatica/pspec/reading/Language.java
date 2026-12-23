@@ -221,6 +221,12 @@ public record Language(Vocabulary vocabulary) {
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
                                                 FactRules.factRules(file, root, draft, shared, others).refusals(),
+                                                Typing.typing(file, root, sharedRoot).refusals(),
+                                                Once.once(file,
+                                                          draft,
+                                                          Stream.concat(sharedRoot.stream(),
+                                                                        Stream.of(root)))
+                                                    .refusals(resolved.process()),
                                                 resolved.refusals())
                                             .flatMap(List::stream)
                                             .toList());

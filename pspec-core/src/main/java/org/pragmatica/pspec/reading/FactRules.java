@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.pragmatica.pspec.model.Invariant;
@@ -16,6 +17,7 @@ import org.pragmatica.pspec.refusal.Refusal;
 record FactRules(String file, Node root, Draft draft, Declared shared, Others others) {
     /// The fact that the reconciliation call takes.
     private static final String BUILT_IN = "Unfinished";
+    private static final Pattern NAME = Pattern.compile("[A-Z]\\w*(?:\\.\\w+)*");
 
     /// Their values name calls, not facts.
     private static final Set<String> OF_CALLS = Set.of("operations",
@@ -97,7 +99,7 @@ record FactRules(String file, Node root, Draft draft, Declared shared, Others ot
     }
 
     private Stream<Use> uses() {
-        return Stream.of(paths(), names(), columns(), lists()).flatMap(uses -> uses);
+        return Stream.of(paths(), names(), columns(), cells(), lists()).flatMap(uses -> uses);
     }
 
     private Stream<Use> paths() {
@@ -145,6 +147,20 @@ record FactRules(String file, Node root, Draft draft, Declared shared, Others ot
                                           .flatMap(List::stream)
                                           .map(column -> Use.use(Node.rootOf(column),
                                                                  table.line())));
+    }
+
+    private Stream<Use> cells() {
+        return root.all("Table")
+                   .flatMap(table -> table.children()
+                                          .stream()
+                                          .skip(1))
+                   .flatMap(row -> Rules.cells(row.text())
+                                        .stream()
+                                        .map(cell -> cell.replaceFirst("^(not|over) ",
+                                                                       ""))
+                                        .filter(NAME.asMatchPredicate())
+                                        .map(cell -> Use.use(Node.rootOf(cell),
+                                                             row.line())));
     }
 
     /// `list of <Name>`

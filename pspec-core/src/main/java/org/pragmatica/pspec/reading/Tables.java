@@ -27,6 +27,21 @@ record Tables(Names names, String given) {
         return new Tables(names, given);
     }
 
+    static boolean isQuestion(String cell) {
+        return cell.equals("any") || cell.startsWith(NOT) || cell.startsWith(OVER);
+    }
+
+    static boolean isList(String cell) {
+        return cell.equals("empty") || TUPLES.matcher(cell).matches();
+    }
+
+    /// The items of a list, each as the values it is written with.
+    static Stream<List<String>> items(String cell) {
+        return TUPLE.matcher(cell)
+                    .results()
+                    .map(tuple -> values(tuple.group(1)).toList());
+    }
+
     List<Fields> rows(Node table) {
         var header = Rules.rows(table).getFirst();
 

@@ -26,7 +26,7 @@ record Names(Set<String> named, Map<String, String> types) {
     private static final Pattern STRING = Pattern.compile("\"[^\"]*\"");
     private static final Pattern REFERENCE = Pattern.compile("[A-Z]\\w*(?:\\.\\w+)*");
     private static final Pattern FIELD = Pattern.compile("(\\w+) (.+)");
-    private static final Set<String> YES_NO = Set.of("yes", "no");
+    static final Set<String> YES_NO = Set.of("yes", "no");
     private static final String CHOICE_OF = "choice of ";
     private static final String RECORD_OF = "record of ";
     private static final String VALUE = "value ";

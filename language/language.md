@@ -91,7 +91,7 @@ Sections stand in this order; one with nothing to say is left out.
 | effect | whether a call changes something outside the process: `none` or `changes` |
 | inverse | the call that undoes a change |
 | replaces, restores | this call uses up a fact that was in place; this inverse puts it back |
-| at most once per | repeating the call with the same facts has no second effect |
+| at most once per | repeating the call with the same facts has no second effect; these facts must be there before the call |
 | invariant | something that must hold |
 | exclusive table | exactly one row fits |
 | first-match table | the first row that fits, from the top, decides |
@@ -161,6 +161,21 @@ one row. Every row has as many cells as there are columns, and no two columns ha
 (`rounded half up to 0.01`). `half up` and `up` round away from zero, `down` towards zero.
 
 **Versions of a rule** are chosen by a business date: `chosen by` names a fact or field of type `date`, never the clock.
+
+**Types.** Every fact, field and input has one of these, or the name of a declared fact, or is a `list of` one:
+
+| Type | Literal |
+|---|---|
+| `text`, `currency` | `"Ruritania"`, `"EUR"` |
+| `whole number`, `decimal number` | `15`, `1.50` |
+| `rate` | `5%` |
+| `amount in <currency>` | `50.00 EUR` |
+| `exchange rate to <currency>` | `4.3215` |
+| `yes or no` | `yes` |
+
+A value stands only where its type does: `0.00 USD` is no value for `amount in EUR`, and text without quotes is no text. A
+choice has only its cases. An input field may say just `choice` or `list`; the fact it becomes says of what. `over` needs a
+type with an order: a number, an amount, a rate, or a time. An answer is one value, never `any`, `not` or `over`.
 
 **Time:**
 

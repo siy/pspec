@@ -19,6 +19,7 @@ key-said-twice.refuse.md	PS113
 leaf-without-effect.refuse.md	PS107
 must-follow-final.refuse.md	PS202 PS202 PS104
 no-origin.refuse.md	PS003
+once-per-later-fact.refuse.md	PS124
 problem-on-later-fact.refuse.md	PS109
 rounding-unknown.refuse.md	PS001
 rounding-unworded.refuse.md	PS001
@@ -26,7 +27,9 @@ section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 specification-missing.refuse.md	PS208
 table-row-short.refuse.md	PS112
+type-unknown.refuse.md	PS123
 undeclared-fact.refuse.md	PS114
 unicode-operator.refuse.md	PS002 PS001
 unknown-key.refuse.md	PS005
+value-of-another-type.refuse.md	PS122
 weekday-without-zone.refuse.md	PS101
