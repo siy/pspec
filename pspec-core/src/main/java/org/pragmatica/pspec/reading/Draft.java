@@ -24,11 +24,11 @@ record Draft(String title,
              Result result,
              Listed failures,
              Inverse inverse) {
-    /// `asked` holds the facts of the request and its trigger, `given` also the items of lists among them, and `named`
-    /// the named values.
-    record Known(Set<String> asked, Set<String> given, Set<String> named) {
-        static Known known(Set<String> asked, Set<String> given, Set<String> named) {
-            return new Known(asked, given, named);
+    /// `asked` holds the facts of the request and its trigger, `given` also the items of lists among them, `named` the
+    /// named values, and `optional` what the input may leave out.
+    record Known(Set<String> asked, Set<String> given, Set<String> named, Set<String> optional) {
+        static Known known(Set<String> asked, Set<String> given, Set<String> named, Set<String> optional) {
+            return new Known(asked, given, named, optional);
         }
     }
 

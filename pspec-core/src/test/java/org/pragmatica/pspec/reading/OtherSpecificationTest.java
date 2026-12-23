@@ -166,7 +166,8 @@ class OtherSpecificationTest {
     @Test
     void tree_isCertain_whenBothRunUnderOneCondition() {
         var outer = OUTER.replace("- Sent: handle\n", "- Sent: handle\n- Way: choice of card, cash\n").replace("gives: Order\n\n", "gives: Order, Way\n\n")
-                         .replace("- does: Shop.save\n", "- runs when: Way is card\n- does: Shop.save\n").replace("- does: pay-order\n", "- runs when: Way is card\n- does: pay-order\n");
+                         .replace("- does: Shop.save\n", "- runs when: Way is card\n- does: Shop.save\n").replace("- does: pay-order\n", "- runs when: Way is card\n- does: pay-order\n")
+                         .replace("- does: Shop.send\n", "- runs when: Way is card\n- does: Shop.send\n");
 
         assertThat(tree(outer, INNER)).contains("undo in this order: save of pay, save\n");
     }
@@ -243,7 +244,11 @@ class OtherSpecificationTest {
         var inner = INNER.replace("- inverse: release\n", "- inverse: release\n- replaces: Order\n");
 
         assertThat(check(OUTER, inner)).isEmpty();
-        assertThat(check(OUTER, inner.replace("- does: Bank.hold\n", "- runs when: `Order = \"x\"`\n- does: Bank.hold\n"))).contains("PS117 step pay runs pay-order, which replaces Order on some ways through and not on others");
+
+        var sometimes = INNER.replace("#### take\n", "#### close\n- takes: Order\n- can fail with: none\n- effect: changes\n- inverse: cannot be undone\n- replaces: Order\n#### take\n")
+                             .replace("### take\n- does", "### close\n- runs when: `Order = \"x\"`\n- does: Bank.close\n### take\n- does");
+
+        assertThat(check(OUTER, sometimes)).doesNotContain("PS133").contains("PS117 step pay runs pay-order, which replaces Order on some ways through and not on others");
     }
 
     @Test
