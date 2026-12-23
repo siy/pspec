@@ -15,7 +15,8 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
   `list: []` is an empty list in a table.
 - **Defaults are filled in** where leaving them out would make a reader guess: `for`, `ifItFails`, `driver`, and the
   adapter in the name of an inverse.
-- **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included.
+- **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included. Another
+  specification that a step runs has a model of its own; only its steps are here too, under `derived`.
 - **Commentary is not included.** Four things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
   a rule), and the `meaning` of a case. `source` is the text an expression was read from.
 - **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
@@ -109,6 +110,12 @@ here so that no two tools work it out differently.
 - `whenTheProcessFailsHere`: absent when it cannot. `undo` names the steps and transactions to undo, in this order.
   `onlyIfDone` marks one that may not have run yet, and `unlessDone` the steps that take its change away for good.
   `recordedForAPerson` says that nothing is undone; `recordedForAPersonIfDone` names steps after which nothing is.
+- `steps`: for a repetition, what is done for each item; for a step that runs another specification, the steps of that one.
+
+A failure inside another specification belongs to the step inside that has it, and its `undo` goes on to the outer steps. The
+outer step has `whenTheProcessFailsHere` only for failing before anything inside has run: when it refuses its input, or when
+an invariant does not hold. In `undo`, `hold of takePayment` is the step `hold` inside `takePayment`, where the outer
+process has a `hold` too; the plain name is then the outer one.
 
 `undoNotWorkedOut` is there when a change is made inside a repetition, or around one that can fail. The tool does not
 derive the undo of such a process yet.

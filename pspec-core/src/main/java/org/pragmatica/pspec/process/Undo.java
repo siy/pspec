@@ -43,7 +43,7 @@ public sealed interface Undo {
                : Undoing.undoing(failed, order, calls, possible).undo();
     }
 
-    /// Whether undo can be worked out: not for changes inside `For each`, nor around one that can fail.
+    /// Whether undo can be worked out in this order alone: not for changes inside `For each`, nor around one that can fail.
     static boolean isKnown(Order order) {
         return order.steps()
                     .stream()
@@ -80,7 +80,7 @@ public sealed interface Undo {
     }
 
     /// Whether `fallback` runs only because `step` failed, directly or through other fallbacks.
-    private static boolean isReplacedBy(Step step, Step fallback, Order order) {
+    static boolean isReplacedBy(Step step, Step fallback, Order order) {
         return step.instead()
                    .flatMap(order::find)
                    .filter(next -> next == fallback || isReplacedBy(next, fallback, order))

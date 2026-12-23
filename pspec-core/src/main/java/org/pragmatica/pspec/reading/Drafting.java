@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Condition;
+import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Request;
 import org.pragmatica.pspec.reading.Draft.Each;
 import org.pragmatica.pspec.reading.Draft.Known;
@@ -47,6 +48,8 @@ final class Drafting {
             .forEach(given::add);
         values(root, "TriggerKey", "aspect").map(value -> value.substring(value.lastIndexOf(' ') + 1))
               .forEach(given::add);
+        var asked = Set.copyOf(given);
+
         root.all("FactDecl")
             .map(Node::pair)
             .filter(pair -> pair.value()
@@ -54,7 +57,8 @@ final class Drafting {
             .toList()
             .forEach(pair -> given.add(pair.value().substring(LIST_OF.length())));
 
-        return Known.known(Set.copyOf(given),
+        return Known.known(asked,
+                           Set.copyOf(given),
                            root.all("NamedValues")
                                .flatMap(node -> node.children("Name")
                                                     .stream())
@@ -82,6 +86,13 @@ final class Drafting {
                                                      .map(Node::text)
                                                      .toList()).or(List.of()),
                              section.map(Node::line).or(1));
+    }
+
+    /// How the whole is undone, when another specification runs it.
+    static Inverse inverse(Node root) {
+        return Option.from(values(root, "UndoKey", "inverse").findFirst())
+                     .map(text -> Declared.statedInverse("", text))
+                     .or(Inverse.Absent.UNSTATED);
     }
 
     static List<Part> steps(Node root) {

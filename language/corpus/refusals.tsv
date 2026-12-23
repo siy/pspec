@@ -1,5 +1,6 @@
 bare-date-and-time.refuse.md	PS101
 bare-in-record.refuse.md	PS101
+book-trip-price-differs.refuse.md	PS118
 buy-ticket-redeclares.refuse.md	PS110 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106
 cancel-booking.refuse.md	PS001
 check-without-problem.refuse.md	PS103
@@ -20,6 +21,7 @@ rounding-unknown.refuse.md	PS001
 rounding-unworded.refuse.md	PS001
 section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
+specification-missing.refuse.md	PS208
 table-row-short.refuse.md	PS112
 undeclared-fact.refuse.md	PS114
 unicode-operator.refuse.md	PS002 PS001

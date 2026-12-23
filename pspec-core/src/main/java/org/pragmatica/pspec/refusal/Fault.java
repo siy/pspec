@@ -21,13 +21,18 @@ public enum Fault {
     TABLE_SHAPE("PS112", Reach.CONTENT),
     REPEATED_KEY("PS113", Reach.CONTENT),
     UNDECLARED("PS114", Reach.CONTENT),
+    NOT_FINAL("PS115", Reach.CONTENT),
+    CANNOT_TRY("PS116", Reach.CONTENT),
+    MAY_USE_UP("PS117", Reach.CONTENT),
+    DECLARED_OTHERWISE("PS118", Reach.CONTENT),
     GUARANTEES_FILE("PS201", Reach.ORDER),
     UNKNOWN_ACTION("PS202", Reach.ORDER),
     UNKNOWN_FACT("PS203", Reach.ORDER),
     UNKNOWN_STEP("PS204", Reach.ORDER),
     UNKNOWN_INVERSE("PS205", Reach.ORDER),
     DUPLICATE_STEP("PS206", Reach.ORDER),
-    CYCLE("PS207", Reach.ORDER);
+    CYCLE("PS207", Reach.ORDER),
+    SPECIFICATION("PS208", Reach.ORDER);
     /// How far a fault goes. A fault of the file refuses any specification. A fault of the content refuses a final one
     /// and is an open question of a draft. A fault that hides the order of the steps also leaves a draft without a tree.
     public enum Reach {

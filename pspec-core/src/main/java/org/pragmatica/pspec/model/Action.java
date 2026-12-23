@@ -1,6 +1,7 @@
 package org.pragmatica.pspec.model;
 
 import org.pragmatica.pspec.process.Order;
+import org.pragmatica.pspec.process.Process;
 
 
 /// What a step does.
@@ -14,6 +15,13 @@ public sealed interface Action {
     record Applies(Rule rule) implements Action {
         public static Applies applies(Rule rule) {
             return new Applies(rule);
+        }
+    }
+
+    /// Runs another specification: `call` is what it looks like from outside, `process` what happens inside.
+    record Runs(Call call, Process process) implements Action {
+        public static Runs runs(Call call, Process process) {
+            return new Runs(call, process);
         }
     }
 

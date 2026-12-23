@@ -1,0 +1,14 @@
+Book trip
+├─ check the input: traveller, price, flight  ✗ InvalidInput
+├─ hold seat                                  ✗ FlightFull
+├─ take payment  (see take-payment)
+│  ├─ hold funds                              ✗ PaymentDeclined
+│  │  └─ when it fails, undo hold seat
+│  ├─ check traveller                         ✗ TravellerSuspected
+│  │  └─ when it fails, undo in this order: hold funds, hold seat
+│  └─ capture funds                           ✗ CaptureFailed
+│     └─ when it fails, undo in this order: hold funds, hold seat
+├─ issue ticket  (cannot be undone)           ✗ TicketNotIssued
+│  └─ when it fails, undo in this order: take payment (may fail:
+│       RefundRejected), hold seat
+└─ result: trip

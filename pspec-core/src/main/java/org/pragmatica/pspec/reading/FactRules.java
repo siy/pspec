@@ -12,8 +12,8 @@ import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
 
-/// Every name that is used as a fact is declared. Without this a misspelt name is a second fact that nobody notices.
-record FactRules(String file, Node root, Draft draft, Declared shared) {
+/// Every name that is used as a fact is declared, here or as the output of a specification that a step runs. Without this a misspelt name is a second fact that nobody notices.
+record FactRules(String file, Node root, Draft draft, Declared shared, Others others) {
     /// The fact that the reconciliation call takes.
     private static final String BUILT_IN = "Unfinished";
 
@@ -41,8 +41,8 @@ record FactRules(String file, Node root, Draft draft, Declared shared) {
         }
     }
 
-    static FactRules factRules(String file, Node root, Draft draft, Declared shared) {
-        return new FactRules(file, root, draft, shared);
+    static FactRules factRules(String file, Node root, Draft draft, Declared shared, Others others) {
+        return new FactRules(file, root, draft, shared, others);
     }
 
     /// A name is reported where it is used first.
@@ -73,9 +73,16 @@ record FactRules(String file, Node root, Draft draft, Declared shared) {
                                                                                           declared.stream()
                                                                                                   .sorted()
                                                                                                   .toList())
-                                                                                 .fold(() -> "say what it is under `## Facts`",
+                                                                                 .fold(this::advice,
                                                                                        known -> "did you mean " + known
                                                                                                + "?"));
+    }
+
+    private String advice() {
+        return others.unreadable()
+                     .isEmpty()
+               ? "say what it is under `## Facts`"
+               : "it may be the output of a specification that cannot be read: " + String.join(", ", others.unreadable());
     }
 
     private Set<String> declared() {
@@ -84,6 +91,7 @@ record FactRules(String file, Node root, Draft draft, Declared shared) {
         names.add(BUILT_IN);
         names.addAll(draft.declared().facts());
         names.addAll(draft.known().named());
+        others.outputs().values().forEach(output -> output.onPresent(names::add));
 
         return names;
     }

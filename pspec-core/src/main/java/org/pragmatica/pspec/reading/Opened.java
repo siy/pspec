@@ -1,0 +1,118 @@
+package org.pragmatica.pspec.reading;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.pragmatica.lang.Option;
+import org.pragmatica.pspec.model.Action;
+import org.pragmatica.pspec.model.Call;
+import org.pragmatica.pspec.model.Inverse;
+import org.pragmatica.pspec.model.Step;
+import org.pragmatica.pspec.process.Order;
+import org.pragmatica.pspec.process.Process;
+
+
+/// Another specification that a step runs. `call` is what it looks like from outside: it takes the facts it is given,
+/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares.
+record Opened(Call call, Process process, boolean draft, Map<String, String> types) {
+    private static final Pattern FACT = Pattern.compile("\\b[A-Z]\\w*");
+
+    static Opened opened(String name, Draft draft, Process process, boolean isDraft, Map<String, String> types) {
+        var steps = withItems(process.order()).toList();
+        var changes = steps.stream().anyMatch(step -> step.change()
+                                                          .isPresent());
+
+        return new Opened(Call.call(name,
+                                    draft.known().asked(),
+                                    draft.result().fact(),
+                                    draft.failures().names(),
+                                    changes,
+                                    changes
+                                    ? draft.inverse()
+                                    : Inverse.Absent.UNSTATED,
+                                    usedUp(steps),
+                                    Set.of()),
+                          process,
+                          isDraft,
+                          types);
+    }
+
+    static Stream<Step> withItems(Order order) {
+        return order.steps()
+                    .stream()
+                    .flatMap(step -> step.action() instanceof Action.ForEach(_, Order items)
+                                     ? Stream.concat(Stream.of(step),
+                                                     items.steps().stream())
+                                     : Stream.of(step));
+    }
+
+    /// The facts it was given and takes out of place.
+    private static Set<String> usedUp(List<Step> steps) {
+        var own = steps.stream().flatMap(step -> step.gives()
+                                                     .stream()).collect(Collectors.toSet());
+
+        return replacing(steps).flatMap(step -> replacedBy(step))
+                        .filter(fact -> !own.contains(fact))
+                        .collect(Collectors.toSet());
+    }
+
+    /// The facts that it uses up on some ways through and leaves in place on others.
+    Set<String> sometimesUsedUp() {
+        return replacing(process.order().steps()).filter(step -> step.when()
+                                                                     .isPresent() || step.fallback() || step.instead()
+                                                                                                            .isPresent())
+                        .flatMap(Opened::replacedBy)
+                        .filter(call.replaces()::contains)
+                        .collect(Collectors.toSet());
+    }
+
+    private static Stream<Step> replacing(List<Step> steps) {
+        return steps.stream()
+                    .filter(step -> step.change()
+                                        .isPresent());
+    }
+
+    private static Stream<String> replacedBy(Step step) {
+        return step.change()
+                   .stream()
+                   .flatMap(call -> call.replaces()
+                                        .stream());
+    }
+
+    /// The facts that go in or out, and those in their types, that `others` declares as something else.
+    List<String> declaredOtherwise(Map<String, String> others) {
+        var open = new HashSet<>(call.takes());
+        var seen = new HashMap<String, Boolean>();
+
+        call.gives().onPresent(open::add);
+        while (!open.isEmpty()) {
+            var name = open.iterator().next();
+            var here = Option.option(types.get(name));
+            var there = Option.option(others.get(name));
+
+            open.remove(name);
+            seen.put(name,
+                     here.isPresent() && there.isPresent() && !here.equals(there));
+            Stream.concat(here.stream(),
+                          there.stream())
+                  .flatMap(type -> FACT.matcher(type).results())
+                  .map(MatchResult::group)
+                  .filter(fact -> !seen.containsKey(fact))
+                  .forEach(open::add);
+        }
+
+        return seen.entrySet()
+                   .stream()
+                   .filter(Map.Entry::getValue)
+                   .map(Map.Entry::getKey)
+                   .sorted()
+                   .toList();
+    }
+}

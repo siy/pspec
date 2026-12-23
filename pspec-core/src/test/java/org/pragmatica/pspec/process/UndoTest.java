@@ -69,14 +69,14 @@ class UndoTest {
             return List.of();
         }
         done.stream().filter(step -> step.change().isPresent()).forEach(step -> {
-            step.change().flatMap(Call::replaces).onPresent(fact -> inPlace.remove(giver(fact, process)));
+            step.change().map(Call::replaces).or(Set.of()).forEach(fact -> inPlace.remove(giver(fact, process)));
             inPlace.add(process.order().position(step));
         });
         while (!inPlace.isEmpty()) {
             var step = process.order().steps().get(inPlace.pollLast());
 
             result.add(step.name());
-            Option.option(process.calls().get("undo" + step.name().substring(1))).flatMap(Call::restores).onPresent(fact -> done.stream().filter(other -> other.gives().contains(fact) && other.change().isPresent()).forEach(other -> inPlace.add(process.order().position(other))));
+            Option.option(process.calls().get("undo" + step.name().substring(1))).map(Call::restores).or(Set.of()).forEach(fact -> done.stream().filter(other -> other.gives().contains(fact) && other.change().isPresent()).forEach(other -> inPlace.add(process.order().position(other))));
         }
         return result;
     }

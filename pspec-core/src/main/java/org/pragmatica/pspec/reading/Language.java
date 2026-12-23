@@ -2,7 +2,9 @@ package org.pragmatica.pspec.reading;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Cause;
@@ -48,7 +50,15 @@ public record Language(Vocabulary vocabulary) {
         return readPlain(file,
                          plain(text),
                          name -> sibling.apply(name)
-                                        .map(Language::plain));
+                                        .map(Language::plain),
+                         List.of(file.replaceFirst("^.*[/\\\\]", "").replaceFirst("\\.md$", ""))).map(Checked::spec);
+    }
+
+    /// A specification with what another one needs of it.
+    private record Checked(Spec spec, Draft draft, Map<String, String> types) {
+        static Checked checked(Spec spec, Draft draft, Map<String, String> types) {
+            return new Checked(spec, draft, types);
+        }
     }
 
     /// Windows line ends and a byte order mark say nothing.
@@ -57,11 +67,12 @@ public record Language(Vocabulary vocabulary) {
                    .replace("\r\n", "\n");
     }
 
-    private Result<Spec> readPlain(String file, String text, Fn1<Option<String>, String> sibling) {
-        var shared = Option.from(SHARED.matcher(text)
-                                       .results()
-                                       .map(match -> match.group(1) + ".guarantees.md")
-                                       .findFirst());
+    /// `open` names the specifications that are being read, each run by the one before it.
+    private Result<Checked> readPlain(String file,
+                                      String text,
+                                      Fn1<Option<String>, String> sibling,
+                                      List<String> open) {
+        var shared = guarantees(text);
         var sharedText = shared.flatMap(sibling);
         var sharedRoot = sharedText.map(Language::parse).flatMap(Parsed::root);
         var missing = shared.filter(_ -> sharedRoot.isEmpty())
@@ -83,12 +94,84 @@ public record Language(Vocabulary vocabulary) {
         return parsed.root()
                      .filter(_ -> onLines.isEmpty())
                      .fold(() -> Refused.refused(Stream.concat(onText.stream(),
-                                                               onLines.stream()).toList()).<Spec> result(),
+                                                               onLines.stream()).toList()).<Checked> result(),
                            root -> check(file,
                                          root,
                                          sharedRoot,
                                          onText,
-                                         FINAL.matcher(text).find()));
+                                         FINAL.matcher(text).find(),
+                                         sibling,
+                                         open));
+    }
+
+    private static Option<String> guarantees(String text) {
+        return Option.from(SHARED.matcher(text).results().map(match -> match.group(1) + ".guarantees.md").findFirst());
+    }
+
+    // ---- other specifications
+    private Result<Opened> open(String name, Fn1<Option<String>, String> sibling, List<String> open) {
+        if (open.contains(name)) {
+            return Causes.cause("that specification runs itself: " + String.join(" runs ", open) + " runs " + name).result();
+        }
+
+        return sibling.apply(name + ".md")
+                      .toResult(Causes.cause("there is no file " + name + ".md beside this one"))
+                      .flatMap(text -> readPlain(name + ".md",
+                                                 text,
+                                                 sibling,
+                                                 Stream.concat(open.stream(),
+                                                               Stream.of(name)).toList()).mapError(why -> Causes.cause("it cannot be used before it is right: " + why.message()
+                                                                                                                                                                     .lines()
+                                                                                                                                                                     .findFirst()
+                                                                                                                                                                     .orElse(""))))
+                      .flatMap(checked -> opened(name, checked));
+    }
+
+    private static Result<Opened> opened(String name, Checked checked) {
+        return checked.spec()
+                      .process()
+                      .map(process -> Opened.opened(name,
+                                                    checked.draft(),
+                                                    process,
+                                                    checked.spec().draft(),
+                                                    checked.types()))
+                      .toResult(Causes.cause(checked.spec()
+                                                    .questions()
+                                                    .stream()
+                                                    .filter(question -> question.fault()
+                                                                                .reach() == Fault.Reach.ORDER)
+                                                    .findFirst()
+                                                    .map(question -> "the order of its steps is not known: " + question.message())
+                                                    .orElse("it has no steps")));
+    }
+
+    private static Option<Others.Outline> outline(String name, Fn1<Option<String>, String> sibling) {
+        return sibling.apply(name + ".md")
+                      .flatMap(text -> parse(text).root()
+                                            .map(root -> outline(root, text, sibling)));
+    }
+
+    private static Others.Outline outline(Node root, String text, Fn1<Option<String>, String> sibling) {
+        var draft = Draft.draft(root);
+        var shared = guarantees(text).flatMap(sibling)
+                               .map(Language::parse)
+                               .flatMap(Parsed::root)
+                               .map(Declared::declared);
+
+        return Others.Outline.outline(draft,
+                                      draft.declared().callsWith(shared.or(Declared.NOTHING)));
+    }
+
+    /// What each fact is declared as, however the line is broken.
+    private static Map<String, String> types(Node root, Option<Node> shared) {
+        return Stream.concat(shared.stream(),
+                             Stream.of(root))
+                     .flatMap(node -> node.all("FactDecl"))
+                     .map(Node::pair)
+                     .collect(Collectors.toMap(Node.Pair::key,
+                                               pair -> pair.value()
+                                                           .replaceAll("\\s+", " "),
+                                               (_, own) -> own));
     }
 
     /// A wrong heading moves the lines below it to another place, so their values are looked at only when there is none.
@@ -116,13 +199,24 @@ public record Language(Vocabulary vocabulary) {
         return ValueRules.valueRules(file, lines, onLines, vocabulary, Language::parsed).refusals(parsed.input());
     }
 
-    private Result<Spec> check(String file, Node root, Option<Node> sharedRoot, List<Refusal> onText, boolean isFinal) {
+    private Result<Checked> check(String file,
+                                  Node root,
+                                  Option<Node> sharedRoot,
+                                  List<Refusal> onText,
+                                  boolean isFinal,
+                                  Fn1<Option<String>, String> sibling,
+                                  List<String> open) {
         var shared = sharedRoot.map(Declared::declared).or(Declared.NOTHING);
         var draft = Draft.draft(root);
-        var resolved = Resolver.resolver(file, draft, shared).resolve();
+        var types = types(root, sharedRoot);
+        var others = Others.others(draft,
+                                   draft.declared().callsWith(shared),
+                                   name -> open(name, sibling, open),
+                                   name -> outline(name, sibling));
+        var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
         var all = Refused.inFileOrder(Stream.of(onText,
                                                 TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
-                                                FactRules.factRules(file, root, draft, shared).refusals(),
+                                                FactRules.factRules(file, root, draft, shared, others).refusals(),
                                                 resolved.refusals())
                                             .flatMap(List::stream)
                                             .toList());
@@ -132,7 +226,13 @@ public record Language(Vocabulary vocabulary) {
 
         return refused
                ? Refused.refused(all).result()
-               : Result.success(Spec.spec(draft.title(), !isFinal, all, resolved.process(), content(root, sharedRoot)));
+               : Result.success(Checked.checked(Spec.spec(draft.title(),
+                                                          !isFinal,
+                                                          all,
+                                                          resolved.process(),
+                                                          content(root, sharedRoot)),
+                                                draft,
+                                                types));
     }
 
     private static Fields content(Node root, Option<Node> shared) {

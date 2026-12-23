@@ -83,8 +83,8 @@ record Declared(List<String> facts, Map<String, Call> calls) {
                          value(keys, "effect").filter("changes"::equals).isPresent(),
                          Option.option(transactions.get(name)).or(inverse(leaf.parent().name(),
                                                                           value(keys, "inverse"))),
-                         value(keys, "replaces"),
-                         value(keys, "restores"));
+                         names(keys, "replaces"),
+                         names(keys, "restores"));
     }
 
     private static Inverse inverse(String container, Option<String> stated) {
@@ -104,6 +104,11 @@ record Declared(List<String> facts, Map<String, Call> calls) {
 
     private static Option<String> value(Map<String, Pair> keys, String key) {
         return Option.option(keys.get(key)).map(Pair::value);
+    }
+
+    private static Set<String> names(Map<String, Pair> keys, String key) {
+        return value(keys, key).stream()
+                    .collect(Collectors.toSet());
     }
 
     private static List<String> list(Map<String, Pair> keys, String key) {

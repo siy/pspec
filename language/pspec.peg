@@ -47,7 +47,7 @@ Examples     <- HExamples4 Para* Table Para*
 Table        <- Row Row+
 
 # ---- contract
-Contract     <- SecContract Para* ContractKey* Container+
+Contract     <- SecContract Para* (ContractKey+ Container* / Container+)
 Container    <- (HAdapter / HCompanyRule) Name Para* Leaf+ / HTransaction Name Para* TransactionOf TransactionInverse
 Leaf         <- H4 Name Para* LeafKey+ Para* LeafExamples?
 Inverse      <- KwCannot KwBe KwUndone / SpecRef
