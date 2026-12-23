@@ -138,8 +138,11 @@ record Node(CstArray tree, int index) {
         return path.split("[.\\s]") [0];
     }
 
+    /// `UTC` is written like a fact and is a zone.
     static boolean isFact(String name) {
-        return ! name.isEmpty() && Character.isUpperCase(name.charAt(0));
+        return ! name.isEmpty()
+               && !name.equals("UTC")
+               && Character.isUpperCase(name.charAt(0));
     }
 
     private Node sibling(int other) {

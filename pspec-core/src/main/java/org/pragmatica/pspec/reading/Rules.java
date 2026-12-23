@@ -120,6 +120,19 @@ final class Rules {
                     .toList();
     }
 
+    /// The rows below the names of the columns, without the line of dashes.
+    static List<List<String>> data(Node table) {
+        return rows(table).stream()
+                   .skip(1)
+                   .filter(row -> !isRule(row))
+                   .toList();
+    }
+
+    static boolean isRule(List<String> row) {
+        return row.stream()
+                  .allMatch(cell -> cell.matches(":?-+:?"));
+    }
+
     private static List<String> cells(String row) {
         return Arrays.stream(row.substring(1).split("(?<!\\\\)\\|"))
                      .map(String::strip)

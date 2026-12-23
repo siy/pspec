@@ -1,6 +1,7 @@
 package org.pragmatica.pspec.cli;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pragmatica.pspec.reading.Language;
 
 import java.io.IOException;
@@ -33,6 +34,20 @@ class CommandTest {
     @Test
     void run_writesTheModel() throws IOException {
         assertThat(COMMAND.run(List.of("model", CORPUS + "rent-bike.md"))).isEqualTo(Command.Outcome.outcome(0, Files.readString(Path.of(CORPUS + "rent-bike.json")), ""));
+    }
+
+    @Test
+    void run_writesASpecification_thatMeansTheSame(@TempDir Path folder) throws IOException {
+        var outcome = COMMAND.run(List.of("write", CORPUS + "rent-bike.json"));
+        var written = Files.writeString(folder.resolve("rent-bike.md"), outcome.out());
+
+        assertThat(outcome.exit()).isZero();
+        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", written.toString()))).isEqualTo(Command.Outcome.outcome(0, "", ""));
+    }
+
+    @Test
+    void run_saysThatAFileIsNoModel() {
+        assertThat(COMMAND.run(List.of("write", CORPUS + "rent-bike.md"))).isEqualTo(Command.Outcome.outcome(1, "", CORPUS + "rent-bike.md: line 1, column 1: a number is written as a string\n"));
     }
 
     @Test

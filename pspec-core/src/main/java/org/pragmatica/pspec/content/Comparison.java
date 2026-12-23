@@ -36,7 +36,7 @@ public final class Comparison {
         return comparison(Model.model(first), Model.model(second));
     }
 
-    static List<Difference> comparison(Fields first, Fields second) {
+    public static List<Difference> comparison(Fields first, Fields second) {
         return compare(List.of(), compared(first), compared(second));
     }
 

@@ -16,7 +16,12 @@ import org.pragmatica.pspec.content.Value.Text;
 /// A value reduced to what it means, so that equal values mean the same: without what only informs a person, with one
 /// spelling of a number, and with one order wherever the order says nothing.
 final class Meaning {
-    private static final Set<String> INFORMS = Set.of("driver", "basis", "meaning", "remark", "source");
+    private static final Set<String> INFORMS = Set.of("driver",
+                                                      "basis",
+                                                      "meaning",
+                                                      "remark",
+                                                      "source",
+                                                      Sharing.DECLARED_IN);
 
     private static final Set<String> ORDERED = Set.of("args", "undo", "list", "record", Comparison.ROWS_IN_ORDER);
 

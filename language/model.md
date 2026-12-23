@@ -17,8 +17,8 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
   adapter in the name of an inverse.
 - **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included. Another
   specification that a step runs has a model of its own; only its steps are here too, under `derived`.
-- **Commentary is not included.** Four things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
-  a rule), and the `meaning` of a case. `source` is the text an expression was read from.
+- **Commentary is not included.** Five things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
+  a rule), the `meaning` of a case, and `declaredIn`, the guarantees file an item comes from. `source` is the text an expression was read from.
 - **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
 - **`unread` marks a value that the tool did not understand** and passes on as it stands. A tool that meets one should stop
   and ask.
@@ -134,3 +134,18 @@ and `+` for the second. It exits with 0 when they mean the same, 1 when they dif
 - What only informs a person (section 1) is not compared. Promises in prose (`guarantee`, `mechanism`, `must`, the lines
   under `Under failure`, what a failure carries) are compared as text.
 - Expressions are compared as they are built, not by algebra: `a + b` and `b + a` differ.
+
+## 8. From a model back to a specification
+
+`pspec write <model>` writes the specification that a model describes, for tools that make a model: from code, for example,
+or from answers in a form. Then it reads its own text again. It prints nothing, and exits with 1, when something in the model
+did not arrive in the text, such as a key that does not exist. A specification that is refused is printed with the reasons,
+which name its lines, and the exit is 1 too.
+
+- **`write` after `model` gives a specification that means the same.** `pspec diff` finds nothing. The commentary is gone,
+  because the model does not have it.
+- **The text is always laid out the same way**, so a change in the model changes only the lines it is about.
+- **Defaults may be left out**, and so may `source` and `derived`. An expression is written from its `op` and `args`;
+  `source` is not looked at.
+- **What has `declaredIn` is not written.** It stays in the guarantees file that `about` names, and that file must stand
+  beside the model, like every other specification that a step runs.

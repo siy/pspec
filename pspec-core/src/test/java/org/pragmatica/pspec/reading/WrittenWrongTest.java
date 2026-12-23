@@ -84,6 +84,25 @@ class WrittenWrongTest {
         return Stream.of("", "\n", "# Rent bike\n", "---\nps: 1.0-pre.1\n", "---\n");
     }
 
+    /// Without its line of dashes a table would lose its first row, and nobody would notice.
+    @Test
+    void read_refuses_aTableThatIsNotWhole() throws IOException {
+        var text = Files.readString(CORPUS.resolve("rent-bike.md"));
+        var dashes = "|---|------------|-----------|\n";
+
+        assertThat(messages(text.replace(dashes, ""))).contains("PS112 the line of dashes under the names of the columns is missing; write `|---|---|---|`");
+        assertThat(messages(text.replace("| # | MemberTier | Deposit   |\n", ""))).contains("PS112 the names of the columns are missing above this line");
+        assertThat(messages(text.replace("| 1 | basic      | 50.00 EUR |\n| 2 | gold       | 0.00 EUR  |\n", ""))).contains("PS112 the table has no rows");
+    }
+
+    /// It is written like a fact.
+    @Test
+    void read_knowsUtc_inAnExpression() throws IOException {
+        var text = Files.readString(CORPUS.resolve("rent-bike.md")).replace("`Deposit >= 0.00 EUR`", "`day of RentalRequestedAt in UTC >= 2026-01-01`\n- else: problem TooEarly");
+
+        assertThat(messages(text)).isEmpty();
+    }
+
     @Test
     void read_doesNotMind_windowsLineEnds() throws IOException {
         var text = Files.readString(CORPUS.resolve("rent-bike.md"));

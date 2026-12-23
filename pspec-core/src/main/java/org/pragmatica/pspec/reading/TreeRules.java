@@ -112,7 +112,30 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                                                 lines.getFirst().line(),
                                                 "the table has more than one column " + name));
 
-        return Stream.concat(wrong, twice);
+        return Stream.of(shape(lines, rows), wrong, twice).flatMap(refusals -> refusals);
+    }
+
+    /// Names, a line of dashes, and at least one row. Without the line the first row would be taken for it.
+    private Stream<Refusal> shape(List<Node> lines, List<List<String>> rows) {
+        if (Rules.isRule(rows.getFirst())) {
+            return Stream.of(refusal(Fault.TABLE_SHAPE,
+                                     lines.getFirst().line(),
+                                     "the names of the columns are missing above this line"));
+        }
+
+        if (!Rules.isRule(rows.get(1))) {
+            return Stream.of(refusal(Fault.TABLE_SHAPE,
+                                     lines.get(1).line(),
+                                     "the line of dashes under the names of the columns is missing; write `|"
+                                    + "---|".repeat(rows.getFirst().size())
+                                    + "`"));
+        }
+
+        return rows.size() == 2
+               ? Stream.of(refusal(Fault.TABLE_SHAPE,
+                                   lines.getFirst().line(),
+                                   "the table has no rows"))
+               : Stream.empty();
     }
 
     /// Only the first of two equal keys would be read. A trigger may have several aspects,
