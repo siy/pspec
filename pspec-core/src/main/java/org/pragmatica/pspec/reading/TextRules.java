@@ -121,9 +121,22 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
                                                  + "'"));
     }
 
+    /// Without a frontmatter that is closed nothing else in the file can be told apart.
+    static boolean hasFrontmatter(String text) {
+        return text.startsWith("---\n") && text.indexOf("\n---\n", 3) >= 0;
+    }
+
     private Stream<Refusal> frontmatter() {
         if (!lines.getFirst().text().equals("---")) {
-            return Stream.empty();
+            return Stream.of(refusal(Fault.FRONTMATTER,
+                                     lines.getFirst(),
+                                     "the file starts with its frontmatter: a line `---`, then " + LineRules.quoted(vocabulary.required())
+                                    + " as `key: value` lines, then `---`"));
+        }
+
+        if (lines.stream().skip(1).noneMatch(line -> line.text()
+                                                         .equals("---"))) {
+            return Stream.of(refusal(Fault.FRONTMATTER, lines.getFirst(), "the frontmatter has no closing `---`"));
         }
 
         var entries = lines.stream().skip(1).takeWhile(line -> !line.text()

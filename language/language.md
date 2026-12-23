@@ -25,9 +25,12 @@ time zone is a question to the author.
 
 ## 2. Lines
 
-1. **Normative lines** are `- key: value` items under a heading that allows that key, and tables. Everything else is
-   commentary: it is for people, and no tool reads it.
-2. **A `- word:` line is always an item.** An indented line that does not continue a value is commentary.
+1. **Normative lines** are headings, `- key: value` items under a heading that allows that key, and tables. Everything
+   else is commentary: it is for people, and no tool reads it. What looks like a normative line and is not written as one
+   (a heading that does not exist, an item without its dash or with `*`, a key without its colon) is refused, never taken
+   for commentary.
+2. **A `- word:` line is always an item** and starts at the beginning of the line. Only the cases of a choice are
+   explained in indented items. Any other indented line that does not continue a value is commentary.
 3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
    `mechanism`, `carries`, `from`) stays on one line.
 4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
@@ -46,7 +49,7 @@ first four are required, in a draft too.
 | `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
 
 `state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
-unknown section or key, a missing frontmatter key. Anything else is an open question.
+unknown or misplaced section or key, a missing frontmatter key. Anything else is an open question.
 
 ## 4. Sections and keys
 

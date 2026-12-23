@@ -12,10 +12,10 @@ WorkflowStates <- States Transitions?
 
 # ---- frontmatter: flat key: value, key set checked by the runner
 Frontmatter  <- FmFence FmEntry* FmFence
-FmEntry      <- NL0 Name Minus? Name? Colon Text
+FmEntry      <- NL0 Name Minus? Name? Colon Rest
 
 Title        <- H1 Text
-Para         <- (NL0 / NL1) Text
+Para         <- (NL0 / NL1) Rest
 
 # ---- use-case sections
 Trigger      <- SecTrigger Para* TriggerKey+
@@ -66,7 +66,7 @@ Steps        <- SecSteps Para* (Step / Repetition)+
 Repetition   <- HForEach Name KwOf Name Comma KwCollected KwAs Name Para* (H4 Name Para* StepKey+)+
 Step         <- H3 Name Para* StepKey+
 RunsWhen     <- KwAlways / KwAs KwFallback / Condition
-IfFails      <- KwTry Name / KwThe KwProcess KwFails Text
+IfFails      <- KwTry Name / KwThe KwProcess KwFails Rest
 
 # ---- undo, states
 Undo         <- SecUndo Para* UndoKey+
@@ -109,7 +109,8 @@ PathList     <- Path (Comma NL1? Path)*
 Name         <- Word / Kw
 Row          <- RowStart Cell (Pipe Cell)*
 Cell         <- (CodeSpan / CellTok)*
-Text         <- (CodeSpan / ProseTok)*
+Text         <- (CodeSpan / AnyTok)+
+Rest         <- (CodeSpan / AnyTok)*
 CodeSpan     <- Tick (!Tick AnyTok)* Tick
 
 # ---- expressions (inside backticks only)
