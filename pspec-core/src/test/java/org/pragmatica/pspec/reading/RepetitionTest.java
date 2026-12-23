@@ -77,7 +77,7 @@ class RepetitionTest {
 
     @Test
     void read_refuses_whenEachItemUsesUpWhatAllShare() {
-        assertThat(check(GROUP.replace("- replaces: SeatHold\n", "- replaces: Payment\n"))).isEqualTo("PS119 step confirmSeat replaces Payment, which all items share; only the item itself, or what was given for it, can be used up inside `For each`");
+        assertThat(check(GROUP.replace("#### confirm\n- takes: SeatHold\n", "#### confirm\n- takes: SeatHold, Payment\n").replace("- replaces: SeatHold\n", "- replaces: Payment\n"))).isEqualTo("PS119 step confirmSeat replaces Payment, which all items share; only the item itself, or what was given for it, can be used up inside `For each`");
     }
 
     @Test

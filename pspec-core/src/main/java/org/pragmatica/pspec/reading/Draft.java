@@ -3,6 +3,7 @@ package org.pragmatica.pspec.reading;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Condition;
@@ -81,6 +82,20 @@ record Draft(String title,
         public String name() {
             return "for each " + item;
         }
+    }
+
+    /// Where a step stands, also one inside a `For each`.
+    int line(String step) {
+        return steps().stream()
+                    .flatMap(part -> switch (part) {
+                                 case One one -> Stream.of(one);
+                                 case Each each -> each.steps().stream();
+                             })
+                    .filter(one -> one.name()
+                                      .equals(step))
+                    .mapToInt(One::line)
+                    .findFirst()
+                    .orElse(1);
     }
 
     static Draft draft(Node root) {

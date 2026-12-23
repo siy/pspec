@@ -113,6 +113,12 @@ too. The calls of a transaction happen together or not at all, and are undone by
 [take a place](corpus/take-place.md) the place in the queue is gone only when the offer was accepted and also confirmed:
 a confirmed place is cancelled as a whole, while returning an offer gives the place in the queue back.
 
+**A call says one thing of itself.** One without an effect uses up nothing, restores nothing and has no inverse. A call takes
+what it `replaces`, and its inverse has an effect and restores only what the call replaced.
+
+**No fact is given twice in one run, and no change is used up twice.** Two steps may give the same fact, or use up the same
+one, only when never both run: their conditions exclude each other, or one is the fallback of the other.
+
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
 **`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.
