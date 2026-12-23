@@ -1,0 +1,33 @@
+name: Semantics
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'semantics/**', '.github/workflows/semantics.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'semantics/**', '.github/workflows/semantics.yml' ]
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed 's/.*://' semantics/lean-toolchain)
+          mkdir "$RUNNER_TEMP/lean"
+          gh release download "$version" -R leanprover/lean4 -p "lean-${version#v}-linux.tar.zst" -D "$RUNNER_TEMP"
+          tar --zstd -xf "$RUNNER_TEMP/lean-${version#v}-linux.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Check the proofs
+        working-directory: semantics
+        run: |
+          lake build | tee build.log
+          if grep -q "declaration uses 'sorry'" build.log; then echo "a proof is missing"; exit 1; fi
+      - name: Compare with what a reader is told
+        working-directory: semantics
+        run: .lake/build/bin/try 5000
