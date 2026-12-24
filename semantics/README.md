@@ -36,6 +36,7 @@ as definitions that a computer can run and prove things about.
 - `nested_is_right`: the same when a step fails inside another specification, across the steps of both.
 - `inner_waits`, `outer_waits`: no inner step starts before what the step that runs them waits for has ended, and nothing
   that waits for that step starts before every inner step that runs has ended.
+- `inner_keeps_order`: inside, everything stands in the order that the specification has when it runs by itself.
 - `not_either`: two steps that the tool takes for never both, because their conditions exclude each other or one is tried only
   when the other has failed, never both succeed.
 - `accepted_is_clean_or_recorded`: however a well-formed process fails, and whichever inverse fails, every change is undone,
@@ -51,10 +52,9 @@ another specification in a `For each`, `must follow`, and values.
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.
 
 **What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`, which also
-shortens what it says. CI compares the two for random processes, with conditions, fallbacks and transactions: whatever `pspec`
-accepts must be well-formed here, in the order that `pspec` gives it, and what it tells a reader must be what undoing does. That
-is a test and no proof. `For each` and steps that run another specification are not compared like that yet, only with a
-simulation in the tests of `pspec`.
+shortens what it says. CI compares the two for random processes, with conditions, fallbacks, transactions, and steps that run
+another specification; every run takes new ones. Whatever `pspec` accepts must be well-formed here, in the order that `pspec` gives it, and what it tells a reader must be what undoing does. That
+is a test and no proof. `For each` is not compared like that yet, only with a simulation in the tests of `pspec`.
 
 To check the proofs and run the comparison, with [Lean](https://lean-lang.org) installed:
 

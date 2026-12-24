@@ -8,14 +8,14 @@ import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.reading.Language;
-import org.pragmatica.pspec.refusal.Refusal;
-import org.pragmatica.pspec.refusal.Refused;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -26,11 +26,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(named = "PSPEC_SEMANTICS", matches = ".+")
 class SemanticsTest {
     private static final Language LANGUAGE = Language.language().unwrap();
+    private static final Pattern CODE = Pattern.compile("PS\\d{3}");
     private static final String COUNT = Option.option(System.getenv("PSPEC_SEMANTICS_COUNT")).or("400");
     private static final String FIRST = Option.option(System.getenv("PSPEC_SEMANTICS_FIRST")).or("0");
 
     @ParameterizedTest
-    @ValueSource(strings = {"likely", "wild", "transactions"})
+    @ValueSource(strings = {"likely", "wild", "transactions", "nested"})
     void read_saysTheSame_asTheMeaningThatIsProved(String kind) throws IOException, InterruptedException {
         var directory = Files.createTempDirectory("semantics");
         var specifications = directory.resolve("specifications");
@@ -58,26 +59,40 @@ class SemanticsTest {
     /// The number of the case stands in the first line, and the specification after it.
     private static String answer(String numbered) {
         var parts = numbered.split("\n", 2);
+        var files = Arrays.stream(("case\n" + parts[1]).split("(?m)^--- ")).map(file -> file.split("\n", 2)).collect(Collectors.toMap(file -> file[0] + ".md", file -> file[1]));
 
-        return "=== " + parts[0] + "\n" + LANGUAGE.read("case.md", parts[1], _ -> Option.none()).fold(SemanticsTest::refused, SemanticsTest::accepted);
+        return "=== " + parts[0] + "\n" + LANGUAGE.read("case.md", files.get("case.md"), name -> Option.option(files.get(name))).fold(SemanticsTest::refused, SemanticsTest::accepted);
     }
 
+    /// Every code in the message. One of another file is quoted in the refusal of the step that runs it (PS208).
     private static String refused(Cause cause) {
-        var codes = switch (cause) {
-            case Refused refused -> refused.refusals().stream().map(refusal -> refusal.fault().code()).distinct().collect(Collectors.joining(" "));
-            default -> cause.message();
-        };
+        var codes = CODE.matcher(cause.message()).results().map(MatchResult::group).distinct().toList();
 
-        return "refused|" + codes;
+        return "refused|" + codes.stream().filter(code -> codes.size() == 1 || !code.equals("PS208")).collect(Collectors.joining(" "));
     }
 
     private static String accepted(Spec spec) {
         var process = spec.process().unwrap();
         var scope = Scope.scope(process);
 
-        return Stream.concat(Stream.of("order|" + String.join(",", process.order().steps().stream().map(Step::name).toList())),
-                             process.order().steps().stream().filter(Step::canFailBeforeItStarts).map(step -> "fails|" + step.name() + "|" + said(scope.undo(step))))
+        return Stream.concat(Stream.of(order("order", process)),
+                             process.order().steps().stream().flatMap(step -> told(step, scope)))
                      .collect(Collectors.joining("\n"));
+    }
+
+    private static String order(String what, Process process) {
+        return what + "|" + String.join(",", process.order().steps().stream().map(Step::name).toList());
+    }
+
+    /// What is said of a step that can fail, or of those of the specification that it runs.
+    private static Stream<String> told(Step step, Scope scope) {
+        return step.opened().fold(() -> Stream.of(step).filter(Step::canFailBeforeItStarts).map(one -> fails(one.name(), one, scope)),
+                                  inner -> Stream.concat(Stream.of(order("inner", inner)),
+                                                         inner.order().steps().stream().filter(Step::canFailBeforeItStarts).map(one -> fails(step.name() + "/" + one.name(), one, scope.inside(step, inner)))));
+    }
+
+    private static String fails(String name, Step step, Scope scope) {
+        return "fails|" + name + "|" + said(scope.undo(step));
     }
 
     private static String said(Undo undo) {

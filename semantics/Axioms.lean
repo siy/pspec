@@ -10,6 +10,7 @@ import Nested
 #print axioms PS.nested_is_right
 #print axioms PS.inner_waits
 #print axioms PS.outer_waits
+#print axioms PS.inner_keeps_order
 #print axioms PS.not_either
 #print axioms PS.accepted_is_clean_or_recorded
 #print axioms PS.running_may_end
