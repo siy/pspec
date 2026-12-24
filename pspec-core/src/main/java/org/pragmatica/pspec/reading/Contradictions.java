@@ -29,21 +29,22 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
         return Stream.concat(root.all("Leaf")
                                  .flatMap(leaf -> Option.option(calls.get(Declared.callName(leaf)))
                                                         .stream()
-                                                        .flatMap(call -> call(leaf.line(),
-                                                                              call))),
+                                                        .flatMap(call -> call(leaf, call))),
                              process.stream().flatMap(one -> steps(one.order())))
                      .toList();
     }
 
     // ---- one call
-    private Stream<Refusal> call(int line, Call call) {
+    private Stream<Refusal> call(Node leaf, Call call) {
         return Stream.of(idle(call),
                          notTaken(call),
+                         spared(call,
+                                Declared.canDoWithout(leaf)),
                          inverse(call))
                      .flatMap(faults -> faults)
                      .map(fault -> Refusal.refusal(Fault.CALL_CONTRADICTS,
                                                    file,
-                                                   line,
+                                                   leaf.line(),
                                                    call.name() + " " + fault));
     }
 
@@ -75,6 +76,14 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                         .contains(fact))
                    .sorted()
                    .map(fact -> "replaces " + fact + ", which it does not take");
+    }
+
+    private static Stream<String> spared(Call call, List<String> spared) {
+        return spared.stream()
+                     .flatMap(fact -> Stream.concat(said(!call.takes().contains(fact),
+                                                         "can do without " + fact + ", which it does not take"),
+                                                    said(call.replaces().contains(fact),
+                                                         "replaces " + fact + ", and can do without it")));
     }
 
     private Stream<String> inverse(Call call) {

@@ -479,6 +479,8 @@ record Contents(Node root, Names names, Expressions expressions) {
                            : "adapter")
                      .withTexts("takes",
                                 keys.list("takes"))
+                     .withTexts("canDoWithout",
+                                keys.list("can do without"))
                      .withText("gives", gives)
                      .with("canFailWith",
                            keys.node("can fail with").map(_ -> Value.Items.texts(keys.list("can fail with"))))

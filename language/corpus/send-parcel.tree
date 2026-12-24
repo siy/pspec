@@ -1,0 +1,8 @@
+Send a parcel
+├─ check the input: address, note                 ✗ InvalidInput
+├─ at the same time:
+│  ├─ print label ─────────────────────────────┐  ✗ PrinterBroken
+│  └─ print card  (if driver note is present) ─┤  ✗ PrinterBroken
+│                                              └─ gives label, note card
+├─ call driver  (cannot be undone)                ✗ NoDriver
+└─ result: sent parcel

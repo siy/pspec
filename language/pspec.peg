@@ -86,8 +86,9 @@ OnInvalidKey <- (KFailsWith Name / KProblemsReported Text) Para*
 OutputFact   <- (KFact Name) Para*
 RuleKey      <- (KKind Text / KGives Name / KChosenBy Path / KDriver Name / KFrom Text) Para*
 ContractKey  <- (KReconciliation Path / KReliesOn NameList) Para*
-LeafKey      <- (KTakes PathList / KGives Name / KCanFailWith (KwNone / NameList) / KEffect (KwNone / KwChanges)
-              / KInverse Inverse / KReplaces Name / KRestores Name / KAtMostOncePer PathList / KDriver Name) Para*
+LeafKey      <- (KTakes PathList / KCanDoWithout NameList / KGives Name / KCanFailWith (KwNone / NameList)
+              / KEffect (KwNone / KwChanges) / KInverse Inverse / KReplaces Name / KRestores Name
+              / KAtMostOncePer PathList / KDriver Name) Para*
 TransactionOf <- (KOf PathList) Para*
 TransactionInverse <- (KInverse Path) Para*
 GuarKey      <- (KAfter PathList / KCalling Path / KWithTheSame NameList / KMust Text) Para*
@@ -202,6 +203,7 @@ KFrom                <- < '\n' ([ \t]* '\n')* '- from:' >
 KReconciliation      <- < '\n' ([ \t]* '\n')* '- reconciliation:' >
 KReliesOn            <- < '\n' ([ \t]* '\n')* '- relies on:' >
 KTakes               <- < '\n' ([ \t]* '\n')* '- takes:' >
+KCanDoWithout        <- < '\n' ([ \t]* '\n')* '- can do without:' >
 KCanFailWith         <- < '\n' ([ \t]* '\n')* '- can fail with:' >
 KEffect              <- < '\n' ([ \t]* '\n')* '- effect:' >
 KInverse             <- < '\n' ([ \t]* '\n')* '- inverse:' >

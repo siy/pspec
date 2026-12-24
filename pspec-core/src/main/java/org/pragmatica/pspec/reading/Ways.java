@@ -2,10 +2,10 @@ package org.pragmatica.pspec.reading;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -17,8 +17,8 @@ import org.pragmatica.pspec.model.Step;
 
 
 /// The ways a process can go, as far as they decide whether a fact is there when a step runs. A way has an answer to every
-/// question that the conditions ask. Whether a fact that a step gives is there is no question: it follows from the others.
-record Ways(List<Step> steps, Names names) {
+/// question that the conditions ask, and says which of the `optional` input is there. Whether a fact that a step gives is there is no question: it follows from the others.
+record Ways(List<Step> steps, Names names, Set<String> optional) {
     private static final int MOST = 4096;
     private static final Set<String> THERE = Set.of("present", "missing");
     private static final Pattern AND = Pattern.compile(" and (?=(?:[^`]*`[^`]*`)*[^`]*$)");
@@ -50,8 +50,8 @@ record Ways(List<Step> steps, Names names) {
     }
 
     /// `steps` are those whose facts can be used: the steps inside a `For each`, and those outside.
-    static Ways ways(List<Step> steps, Names names) {
-        return new Ways(steps, names);
+    static Ways ways(List<Step> steps, Names names, Set<String> optional) {
+        return new Ways(steps, names, optional);
     }
 
     /// The answer that is enough to leave `fact` out when `user` runs, in words; nothing when no single one is.
@@ -121,6 +121,10 @@ record Ways(List<Step> steps, Names names) {
     }
 
     private void askGivers(String fact, Map<Question, Set<String>> asked, Set<String> seen) {
+        if (optional.contains(fact)) {
+            asked.put(Question.question(Kind.THERE, fact), Set.of());
+        }
+
         givers(fact).forEach(step -> askGiving(step, asked, seen));
     }
 
@@ -130,8 +134,16 @@ record Ways(List<Step> steps, Names names) {
                       asked,
                       seen);
         } else {
-            asked.computeIfAbsent(test.question(), _ -> new LinkedHashSet<>()).addAll(test.answers());
+            asked.merge(test.question(),
+                        Set.copyOf(test.answers()),
+                        Ways::both);
         }
+    }
+
+    private static Set<String> both(Set<String> some, Set<String> others) {
+        return Stream.concat(some.stream(),
+                             others.stream())
+                     .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private boolean isWorkedOut(Question question) {
@@ -217,7 +229,10 @@ record Ways(List<Step> steps, Names names) {
     }
 
     private boolean isGiven(String fact, Map<Question, String> way, Set<String> open) {
-        return givers(fact).anyMatch(step -> runs(step, way, open) && !fails(step, way));
+        return "present".equals(way.get(Question.question(Kind.THERE, fact))) || givers(fact).anyMatch(step -> runs(step,
+                                                                                                                    way,
+                                                                                                                    open) && !fails(step,
+                                                                                                                                    way));
     }
 
     /// A step that fails with nothing tried instead ends the process, so nobody misses what it gives.

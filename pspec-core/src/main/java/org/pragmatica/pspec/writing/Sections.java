@@ -367,6 +367,7 @@ record Sections(Fields model) {
 
         return Stream.concat(Stream.of("#### " + name[name.length - 1]),
                              lines(List.of(key("takes", texts(call, "takes")),
+                                           key("can do without", texts(call, "canDoWithout")),
                                            key("gives", text(call, "gives")),
                                            canFailWith(call),
                                            key("effect", text(call, "effect")),

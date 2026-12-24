@@ -249,7 +249,9 @@ public record Language(Vocabulary vocabulary) {
                                                                               draft.declared().callsWith(shared))
                                                               .refusals(resolved.process()),
                                                 Supplied.supplied(file,
-                                                                  root,
+                                                                  Stream.concat(sharedRoot.stream(),
+                                                                                Stream.of(root))
+                                                                        .toList(),
                                                                   draft,
                                                                   kinds.names(),
                                                                   others)

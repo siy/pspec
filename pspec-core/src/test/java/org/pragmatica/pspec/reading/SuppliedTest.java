@@ -64,6 +64,15 @@ class SuppliedTest {
         - takes: Fee
         - can fail with: none
         - effect: none
+        #### note
+        - takes: Note
+        - can fail with: none
+        - effect: none
+        #### ship
+        - takes: Fee, Note
+        - can do without: Fee, Note
+        - can fail with: none
+        - effect: none
         #### look
         - takes: Count
         - can fail with: none
@@ -119,6 +128,11 @@ class SuppliedTest {
         m mark, runs when: Tier is gold / a fee, runs when: Mark is present / b use;            step b uses Fee, which no step gives when Tier is basic
         m mark, runs when: Tier is gold / a fee, runs when: Mark is present / c fee, runs when: Mark is missing / b use; ''
         a fee, runs when: Tier is gold / b use / d use;                                         step b uses Fee, which no step gives when Tier is basic
+        b note;                                                                                 step b uses Note, which the input may leave out
+        b note, runs when: Note is present;                                                     ''
+        b note, runs when: Tier is gold;                                                        ''
+        b note, runs when: Note is missing;                                                     step b uses Note, which the input may leave out
+        a fee, runs when: Tier is gold / b ship;                                                ''
         """)
     void read_asks_whenAFactIsNotAlwaysThere(String steps, String message) {
         assertThat(missing("", steps(steps, "###"))).isEqualTo(message);
@@ -137,6 +151,22 @@ class SuppliedTest {
         assertThat(missing("- fee: Fee", steps("a fee, runs when: Tier is gold", "###"))).isEqualTo("the output uses Fee, which no step gives when Tier is basic");
         assertThat(missing("- fee: Fee", steps("a fee", "###"))).isEmpty();
         assertThat(missing("- note: Note", steps("a fee", "###"))).isEmpty();
+    }
+
+    @Test
+    void read_accepts_anOptionalInputThatAnInvariantDemands() {
+        var demanded = PROBE.replace("## Steps\n", "### NoteGiven\n- must hold: Note is present\n- else: problem NoteMissing\n## Steps\n");
+
+        assertThat(missing(demanded, "", steps("b note", "###"))).isEmpty();
+        assertThat(missing(demanded.replace("- must hold: Note is present", "- when: Paid is yes\n- must hold: Note is present"), "", steps("b note", "###"))).startsWith("step b uses Note");
+    }
+
+    @Test
+    void read_refuses_aCallThatCanDoWithoutWhatItDoesNotTake() {
+        var text = PROBE.formatted("", steps("a fee / b use", "###"));
+
+        assertThat(LANGUAGE.read("probe.md", text.replace("- can do without: Fee, Note", "- can do without: Fee, Mark"), _ -> Option.none()).map(spec -> spec.questions().stream().map(Cause::message).toList()).unwrap())
+            .anyMatch(message -> message.contains("PS126 Desk.ship can do without Mark, which it does not take"));
     }
 
     /// The gap that this was written for.
@@ -180,7 +210,11 @@ class SuppliedTest {
 
     /// A step that cannot be put in order would hide what is asked here.
     private static String missing(String output, String steps) {
-        var said = LANGUAGE.read("probe.md", PROBE.formatted(output, steps), _ -> Option.none())
+        return missing(PROBE, output, steps);
+    }
+
+    private static String missing(String probe, String output, String steps) {
+        var said = LANGUAGE.read("probe.md", probe.formatted(output, steps), _ -> Option.none())
                            .fold(cause -> List.of("NOT READ " + cause.message()), spec -> spec.questions().stream().map(Cause::message).toList());
 
         assertThat(said).noneMatch(message -> message.contains(" PS2") || message.startsWith("NOT READ"));
