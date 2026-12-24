@@ -81,6 +81,12 @@ record HeadingRules(String file, List<Placed> lines, Vocabulary vocabulary) {
                                            "a second title; a file is one specification, and its sections start with `##`"));
         }
 
+        if (heading.level() > 3 && heading.section().equals("Steps") && heading.name().startsWith("For each ")) {
+            return Option.some(refusal(line,
+                                       "a `For each` starts with `### For each` and cannot stand inside another one; put the inner one into "
+                                      + "a specification of its own, and let a step here run that"));
+        }
+
         return heading.level() == 2 && !vocabulary.sections()
                                                   .contains(heading.name())
                ? Option.some(refusal(line, unknownSection(line)))

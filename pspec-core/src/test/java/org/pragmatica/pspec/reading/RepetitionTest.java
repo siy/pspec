@@ -135,6 +135,27 @@ class RepetitionTest {
         assertThat(check(confirmingAll(again))).isEqualTo(message.formatted("confirmSeats"));
     }
 
+    /// Confirming and the meal are one transaction for each seat. It uses up the hold, and nothing gives that back.
+    @Test
+    void tree_namesTheTransactionOnce_whenEachItemHasOne() {
+        var meals = GROUP.replace("- inverse: cancel\n- replaces: SeatHold\n#### cancel\n- takes: Seat\n",
+                                  "- replaces: SeatHold\n#### addMeal\n- takes: SeatHold\n- gives: Meal\n- can fail with: SeatNotConfirmed\n- effect: changes\n"
+                                  + "#### printTag\n- takes: Seat, Meal\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: none\n#### cancel\n- takes: Seat, Meal\n")
+                         .replace("### Adapter Mail\n", "### Transaction SeatWithMeal\n- of: Airline.confirm, Airline.addMeal\n- inverse: Airline.cancel\n### Adapter Mail\n")
+                         .replace("- does: Airline.confirm\n- needs: Payment\n",
+                                  "- does: Airline.confirm\n- needs: Payment\n#### orderMeal\n- does: Airline.addMeal\n#### printTag\n- does: Airline.printTag\n")
+                         .replace("- SeatHold: handle\n", "- SeatHold: handle\n- Meal: handle\n- Tag: handle\n");
+
+        assertThat(check(meals)).isEmpty();
+        assertThat(tree(meals)).contains("hold seat unless seat with meal is done").doesNotContain("@", "or seat with meal");
+    }
+
+    @Test
+    void read_saysHowToWriteIt_whenOneForEachStandsInAnother() {
+        assertThat(check(GROUP.replace("#### holdSeat\n", "#### For each SeatHold of SeatHolds, collected as Seats\n#### holdSeat\n")))
+            .contains("PS004 a `For each` starts with `### For each` and cannot stand inside another one; put the inner one into a specification of its own");
+    }
+
     /// The fallback runs only where `confirmSeat` was to run, so it never runs together with `sendTickets` either.
     @Test
     void read_accepts_whenTheStepForEachItemNeverRunsWithTheOther() {

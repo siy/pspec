@@ -163,7 +163,8 @@ Each item has its own facts. So inside `For each`
   would leave nothing for the second;
 - the item can be used up only if the items were given one by one too, by another `For each`, or if the inverse `restores`
   it. When one call gave the whole list, its change can only be undone as a whole;
-- the calls of a transaction are all in the same `For each`, once for each item, or all outside.
+- the calls of a transaction are all in the same `For each`, once for each item, or all outside;
+- no other `For each` can stand. A step can run a specification that has one.
 
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
 can have, is not in it.

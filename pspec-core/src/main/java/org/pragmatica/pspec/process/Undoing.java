@@ -78,21 +78,20 @@ record Undoing(Step failed,
         return irreversible.stream()
                            .filter(step -> irreversible.stream()
                                                        .noneMatch(other -> isDoneForSure(other, step)))
+                           .map(Step::name)
                            .map(Undoing::shown)
                            .distinct()
                            .toList();
     }
 
     /// Among all items the one that fails is nothing special, so a name means the step for each of them.
-    private static String shown(Step step) {
-        return step.name()
-                   .split(Scope.MARK, 2) [0];
+    private static String shown(String name) {
+        return name.split(Scope.MARK, 2) [0];
     }
 
     /// One call of a transaction changes nothing until all of them are done.
     private static String whole(Step step) {
-        return step.transaction()
-                   .or(shown(step));
+        return shown(step.transaction().or(step.name()));
     }
 
     /// What stands in one repetition stands together.
