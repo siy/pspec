@@ -12,6 +12,9 @@ as definitions that a computer can run and prove things about.
   item. A reader is told of each step once, and the text holds for every item.
 - `EachRight.lean`: the proof that this is so.
 - `TryEach.lean`: compares the two for random plans, lists and ways through them.
+- `Transactions.lean`: transactions. Each is written out as its calls, which leave nothing by themselves, and a commit behind
+  the last of them, which makes the whole change. `pspec` refuses what does not fit that (PS120, PS121).
+- `TryTransactions.lean`: compares the two for random processes with transactions.
 - `Try.lean`: compares the two for random processes, in every world, after everything that can have happened.
 
 **Proved:**
@@ -20,6 +23,10 @@ as definitions that a computer can run and prove things about.
   steps, in the same order, and the same ones left to a person. This holds for every well-formed process, in every world,
   after everything that can have happened, also when steps failed and their fallbacks ran, and whichever inverse fails.
 - `plan_is_right`: the same for plans with `For each`, whatever the length of the lists, also when they are empty.
+- `transactions_are_right`: the same for processes with transactions. One change may give several facts, and different steps
+  may use them up and give them back; it is whole again only when all of them are back.
+- `half_is_nothing`: as long as one call of a transaction has not ended, nothing of the transaction is in place, undone, or
+  left to a person.
 - `not_either`: two steps that the tool takes for never both, because their conditions exclude each other or one is tried only
   when the other has failed, never both succeed.
 - `accepted_is_clean_or_recorded`: however a well-formed process fails, and whichever inverse fails, every change is undone,
@@ -29,7 +36,7 @@ as definitions that a computer can run and prove things about.
   everything said about undoing holds for them too.
 
 **Left out so far**: one `For each` in another, items used up one by one that one call gave as a whole, steps that run another
-specification, transactions, `must follow`, and values.
+specification, a transaction in a `For each`, `must follow`, and values.
 
 **What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`. That has its
 own tests, which compare it with a simulation. It also shortens what it says: it leaves out a step whose inverse cannot fail,
@@ -41,3 +48,4 @@ To check the proofs and run the comparison, with [Lean](https://lean-lang.org) i
     lake build
     .lake/build/bin/try 5000
     .lake/build/bin/try-each 2000
+    .lake/build/bin/try-transactions 500

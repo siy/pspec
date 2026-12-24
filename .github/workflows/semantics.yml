@@ -29,7 +29,7 @@ jobs:
         run: |
           lake build
           lake env lean Axioms.lean | tee axioms.log
-          test "$(grep -c 'depends on axioms' axioms.log)" = 5
+          test "$(grep -c 'depends on axioms' axioms.log)" = 7
           if grep -q sorryAx axioms.log; then echo "a proof has a gap"; exit 1; fi
       - name: Compare with what a reader is told
         working-directory: semantics
@@ -39,4 +39,5 @@ jobs:
           .lake/build/bin/try-each 2000 & each=$!
           .lake/build/bin/try 2500 2500
           wait $first
+          .lake/build/bin/try-transactions 500
           wait $each

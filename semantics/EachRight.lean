@@ -565,9 +565,20 @@ theorem shape_out (wf : WfPlan t) : Shape (writtenOut t count) := by
     rw [restores_forItem] at hx
     obtain ⟨y, hy, hx⟩ := List.mem_flatMap.mp hx
     exact List.mem_flatMap.mpr ⟨y, wf.steps.restores (steps_get.mpr ⟨q, hq, rfl⟩) hy, hx⟩
-  · intro k s hs
-    obtain ⟨n, q, hn, hq, rfl⟩ := written_get.mp hs
-    simpa [Planned.forItem] using wf.steps.one (steps_get.mpr ⟨q, hq, rfl⟩)
+  · intro h k s s' x w hs hs' h1 h2 h3 h4
+    obtain ⟨m, q, hm, hq, rfl⟩ := written_get.mp hs
+    obtain ⟨n, r, hn, hr, rfl⟩ := written_get.mp hs'
+    have kq := wf.keeps hq
+    have gave := gives_plain (wf.keeps hr)
+    rw [restores_forItem] at h1 ⊢
+    obtain ⟨y, hy, h1⟩ := List.mem_flatMap.mp h1
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp h2
+    obtain ⟨y', hy', h3⟩ := List.mem_flatMap.mp h3
+    obtain ⟨z', hz', rfl⟩ := List.mem_map.mp h4
+    obtain ⟨rfl, _⟩ := (mem_meant (gave z hz).1 (kq.plain y (.inr (.inr (.inr (.inl hy)))))).mp h1
+    have h3' := h3
+    obtain ⟨rfl, _⟩ := (mem_meant (gave z' hz').1 (kq.plain y' (.inr (.inr (.inl hy'))))).mp h3
+    exact List.mem_flatMap.mpr ⟨z', wf.steps.whole (steps_get.mpr ⟨q, hq, rfl⟩) (steps_get.mpr ⟨r, hr, rfl⟩) hy hz hy' hz', h3'⟩
   · intro k s x hs hx
     obtain ⟨n, q, hn, hq, rfl⟩ := written_get.mp hs
     obtain ⟨y, hy, _⟩ := List.mem_flatMap.mp hx
@@ -919,18 +930,6 @@ theorem view_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs : C
     obtain ⟨q, nk⟩ := nodeAt hk
     have := hn k hm
     rwa [at?_out nk forGood_forItem] at this
-  · intro i j g hi hj h1 h2
-    by_cases e : i = j
-    · exact e
-    · obtain ⟨k, hm, hk⟩ := doneFrom_iff.mp hi
-      obtain ⟨h, hm', hh⟩ := doneFrom_iff.mp hj
-      have ⟨r1, o1⟩ := works_iff.mp (hd.works k hm)
-      have ⟨r2, o2⟩ := works_iff.mp (hd.works h hm')
-      have := never_both (running_seen (count := count) (w := w) wf a) (i := i) (j := j) ⟨k, hk, r1⟩
-        (by rintro ⟨g, hg, og⟩; rw [node_unique wf hg hk, o1] at og; cases og) ⟨h, hh, r2⟩
-        (by rintro ⟨g, hg, og⟩; rw [node_unique wf hg hh, o2] at og; cases og)
-      rw [either_of_usesUp wf.steps e h1 h2] at this
-      cases this
 
 /-- Outside a `For each` it does not matter from which item one looks: who uses up a change there stands outside too. -/
 theorem outside_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} {a b : Nat}
@@ -966,23 +965,12 @@ theorem outside_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} 
   | succ d ih =>
     intro i hi ho
     rw [expected_follows wf.steps.toShape va, expected_follows wf.steps.toShape vb, same ho]
-    have h1 : (∀ k, doneFrom t count done a k = true → usesUp t.steps k i = false) ↔
-        (∀ k, doneFrom t count done b k = true → usesUp t.steps k i = false) := by
-      constructor <;>
-      · intro h k hk
-        rw [← Bool.not_eq_true]; intro hu
-        have := h k (by first | rw [same (out ho hu)]; exact hk | rw [← same (out ho hu)]; exact hk)
-        rw [hu] at this; cases this
-    have h2 : (∃ k, givesBack t.steps k i = true ∧
-          expected t.steps among (doneFrom t count done a) (fun k => fails (seenFrom t a k)) k = true ∧ fails (seenFrom t a k) = false) ↔
-        ∃ k, givesBack t.steps k i = true ∧
-          expected t.steps among (doneFrom t count done b) (fun k => fails (seenFrom t b k)) k = true ∧ fails (seenFrom t b k) = false := by
-      refine exists_congr fun k => and_congr_right fun hb => ?_
-      have hu := usesUp_of_givesBack wf.steps.toShape hb
-      have hk := out ho hu
+    refine and_congr_right fun _ => and_congr_right fun _ => forall_congr' fun k => ?_
+    by_cases hu : usesUp t.steps k i = true
+    · have hk := out ho hu
       have := lt_of_usesUp wf.steps.toShape hu
-      rw [ih k (by omega) hk, seen hk]
-    rw [h1, h2]
+      rw [same hk, ih k (by omega) hk, seen hk]
+    · simp [hu]
 
 /-- What the reader expects of a node. -/
 def expectedAt (t : Plan) (count : Nat → Nat) (among done : List Nat) (fails : Node → Bool) (n : Node) : Bool :=
@@ -1022,32 +1010,20 @@ theorem follows_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs 
     simp only [Option.any_some]
     unfold expectedAt
     rw [expected_follows wf.steps.toShape (view m.2), done_node wf hk self, at?_out nk changes_forItem]
-    refine and_congr_right fun _ => and_congr_right fun _ => or_congr ?_ ?_
-    · constructor
-      · intro h j hj
-        rw [← Bool.not_eq_true]; intro hu
-        have hj' := List.getElem?_eq_getElem (lt j hj)
-        have ⟨h1, h2⟩ := (usesUp_out wf hj' hk).mp hu
-        rw [h _ ((done_node wf hj' h2).mpr hj)] at h1; cases h1
-      · intro h j hj
-        rw [← Bool.not_eq_true]; intro hu
-        obtain ⟨g, hg, hh⟩ := doneFrom_iff.mp hj
-        have := (usesUp_out wf hh hk).mpr ⟨hu, rfl⟩
-        rw [h g hg] at this; cases this
-    · constructor
-      · rintro ⟨j, hb, he, hx⟩
-        obtain ⟨g, hg, hh⟩ := doneFrom_iff.mp (expected_iff.mp he).1
-        refine ⟨g, (givesBack_out wf hh hk).mpr ⟨hb, rfl⟩, ?_, by rw [← same hh]; exact hx⟩
-        rw [hh]
-        exact (from_user hh rfl).mpr he
-      · rintro ⟨g, hb, he, hx⟩
-        cases hh : (nodes t count)[g]? with
-        | none => rw [hh] at he; cases he
-        | some j =>
-          rw [hh] at he
-          have ⟨h1, h2⟩ := (givesBack_out wf hh hk).mp hb
-          refine ⟨j.1, h1, (from_user hh h2).mp he, ?_⟩
-          rw [← h2, same hh]; exact hx
+    refine and_congr_right fun _ => and_congr_right fun _ => ?_
+    constructor
+    · intro h j hj hu
+      have hj' := List.getElem?_eq_getElem (lt j hj)
+      have ⟨h1, h2⟩ := (usesUp_out wf hj' hk).mp hu
+      have ⟨hb, he, hx⟩ := h _ ((done_node wf hj' h2).mpr hj) h1
+      refine ⟨(givesBack_out wf hj' hk).mpr ⟨hb, h2⟩, ?_, by rw [← same hj', h2]; exact hx⟩
+      rw [hj', Option.any_some]
+      exact (from_user hj' h2).mpr he
+    · intro h j hj hu
+      obtain ⟨g, hg, hh⟩ := doneFrom_iff.mp hj
+      have ⟨hb, he, hx⟩ := h g hg ((usesUp_out wf hh hk).mpr ⟨hu, rfl⟩)
+      rw [hh, Option.any_some] at he
+      exact ⟨((givesBack_out wf hh hk).mp hb).1, (from_user hh rfl).mp he, by rw [same hh]; exact hx⟩
 
 /-! ## What is certain -/
 
@@ -1248,20 +1224,16 @@ theorem plan_is_right : PlanIsRight := by
       intro k m hk hm h
       have := (List.mem_filter.mp h).2
       rw [← goodOut hm, hn k hk] at this; cases this
-    have e : ending p done fails = .undone (undo p done fails p.length (inPlace p done)) := by
+    have e : ending p done fails = .undone (undo p done fails p.length (inPlace p done) []) := by
       unfold ending
       rw [ite_eq_right]
       simpa using hn
-    have follows := undo_follows (shape_out wf) (follows_out wf hd cs hfn hn same) p.length (inPlace p done) (by
-      intro i hi
-      rw [place]
-      constructor
-      · rintro ⟨a, b, c⟩; exact ⟨a, b, .inl c⟩
-      · rintro ⟨a, b, c | ⟨k, hk, hb, _⟩⟩
-        · exact ⟨a, b, c⟩
-        · obtain ⟨s, _, hs, _⟩ := both?_iff.mp hb
-          have : k < p.length := at?_lt' hs
-          omega)
+    have follows := undo_follows (shape_out wf) (follows_out wf hd cs hfn hn same) p.length (inPlace p done) []
+      (fun i _ => place_start (place i)) (nothing_back fun {j} h => by
+        rw [show p.length = (nodes t count).length from written_length]
+        cases hj : (nodes t count)[j]? with
+        | none => rw [hj] at h; cases h
+        | some _ => exact (List.getElem?_eq_some_iff.mp hj).1)
     have view := view_out wf hd cs hfn hn
     rw [e]
     unfold deriveEach
@@ -1279,8 +1251,8 @@ theorem plan_is_right : PlanIsRight := by
       have hkn := List.getElem?_eq_getElem (lt k hk)
       rw [nodeOf hkn] at h
       exact notStop hk hkn h)]
-    show _ = some ((undo p done fails p.length (inPlace p done)).order.map node,
-      (undo p done fails p.length (inPlace p done)).failed.map node)
+    show _ = some ((undo p done fails p.length (inPlace p done) []).order.map node,
+      (undo p done fails p.length (inPlace p done) []).failed.map node)
     rw [follows.1, follows.2]
     have len : p.length = (nodes t count).length := written_length
     have orders : ∀ (g : Bool → Bool), ((List.range p.length).reverse.filter fun k =>
