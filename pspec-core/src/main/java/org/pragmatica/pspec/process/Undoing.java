@@ -153,10 +153,56 @@ record Undoing(Step failed,
 
         return Undo.Reversal.reversal(step.transaction().or(step.name()),
                                       together(step).stream().anyMatch(other -> isDoneBy(other, failed)),
-                                      unlessDone(step),
-                                      unlessNotUndone(step),
+                                      both(unlessDone(step),
+                                           forThis(step).flatMap(this::removals)
+                                                  .filter(Undoing::isOfThis)
+                                                  .map(this::ofThis)),
+                                      both(unlessNotUndone(step),
+                                           forThis(step).flatMap(this::returning)
+                                                  .filter(Undoing::isOfThis)
+                                                  .filter(steps -> mayFail(steps.getLast()))
+                                                  .map(this::ofThis)),
                                       inverse.isPresent(),
                                       inverse.map(Call::failures).or(List.of()));
+    }
+
+    // ---- what holds only for the item that fails
+    /// A specification that runs for the item that fails stands here with its steps, and for the others as one step. So its
+    /// steps may take a change of that item out of place, and no other item has them.
+    private Stream<Step> forThis(Step step) {
+        return possible.stream()
+                       .filter(other -> other.name()
+                                             .startsWith(step.name() + Scope.MARK));
+    }
+
+    /// Who uses up what such a step gave is another one of them, so the last says enough.
+    private static boolean isOfThis(List<Step> steps) {
+        return steps.getLast()
+                    .name()
+                    .contains(Scope.OF_THIS);
+    }
+
+    /// Without those that are done whenever another one is.
+    private List<String> ofThis(List<Step> steps) {
+        return steps.stream()
+                    .filter(one -> steps.stream()
+                                        .noneMatch(other -> other != one && isDoneBy(one, other)))
+                    .map(Undoing::whole)
+                    .distinct()
+                    .toList();
+    }
+
+    private static List<List<String>> both(List<List<String>> all, Stream<List<String>> forThis) {
+        return Stream.concat(all.stream(),
+                             forThis)
+                     .distinct()
+                     .toList();
+    }
+
+    private boolean mayFail(Step step) {
+        return inverse(step).filter(call -> !call.failures()
+                                                 .isEmpty())
+                      .isPresent();
     }
 
     /// Certainly replaced for good.
@@ -209,9 +255,7 @@ record Undoing(Step failed,
     private List<List<String>> unlessNotUndone(Step step) {
         var gone = unlessDone(step);
 
-        return returning(step).filter(steps -> inverse(steps.getLast()).filter(call -> !call.failures()
-                                                                                            .isEmpty())
-                                                      .isPresent())
+        return returning(step).filter(steps -> mayFail(steps.getLast()))
                         .map(this::way)
                         .filter(way -> gone.stream()
                                            .noneMatch(way::containsAll))

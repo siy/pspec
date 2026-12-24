@@ -12,6 +12,7 @@ as definitions that a computer can run and prove things about.
   item. A reader is told of each step once, and the text holds for every item.
 - `EachRight.lean`: the proof that this is so.
 - `RandomPlans.lean` makes random plans, and `TryEach.lean` compares the two for them, with random lists and ways through them.
+- `EachRuns.lean`: a step in a `For each` that runs another specification, and a step that runs one with a `For each`.
 - `EachTransactions.lean`: transactions in a `For each`, one for each item.
 - `Transactions.lean`: transactions. Each is written out as its calls, which leave nothing by themselves, and a commit behind
   the last of them, which makes the whole change. `pspec` refuses what does not fit that (PS120, PS121).
@@ -36,6 +37,7 @@ as definitions that a computer can run and prove things about.
   left to a person.
 - `each_transactions_are_right`, `half_for_an_item_is_nothing`: the same for the transactions of a `For each`, item by item.
 - `nested_is_right`: the same when a step fails inside another specification, across the steps of both.
+- `each_run_is_right`: the same when a step fails inside a specification that has a `For each`, or that runs in one.
 - `inner_waits`, `outer_waits`: no inner step starts before what the step that runs them waits for has ended, and nothing
   that waits for that step starts before every inner step that runs has ended.
 - `inner_keeps_order`: inside, everything stands in the order that the specification has when it runs by itself.
@@ -47,8 +49,8 @@ as definitions that a computer can run and prove things about.
 - `running_may_end`: when a step fails while others run, letting them end is the same as if they had ended before. So
   everything said about undoing holds for them too.
 
-**Left out so far**: items used up one by one that one call gave as a whole, another specification in a `For each`, or one with a
-`For each`, `must follow`, and values.
+**Left out so far**: items used up one by one that one call gave as a whole, a step in a `For each` that
+runs a specification which has a `For each` itself, `must follow`, and values.
 
 **Compared but not proved**: `nested_is_right` takes for granted that the steps of both specifications are well-formed
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.
