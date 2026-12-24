@@ -56,6 +56,7 @@ key	RuleKey	from	Text
 key	ContractKey	reconciliation	Path
 key	ContractKey	relies on	NameList
 key	LeafKey	takes	PathList
+key	LeafKey	can do without	NameList
 key	LeafKey	gives	Name
 key	LeafKey	can fail with	(KwNone / NameList)
 key	LeafKey	effect	(KwNone / KwChanges)

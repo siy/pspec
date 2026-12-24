@@ -68,6 +68,7 @@ final class Drafting {
                                .collect(Collectors.toSet()),
                            root.all("FieldDecl")
                                .filter(field -> OPTIONAL.matcher(field.text()).find())
+                               .filter(field -> !isPart(field))
                                .map(Drafting::becomes)
                                .collect(Collectors.toSet()));
     }
@@ -164,6 +165,14 @@ final class Drafting {
                    .stream()
                    .map(Declared::declaredName)
                    .toList();
+    }
+
+    /// Whether the field becomes a part of a record: then the record is there without it.
+    private static boolean isPart(Node field) {
+        var text = field.text();
+
+        return text.substring(text.lastIndexOf(BECOMES))
+                   .contains(".");
     }
 
     private static String becomes(Node field) {

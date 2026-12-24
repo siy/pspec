@@ -69,7 +69,7 @@ Sections stand in this order; one with nothing to say is left out.
 | Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `handle`, `permission` |
 | Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
-| Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
+| Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
 | Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
 | Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
 | Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
@@ -88,6 +88,7 @@ Sections stand in this order; one with nothing to say is left out.
 | adapter | a system outside the process that the company provides; its calls are listed under it |
 | company rule | a decision the company makes in its own way; the spec fixes only its results for the examples |
 | call | one operation of an adapter or a company rule |
+| can do without | what a call takes when it is there, and works without when it is not |
 | effect | whether a call changes something outside the process: `none` or `changes` |
 | inverse | the call that undoes a change |
 | replaces, restores | this call uses up a fact that was in place; this inverse puts it back |
@@ -126,10 +127,14 @@ what it `replaces`, and its inverse has an effect and restores only what the cal
 **No fact is given twice in one run, and no change is used up twice.** Two steps may give the same fact, or use up the same
 one, only when never both run: their conditions exclude each other, or one is the fallback of the other.
 
-**What a step uses is there whenever the step runs**, and what the output uses is always there. A fact that is given only under
+**What a step uses is there whenever the step runs**, and what a step gives to the output is always there. A fact that is given only under
 a condition needs another step that gives it otherwise, or a user that runs only when it is there: `runs when: VatNumberStatus
 is present`. This is refused only when it is certain: when one answer, such as `VatNumber is missing`, is enough to leave the
 fact out. Two conditions on different facts may depend on each other, and two expressions are not compared.
+
+The same holds for an `optional` input. A step that uses it runs only when it is there: `runs when: Note is present`. An
+invariant without `when` can also demand it: `must hold: Note is present`. A call that works either way says `can do without:
+Note`, and then it may be missing, whoever gives it.
 
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 

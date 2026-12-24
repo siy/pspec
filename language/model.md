@@ -37,7 +37,7 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `namedValues` | `value`; or `type` with `value`, `smallestAmount` or `configured` |
 | `rules` | `kind`, `gives`, `chosenBy`, `formulas`, `versions`, `examples` |
 | `contract` | `reconciliation`, `reliesOn` |
-| `calls` | `name` (`Payments.hold`), `of` (`adapter` or `company rule`), `takes`, `gives`, `canFailWith`, `effect`, `inverse`, `replaces`, `restores`, `atMostOncePer`, `examples` |
+| `calls` | `name` (`Payments.hold`), `of` (`adapter` or `company rule`), `takes`, `canDoWithout`, `gives`, `canFailWith`, `effect`, `inverse`, `replaces`, `restores`, `atMostOncePer`, `examples` |
 | `transactions` | `of`, `inverse` |
 | `adapterGuarantees` | `after`, `calling`, `withTheSame`, `must` |
 | `invariants` | `for`, `when`, `mustHold`, `else` |

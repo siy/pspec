@@ -24,6 +24,7 @@ leaf-without-effect.refuse.md	PS107
 must-follow-final.refuse.md	PS202 PS202 PS104
 no-origin.refuse.md	PS003
 once-per-later-fact.refuse.md	PS124
+optional-input-not-asked-for.refuse.md	PS133
 problem-on-later-fact.refuse.md	PS109
 rounding-unknown.refuse.md	PS001
 rounding-unworded.refuse.md	PS001

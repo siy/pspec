@@ -46,6 +46,17 @@ record Declared(List<String> facts, Map<String, Call> calls) {
                    .name() + "." + leaf.name();
     }
 
+    static List<String> canDoWithout(Node leaf) {
+        return leaf.children("LeafKey")
+                   .stream()
+                   .map(Node::pair)
+                   .filter(pair -> pair.key()
+                                       .equals("can do without"))
+                   .flatMap(pair -> pair.list()
+                                        .stream())
+                   .toList();
+    }
+
     private static Map<String, Inverse> transactions(Node root) {
         var result = new HashMap<String, Inverse>();
 
