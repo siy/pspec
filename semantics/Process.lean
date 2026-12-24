@@ -20,7 +20,7 @@ deriving DecidableEq, Repr
 
 instance : Coe String Fact := ⟨fun name => { name }⟩
 
-/-- `X is c`: the only condition here. Two conditions exclude each other when they ask one fact for different cases. -/
+/-- `X is c`: the only kind of condition here. Two conditions exclude each other when they ask one fact for different cases. -/
 structure Condition where
   fact : Fact
   case : String
@@ -39,7 +39,8 @@ structure Step where
   gives : List Fact := []
   replaces : List Fact := []
   effect : Effect := .nothing
-  condition : Option Condition := none
+  /-- All must hold. -/
+  conditions : List Condition := []
   /-- Runs only when a step fails that has the same name as `instead`. -/
   fallback : Option Fact := none
   /-- The fallback that is tried when this one fails. Without it, the process fails. -/
@@ -71,19 +72,14 @@ def restores (s : Step) : List Fact :=
   | .change facts => facts
   | _ => []
 
-def holdsIn (w : World) (s : Step) : Bool :=
-  match s.condition with
-  | none => true
-  | some c => w.answer c.fact == c.case
+def holdsIn (w : World) (s : Step) : Bool := s.conditions.all fun c => w.answer c.fact == c.case
 
 def excludes (s t : Step) : Bool :=
-  match s.condition, t.condition with
-  | some c, some d => c.fact == d.fact && c.case != d.case
-  | _, _ => false
+  s.conditions.any fun c => t.conditions.any fun d => c.fact == d.fact && c.case != d.case
 
 /-- Whenever `t` runs, `s` runs too and does not fail, or the process does. -/
 def runsWith (s t : Step) : Bool :=
-  s.fallback == none && s.instead == none && (s.condition == none || s.condition == t.condition)
+  s.fallback == none && s.instead == none && s.conditions.all t.conditions.contains
 
 end Step
 

@@ -15,6 +15,10 @@ as definitions that a computer can run and prove things about.
 - `Transactions.lean`: transactions. Each is written out as its calls, which leave nothing by themselves, and a commit behind
   the last of them, which makes the whole change. `pspec` refuses what does not fit that (PS120, PS121).
 - `TryTransactions.lean`: compares the two for random processes with transactions.
+- `Nested.lean`: a step that runs another specification. From outside it is like a call. When a step inside fails, the inner
+  steps stand in the place of the one that runs them.
+- `TryNested.lean`: compares the two for random processes that run another one, and asks whether both are right together when
+  each is right alone.
 - `Try.lean`: compares the two for random processes, in every world, after everything that can have happened.
 
 **Proved:**
@@ -27,6 +31,9 @@ as definitions that a computer can run and prove things about.
   may use them up and give them back; it is whole again only when all of them are back.
 - `half_is_nothing`: as long as one call of a transaction has not ended, nothing of the transaction is in place, undone, or
   left to a person.
+- `nested_is_right`: the same when a step fails inside another specification, across the steps of both.
+- `inner_waits`, `outer_waits`: no inner step starts before what the step that runs them waits for has ended, and nothing
+  that waits for that step starts before every inner step that runs has ended.
 - `not_either`: two steps that the tool takes for never both, because their conditions exclude each other or one is tried only
   when the other has failed, never both succeed.
 - `accepted_is_clean_or_recorded`: however a well-formed process fails, and whichever inverse fails, every change is undone,
@@ -35,8 +42,11 @@ as definitions that a computer can run and prove things about.
 - `running_may_end`: when a step fails while others run, letting them end is the same as if they had ended before. So
   everything said about undoing holds for them too.
 
-**Left out so far**: one `For each` in another, items used up one by one that one call gave as a whole, steps that run another
-specification, a transaction in a `For each`, `must follow`, and values.
+**Left out so far**: one `For each` in another, items used up one by one that one call gave as a whole, a transaction or
+another specification in a `For each`, `must follow`, and values.
+
+**Compared but not proved**: `nested_is_right` takes for granted that the steps of both specifications are well-formed
+together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.
 
 **What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`. That has its
 own tests, which compare it with a simulation. It also shortens what it says: it leaves out a step whose inverse cannot fail,
@@ -49,3 +59,4 @@ To check the proofs and run the comparison, with [Lean](https://lean-lang.org) i
     .lake/build/bin/try 5000
     .lake/build/bin/try-each 2000
     .lake/build/bin/try-transactions 500
+    .lake/build/bin/try-nested 500

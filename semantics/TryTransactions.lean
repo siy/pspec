@@ -12,7 +12,7 @@ namespace TryTransactions
 
 open Try
 
-/-- Two steps become one transaction, under the condition of the first; what a later step used up of it comes back. -/
+/-- Two steps become one transaction, under the conditions of the first; what a later step used up of it comes back. -/
 def pair (p : Process) : Gen Calls := do
   let plain : Calls := p.map fun s => { step := s }
   if p.length < 3 then return plain
@@ -20,7 +20,7 @@ def pair (p : Process) : Gen Calls := do
   let j := min (p.length - 1) (i + 1 + (← below 2))
   let some s := p[i]? | return plain
   let calls : Calls := plain.zipIdx.map fun (c, k) =>
-    if k == i || k == j then { step := { c.step with condition := s.condition }, within := some "T" } else c
+    if k == i || k == j then { step := { c.step with conditions := s.conditions }, within := some "T" } else c
   let mut kept := calls.given "T"
   let mut result : Calls := []
   for c in calls do
@@ -60,7 +60,7 @@ def hard : List (String × (Calls → Bool)) := [
   ("something of the transaction is used up later", fun p => p.any fun c => c.within.isNone && !c.step.isForGood && meet c.step.replaces (p.given "T")),
   ("the transaction uses something up", fun p => !(p.commit "T").replaces.isEmpty),
   ("a step stands between the calls", fun p => ((p.dropWhile (·.within.isNone)).reverse.dropWhile (·.within.isNone)).any (·.within.isNone)),
-  ("the transaction has a condition", fun p => (p.commit "T").condition.isSome)]
+  ("the transaction has a condition", fun p => !(p.commit "T").conditions.isEmpty)]
 
 def make (seed : Nat) : Calls := ((calls (3 + seed % 3)).run (mkStdGen seed)).1
 

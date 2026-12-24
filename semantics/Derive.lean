@@ -119,7 +119,7 @@ def either (p : Process) (i j : Nat) : Bool := insteadOf p i j || insteadOf p j 
   both run. -/
 def wellFormed (p : Process) : Bool :=
   p.all (fun s => s.replaces.all s.uses.contains && s.restores.all s.replaces.contains
-      && (s.changes || s.replaces.isEmpty) && (s.fallback == none || s.condition == none))
+      && (s.changes || s.replaces.isEmpty) && (s.fallback == none || s.conditions.isEmpty))
     && (List.range p.length).all fun i => (List.range p.length).all fun j => both? p i j fun s t =>
       (!meet s.gives t.uses || i < j)
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)

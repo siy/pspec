@@ -72,7 +72,7 @@ def Planned.forItem (count : Nat → Nat) (a : Nat) (s : Planned) : Step :=
     effect := match s.step.effect with
       | .change facts => .change (facts.flatMap (meant count s.loop a))
       | other => other
-    condition := s.step.condition.map fun c => { c with fact := ofItem a c.fact }
+    conditions := s.step.conditions.map fun c => { c with fact := ofItem a c.fact }
     fallback := s.step.fallback.map (ofItem a)
     instead := s.step.instead.map (ofItem a)
     waits := s.step.waits.flatMap (ofAll count)
@@ -83,8 +83,8 @@ def writtenOut (t : Plan) (count : Nat → Nat) : Process :=
 
 /-! ## What a reader is told -/
 
-/-- The condition is the same for all items. -/
-def isShared (s : Step) : Bool := s.condition.all (·.fact.list.isNone)
+/-- The conditions are the same for all items. -/
+def isShared (s : Step) : Bool := s.conditions.all (·.fact.list.isNone)
 
 /-- When `f` fails for some item, `i` is certainly done, for every item. In the `For each` of `f` nothing is certain, because the
 other items may have come to any point. -/
@@ -139,9 +139,9 @@ def Planned.keepsToItsItem (s : Planned) : Bool :=
   s.step.gives.all (·.list == own) && s.step.ends.all (·.list == own)
     && s.step.fallback.all (·.list == own) && s.step.instead.all (·.list == own)
     && (s.loop.isNone || s.step.replaces.all (·.list == own))
-    && s.step.condition.all (fun c => c.fact.list.isNone || c.fact.list == own)
+    && s.step.conditions.all (fun c => c.fact.list.isNone || c.fact.list == own)
     && (s.step.uses ++ s.step.gives ++ s.step.replaces ++ s.step.restores ++ s.step.ends ++ s.step.waits).all (·.item == 0)
-    && (s.step.fallback.toList ++ s.step.instead.toList ++ (s.step.condition.map (·.fact)).toList).all (·.item == 0)
+    && (s.step.fallback.toList ++ s.step.instead.toList ++ s.step.conditions.map (·.fact)).all (·.item == 0)
 
 /-- The steps alone are well-formed; those of a `For each` stand together, and who waits for one of them waits for all of them, for
 every item, also when the list has none. A fallback stands in the same `For each`. -/

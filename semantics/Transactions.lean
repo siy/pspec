@@ -55,7 +55,7 @@ def Calls.commit (p : Calls) (name : String) : Step :=
     gives := (p.given name).filter fun x => !replaced.contains x
     replaces := taken
     effect := .change ((all.flatMap (·.restores)).filter taken.contains)
-    condition := all.head?.bind (·.condition)
+    conditions := (all.head?.map (·.conditions)).getD []
     waits := [called name] }
 
 /-- The process with a commit behind the last call of each transaction. -/
@@ -65,11 +65,11 @@ def Calls.committed (p : Calls) : Process :=
     | some name => p.pending name c.step :: if (p.drop (i + 1)).any (·.within == some name) then [] else [p.commit name]
 
 /-- What the tool refuses, or sees to by putting the steps in order. A transaction has only calls that change something and can
-be undone, all under one condition, and none is a fallback or has one. The rest is said of the process with the commits. -/
+be undone, all under the same conditions, and none is a fallback or has one. The rest is said of the process with the commits. -/
 def Calls.wellFormed (p : Calls) : Bool :=
   PS.wellFormed p.committed && p.all fun c => c.within.all fun name =>
     c.step.changes && !c.step.isForGood && c.step.fallback == none && c.step.instead == none
-      && c.step.condition == (p.commit name).condition
+      && c.step.conditions == (p.commit name).conditions
 
 /-- The reader is told what is done, also with transactions. -/
 theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool)
@@ -81,26 +81,32 @@ theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World
 
 /-! ## Half a transaction is nothing -/
 
-/-- A commit comes after every call of its transaction that runs. -/
-theorem commit_waits {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat}
-    (hh : History p.committed w ended) (hm : p.committed[m]? = some (p.pending name s)) (hc : p.committed[c]? = some (p.commit name))
-    (hne : m ≠ c) (runs : runs p.committed w m = true) (h : c ∈ ended) : m ∈ ended := by
-  have fed : before p.committed m c = true := by
+/-- What a step waits for has ended before it, if it runs. -/
+theorem waited_for {p : Process} {w : World} {ended : List Nat} {m c : Nat} (hh : History p w ended)
+    (fed : both? p m c (fun s t => meet s.ends t.waits) = true) (hne : m ≠ c) (hr : runs p w m = true) (h : c ∈ ended) :
+    m ∈ ended := by
+  have first : before p m c = true := by
     apply before_of_feeds
     unfold feeds
     rw [Bool.and_eq_true, Bool.or_eq_true]
-    refine ⟨by simpa using hne, .inl (both?_iff.mpr ⟨_, _, hm, hc, ?_⟩)⟩
-    simp [Calls.pending, Calls.commit, meet]
+    obtain ⟨s, t, hs, ht, e⟩ := both?_iff.mp fed
+    exact ⟨by simpa using hne, .inl (both?_iff.mpr ⟨s, t, hs, ht, by simp [e]⟩)⟩
   induction hh with
   | start => cases h
   | @step ended k _ hk ih =>
     rcases List.mem_cons.mp h with rfl | h
     · unfold mayStart at hk
       simp only [Bool.and_eq_true, List.all_eq_true] at hk
-      have := hk.2 m (List.mem_range.mpr (at?_lt' hm))
-      rw [fed, runs] at this
+      have := hk.2 m (List.mem_range.mpr (both?_lt fed).1)
+      rw [first, hr] at this
       exact List.mem_cons_of_mem _ (by simpa using this)
     · exact List.mem_cons_of_mem _ (ih h)
+
+/-- A commit comes after every call of its transaction that runs. -/
+theorem commit_waits {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat}
+    (hh : History p.committed w ended) (hm : p.committed[m]? = some (p.pending name s)) (hc : p.committed[c]? = some (p.commit name))
+    (hne : m ≠ c) (hr : runs p.committed w m = true) (h : c ∈ ended) : m ∈ ended :=
+  waited_for hh (both?_iff.mpr ⟨_, _, hm, hc, by simp [Calls.pending, Calls.commit, meet]⟩) hne hr h
 
 /-- Only what is done is undone or tried. -/
 theorem undo_only_done (p : Process) (done : List Nat) (fails : Nat → Bool) :

@@ -35,13 +35,13 @@ def planned (i : Nat) (loop : Option Loop) (earlier : Plan) : Gen Planned := do
   let restores ← some? 2 replaces
   let asked : Fact := if ← oneIn 2 then "A" else { name := "K", list }
   let answer := if ← oneIn 2 then "x" else "y"
-  let condition := if fallback || !(← oneIn 3) then none else some ⟨asked, answer⟩
+  let conditions := if fallback || !(← oneIn 3) then [] else [⟨asked, answer⟩]
   let effect ← match ← below 7 with
     | 0 => pure (if replaces.isEmpty then .nothing else .change restores)
     | 1 => pure .forGood
     | _ => pure (.change restores)
   let tag : Fact := { name := s!"s{i}", list }
-  return { loop, step := { name := s!"s{i}", uses, gives, replaces, effect, condition, fallback := if fallback then some tag else none } }
+  return { loop, step := { name := s!"s{i}", uses, gives, replaces, effect, conditions, fallback := if fallback then some tag else none } }
 
 def once (size : Nat) : Gen Plan := do
   let mut plan : Plan := []
@@ -70,7 +70,7 @@ partial def walk (p : Process) (w : World) (ended : List Nat) : Gen (List (List 
   return ended :: (← walk p w (k :: ended))
 
 def world (p : Process) : Gen World := do
-  let asked := (p.filterMap (·.condition.map (·.fact))).eraseDups
+  let asked := (p.flatMap (·.conditions.map (·.fact))).eraseDups
   let xs ← some? 2 asked
   let failing ← some? 2 (List.range p.length)
   return { answer := fun x => if xs.contains x then "x" else "y", fails := failing.contains }
