@@ -32,7 +32,7 @@ class SemanticsTest {
     private static final String FIRST = Option.option(System.getenv("PSPEC_SEMANTICS_FIRST")).or("0");
 
     @ParameterizedTest
-    @ValueSource(strings = {"likely", "wild", "transactions", "nested", "each"})
+    @ValueSource(strings = {"likely", "wild", "transactions", "nested", "each", "runs"})
     void read_saysTheSame_asTheMeaningThatIsProved(String kind) throws IOException, InterruptedException {
         var directory = Files.createTempDirectory("semantics");
         var specifications = directory.resolve("specifications");
@@ -77,7 +77,7 @@ class SemanticsTest {
         var scope = Scope.scope(process);
 
         return Stream.concat(Stream.of(order("order", process)),
-                             process.order().steps().stream().flatMap(step -> told(step, scope)))
+                             process.order().steps().stream().flatMap(step -> told("", step, scope)))
                      .collect(Collectors.joining("\n"));
     }
 
@@ -90,14 +90,14 @@ class SemanticsTest {
     }
 
     /// What is said of a step that can fail, or of those of the `For each` or the specification that it runs.
-    private static Stream<String> told(Step step, Scope scope) {
+    private static Stream<String> told(String runner, Step step, Scope scope) {
         if (step.action() instanceof Action.ForEach each) {
-            return each.steps().steps().stream().flatMap(inner -> told(inner, scope.inside(step, each)));
+            return each.steps().steps().stream().flatMap(inner -> told(runner, inner, scope.inside(step, each)));
         }
 
-        return step.opened().fold(() -> Stream.of(step).filter(Step::canFailBeforeItStarts).map(one -> fails(one.name(), one, scope)),
+        return step.opened().fold(() -> Stream.of(step).filter(Step::canFailBeforeItStarts).map(one -> fails(runner + one.name(), one, scope)),
                                   inner -> Stream.concat(Stream.of(order("inner", inner)),
-                                                         inner.order().steps().stream().filter(Step::canFailBeforeItStarts).map(one -> fails(step.name() + "/" + one.name(), one, scope.inside(step, inner)))));
+                                                         inner.order().steps().stream().flatMap(one -> told(runner + step.name() + "/", one, scope.inside(step, inner)))));
     }
 
     private static String fails(String name, Step step, Scope scope) {

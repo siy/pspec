@@ -19,10 +19,11 @@ def renamed (one other : Fact) (s : Step) : Step :=
       | .change facts => .change (facts.map to)
       | other => other }
 
-/-- The inner process gives what the runner gives, and one of its steps that always runs uses up what the runner uses up. -/
-def nest (outer inner : Process) (runner : Nat) : Gen (Option Nested) := do
+/-- The inner process gives what the runner gives, and one of its steps that always runs uses up what the runner uses up. `can` says
+which inner steps may be chosen for that. -/
+def nest (outer inner : Process) (runner : Nat) (can : Nat → Bool := fun _ => true) : Gen (Option Nested) := do
   let some r := outer[runner]? | return none
-  let sure := (List.range inner.length).filter fun i => at? inner i fun s => s.conditions.isEmpty && s.fallback == none && s.instead == none
+  let sure := (List.range inner.length).filter fun i => can i && at? inner i fun s => s.conditions.isEmpty && s.fallback == none && s.instead == none
   if r.instead != none || r.fallback != none || sure.isEmpty then return none
   let last := sure.getLastD 0
   -- What goes in is not given again inside. Other names may be the same, and mean something else.

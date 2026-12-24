@@ -74,6 +74,17 @@ class RepetitionTest {
         - inverse: cannot be undone
         """;
 
+    /// Confirms one seat and prints its tag. The hold comes back when the confirmation is cancelled, which may fail.
+    private static final String CONFIRM_ONE = CONFIRM_ALL.replace("# Confirm all", "# Confirm one")
+                                                         .replace("- fact: SeatHolds\n", "- fact: SeatHold\n")
+                                                         .replace("- fact: Seats\n- all: Seats\n", "- fact: Seat\n")
+                                                         .replace("- SeatHolds: list of SeatHold\n", "")
+                                                         .replace("- Seats: list of Seat\n", "- Tag: handle\n")
+                                                         .replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
+                                                                  "- takes: Seat\n- can fail with: NotCancelled\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: none\n")
+                                                         .replace("### For each SeatHold of SeatHolds, collected as Seats\n#### confirmSeat\n- does: Airline.confirm\n",
+                                                                  "### confirmSeat\n- does: Airline.confirm\n### printTag\n- does: Airline.print\n");
+
     private static String confirmingAll(String text) {
         return text.replace("### For each SeatHold of SeatHolds, collected as Seats\n\n#### confirmSeat\n- does: Airline.confirm\n", "### confirmSeats\n- does: confirm-all\n");
     }
@@ -150,6 +161,18 @@ class RepetitionTest {
         assertThat(tree(meals)).contains("hold seat unless seat with meal is done").doesNotContain("@", "or seat with meal");
     }
 
+    /// For the passenger whose tag fails, the confirmation stands there by itself, and it may be what keeps the hold from being undone.
+    @Test
+    void tree_saysWhatHoldsOnlyForTheItemThatFails() {
+        var each = GROUP.replace("### For each SeatHold of SeatHolds, collected as Seats\n\n#### confirmSeat\n- does: Airline.confirm\n- needs: Payment\n", "")
+                        .replace("collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n",
+                                 "collected as Seats\n\n#### holdSeat\n- does: Airline.hold\n#### confirmSeat\n- does: confirm-one\n")
+                        .replace("- needs: SeatHolds\n", "- needs: Seats\n");
+
+        assertThat(check(each)).isEmpty();
+        assertThat(tree(each)).contains("confirm seat of this passenger (may fail: NotCancelled), hold seat if done (not when undoing confirm seat of this passenger fails)");
+    }
+
     @Test
     void read_saysHowToWriteIt_whenOneForEachStandsInAnother() {
         assertThat(check(GROUP.replace("#### holdSeat\n", "#### For each SeatHold of SeatHolds, collected as Seats\n#### holdSeat\n")))
@@ -196,7 +219,7 @@ class RepetitionTest {
     }
 
     private static Option<String> sibling(String name) {
-        return Option.option(Map.of("confirm-all.md", CONFIRM_ALL).get(name)).orElse(() -> file(name));
+        return Option.option(Map.of("confirm-all.md", CONFIRM_ALL, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
     }
 
     /// Without the name of the file and the line.

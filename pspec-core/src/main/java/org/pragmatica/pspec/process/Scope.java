@@ -34,6 +34,8 @@ public record Scope(Order order,
                     Map<String, UnaryOperator<String>> items,
                     String own) {
     private static final String OF = " of ";
+    /// In the name of a step of another specification that runs for the item that fails.
+    static final String OF_THIS = OF + "this ";
 
     /// No name in a specification has this in it.
     static final String MARK = "@";
@@ -143,7 +145,7 @@ public record Scope(Order order,
                             mine,
                             Repeat.repeat(loop.name(), each.item(), true));
 
-        return new Scope(copied.order, copied.calls, mine, declared, copied.repeats, items, OF + "this " + each.item());
+        return new Scope(copied.order, copied.calls, mine, declared, copied.repeats, items, OF_THIS + each.item());
     }
 
     /// Each item has its own facts. The item itself is one of them, but a change that uses it up takes it out of the list.
