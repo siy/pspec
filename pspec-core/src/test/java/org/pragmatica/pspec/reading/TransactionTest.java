@@ -55,6 +55,19 @@ class TransactionTest {
             """);
     }
 
+    /// `b` waits for `x`. So when `x` fails, the transaction is not done, although `a` may be.
+    @Test
+    void tree_saysNothingOfATransaction_whenOneOfItsCallsWaitsForWhatFails() throws IOException {
+        var text = Files.readString(FILE)
+                        .replace("#### putB\n- takes: Id\n", "#### look\n- takes: Id\n- gives: X\n- can fail with: NoX\n- effect: none\n#### putB\n- takes: Id, X\n")
+                        .replace("### b\n", "### x\n- does: Store.look\n### b\n")
+                        .replace("- NoA\n", "- NoA\n- NoX\n")
+                        .replace("- A: handle\n", "- A: handle\n- X: handle\n");
+
+        assertThat(LANGUAGE.read("transaction.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).contains("✗ NoX")
+                                                                                                                                    .containsOnlyOnce("undo both");
+    }
+
     private static String lines(String text) {
         return text.replace('|', '\n');
     }

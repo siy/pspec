@@ -1,5 +1,5 @@
 name = "semantics"
-defaultTargets = ["Right", "EachRight", "Transactions", "Nested", "try", "try-each", "try-transactions", "try-nested", "compare"]
+defaultTargets = ["Right", "EachRight", "Transactions", "Nested", "EachTransactions", "try", "try-each", "try-transactions", "try-nested", "compare"]
 
 [[lean_lib]]
 name = "Process"
@@ -53,3 +53,6 @@ name = "RandomNested"
 
 [[lean_lib]]
 name = "RandomPlans"
+
+[[lean_lib]]
+name = "EachTransactions"

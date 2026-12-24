@@ -53,7 +53,10 @@ public sealed interface Undo {
     }
 
     static Undo undo(Step failed, Order order, Map<String, Call> calls, Map<String, List<Repeat>> repeats) {
-        var possible = order.steps().stream().filter(step -> mayBeInPlace(step, failed, order)).toList();
+        var possible = order.steps()
+                            .stream()
+                            .filter(step -> mayBeInPlace(step, failed, order) && !waitsWithAnother(step, failed, order))
+                            .toList();
 
         return possible.isEmpty()
                ? Fixed.NOTHING_TO_UNDO
@@ -68,6 +71,13 @@ public sealed interface Undo {
                && !step.excludes(failed)
                && !isReplacedBy(step, failed, order)
                && !step.isTogetherWith(failed);
+    }
+
+    /// A transaction leaves nothing in place as long as one of its calls waits for the step that fails.
+    private static boolean waitsWithAnother(Step step, Step failed, Order order) {
+        return order.steps()
+                    .stream()
+                    .anyMatch(other -> other.isTogetherWith(step) && order.isBefore(failed, other));
     }
 
     /// Whether `fallback` runs only because `step` failed, directly or through other fallbacks.

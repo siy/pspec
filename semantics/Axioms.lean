@@ -1,3 +1,4 @@
+import EachTransactions
 import EachRight
 import Nested
 
@@ -11,6 +12,8 @@ import Nested
 #print axioms PS.inner_waits
 #print axioms PS.outer_waits
 #print axioms PS.inner_keeps_order
+#print axioms PS.each_transactions_are_right
+#print axioms PS.half_for_an_item_is_nothing
 #print axioms PS.not_either
 #print axioms PS.accepted_is_clean_or_recorded
 #print axioms PS.running_may_end

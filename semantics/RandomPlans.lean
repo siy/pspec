@@ -1,4 +1,4 @@
-import Each
+import EachTransactions
 
 /-! Random plans with `For each`, and random ways through them, for `TryEach.lean` and `Compare.lean`. -/
 
@@ -119,6 +119,40 @@ def written (size : Nat) : Gen Written := do
       all := { all with loops := all.loops ++ [(start, x, collected)] }
       open_ := open_.filter (· != x) ++ [collected]
   return { all with plan := withWaits all.plan (all.loops.map fun (number, x, _) => (number, x)) }
+
+/-- No transactions yet. What waits for what is worked out again behind the commits. -/
+def single (t : Plan) : PlannedCalls := t.map fun s => { call := { step := { s.step with ends := [], waits := [] } }, loop := s.loop }
+
+/-- Two steps that stand together become one transaction, under the conditions of the first; what a later step used up of it comes
+back. -/
+def paired (t : Plan) : Gen PlannedCalls := do
+  let plain := single t
+  let i ← below t.length
+  let j := i + 1 + (← below 2)
+  let (some s, some other) := (t[i]?, t[j]?) | return plain
+  if s.loop != other.loop then return plain
+  let calls : PlannedCalls := plain.zipIdx.map fun (c, k) =>
+    if k == i || k == j then { c with call := { step := { c.call.step with conditions := s.step.conditions }, within := some "T" } } else c
+  let mut kept := calls.calls.given "T"
+  let mut result : PlannedCalls := []
+  for c in calls do
+    let step := c.call.step
+    let back := step.replaces.filter kept.contains
+    if c.call.within.isNone && !back.isEmpty && !step.isForGood then
+      kept := kept ++ step.gives
+      result := result ++ [{ c with call := { step := { step with effect := .change (step.restores ++ back).eraseDups } } }]
+    else
+      result := result ++ [c]
+  return result
+
+/-- With a transaction, if that can be had. -/
+def writtenCalls (size : Nat) : Gen (Written × PlannedCalls) := do
+  for _ in List.range 300 do
+    let t ← written size
+    let p ← paired t.plan
+    if p.any (·.call.within.isSome) && t.loops.any (fun _ => true) && p.wellFormed (t.loops.map fun (number, x, _) => (number, x))
+      && (p.calls.commit "T").restores.length <= 1 then return (t, p)
+  return ({}, [])
 
 /-- With `any`, also one that is not well-formed, which the tool must not accept. -/
 def writtenPlan (size : Nat) (any : Bool) : Gen Written := do

@@ -91,26 +91,29 @@ theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World
 
 /-! ## Half a transaction is nothing -/
 
-/-- What a step waits for has ended before it, if it runs. -/
-theorem waited_for {p : Process} {w : World} {ended : List Nat} {m c : Nat} (hh : History p w ended)
-    (fed : both? p m c (fun s t => meet s.ends t.waits) = true) (hne : m ≠ c) (hr : runs p w m = true) (h : c ∈ ended) :
-    m ∈ ended := by
-  have first : before p m c = true := by
-    apply before_of_feeds
-    unfold feeds
-    rw [Bool.and_eq_true, Bool.or_eq_true]
-    obtain ⟨s, t, hs, ht, e⟩ := both?_iff.mp fed
-    exact ⟨by simpa using hne, .inl (both?_iff.mpr ⟨s, t, hs, ht, by simp [e]⟩)⟩
+/-- What comes before a step has ended before it, if it runs. -/
+theorem before_ended {p : Process} {w : World} {ended : List Nat} {m c : Nat} (hh : History p w ended)
+    (first : before p m c = true) (hm : m < p.length) (hr : runs p w m = true) (h : c ∈ ended) : m ∈ ended := by
   induction hh with
   | start => cases h
   | @step ended k _ hk ih =>
     rcases List.mem_cons.mp h with rfl | h
     · unfold mayStart at hk
       simp only [Bool.and_eq_true, List.all_eq_true] at hk
-      have := hk.2 m (List.mem_range.mpr (both?_lt fed).1)
+      have := hk.2 m (List.mem_range.mpr hm)
       rw [first, hr] at this
       exact List.mem_cons_of_mem _ (by simpa using this)
     · exact List.mem_cons_of_mem _ (ih h)
+
+/-- What a step waits for has ended before it, if it runs. -/
+theorem waited_for {p : Process} {w : World} {ended : List Nat} {m c : Nat} (hh : History p w ended)
+    (fed : both? p m c (fun s t => meet s.ends t.waits) = true) (hne : m ≠ c) (hr : runs p w m = true) (h : c ∈ ended) :
+    m ∈ ended := by
+  refine before_ended hh (before_of_feeds ?_) (both?_lt fed).1 hr h
+  unfold feeds
+  rw [Bool.and_eq_true, Bool.or_eq_true]
+  obtain ⟨s, t, hs, ht, e⟩ := both?_iff.mp fed
+  exact ⟨by simpa using hne, .inl (both?_iff.mpr ⟨s, t, hs, ht, by simp [e]⟩)⟩
 
 /-- A commit comes after every call of its transaction that runs. -/
 theorem commit_waits {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat}
@@ -162,6 +165,25 @@ theorem inPlace_done (p : Process) (done : List Nat) : ∀ i ∈ inPlace p done,
       · exact List.mem_cons_of_mem _ (ih i (List.mem_filter.mp hi).1)
     · exact List.mem_cons_of_mem _ (ih i (List.mem_filter.mp hi).1)
 
+/-- What is not done is not undone, and nobody is told of it. -/
+theorem not_told {p : Process} {done : List Nat} {c : Nat} (fails : Nat → Bool) (out : c ∉ done) :
+    match ending p done fails with
+    | .undone u => c ∉ u.order ∧ c ∉ u.failed
+    | .recorded all => c ∉ all := by
+  have place := inPlace_done p done
+  unfold ending
+  split
+  · rename_i e
+    split at e
+    · cases e
+    · cases e
+      have := undo_only_done p done fails p.length (inPlace p done) [] place c
+      exact ⟨fun h => out (this (.inl h)), fun h => out (this (.inr h))⟩
+  · rename_i e
+    split at e
+    · cases e; exact fun h => out (place c h)
+    · cases e
+
 /-- As long as one call of a transaction that runs has not ended, nothing of the transaction is in place, nothing of it is undone,
 and nobody is told of it. The calls themselves never are: they change nothing. -/
 theorem half_is_nothing {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat} (fails : Nat → Bool)
@@ -169,22 +191,7 @@ theorem half_is_nothing {p : Calls} {name : String} {s : Step} {w : World} {ende
     (hne : m ≠ c) (runs : PS.runs p.committed w m = true) (h : m ∉ ended) :
     match ending p.committed (succeeded p.committed w ended) fails with
     | .undone u => c ∉ u.order ∧ c ∉ u.failed
-    | .recorded all => c ∉ all := by
-  have out : c ∉ succeeded p.committed w ended := fun hd =>
-    h (commit_waits hh hm hc hne runs (List.mem_filter.mp hd).1)
-  have place := inPlace_done p.committed (succeeded p.committed w ended)
-  unfold ending
-  split
-  · rename_i e
-    split at e
-    · cases e
-    · cases e
-      have := undo_only_done p.committed (succeeded p.committed w ended) fails p.committed.length
-        (inPlace p.committed (succeeded p.committed w ended)) [] place c
-      exact ⟨fun h => out (this (.inl h)), fun h => out (this (.inr h))⟩
-  · rename_i e
-    split at e
-    · cases e; exact fun h => out (place c h)
-    · cases e
+    | .recorded all => c ∉ all :=
+  not_told fails fun hd => h (commit_waits hh hm hc hne runs (List.mem_filter.mp hd).1)
 
 end PS

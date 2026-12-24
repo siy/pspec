@@ -68,10 +68,16 @@ def section_ (title : String) (lines : List String) : String :=
 
 def header (title : String) : String := s!"---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# {title}\n"
 
+/-- What undoes the transactions, as calls of the store, and then the transactions. -/
+def transactionsText (seed : Nat) (p : Calls) : String :=
+  let all := (p.filterMap (·.within)).eraseDups
+  String.join (all.map fun t => undoText seed s!"undo{t}" t (p.commit t).gives (p.commit t).restores)
+    ++ String.join (all.map fun t =>
+      s!"### Transaction {t}\n- of: {words ((p.filter (·.within == some t)).map fun c => s!"Store.do{number c.step}")}\n- inverse: Store.undo{t}\n")
+
 def text (seed : Nat) (p : Calls) (steps : List Called) (around : Around := {}) : String :=
   let given := p.flatMap (·.step.gives)
   let used := (p.flatMap fun c => c.step.uses).eraseDups
-  let transactions := (p.filterMap (·.within)).eraseDups
   let own := p.filter fun c => some c.step.name != around.runner
   header s!"Case {seed}"
     ++ section_ "Input" ((["A", "B"] ++ names (around.asks ++ used.filter (!given.contains ·))).eraseDups.map (s!"fact: {·}"))
@@ -79,9 +85,7 @@ def text (seed : Nat) (p : Calls) (steps : List Called) (around : Around := {}) 
     ++ section_ "Failures" (failures p around).eraseDups
     ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"] ++ (names (around.asks ++ used ++ given)).map (s!"{·}: handle"))
     ++ (if own.isEmpty then "" else "\n## Contract\n### Adapter Store\n") ++ String.join (own.map (callText p seed))
-    ++ String.join (transactions.map fun t => undoText seed s!"undo{t}" t (p.commit t).gives (p.commit t).restores)
-    ++ String.join (transactions.map fun t =>
-      s!"### Transaction {t}\n- of: {words ((p.filter (·.within == some t)).map fun c => s!"Store.do{number c.step}")}\n- inverse: Store.undo{t}\n")
+    ++ transactionsText seed p
     ++ "\n## Steps\n" ++ String.join (steps.map fun c =>
       let written := stepText c.step
       if some c.step.name == around.runner then written.replace s!"Store.do{number c.step}" "part-one" else written)
@@ -112,17 +116,18 @@ def seenAs (loop : Option Loop) (x : Fact) : Fact :=
   if x.list.isNone || x.list == loop.map (·.list) then { name := x.name } else { name := x.name ++ "s" }
 
 /-- The step in the words of the text. -/
-def worded (c : Planned) : Called :=
+def worded (c : PlannedCall) : Called :=
   let to := seenAs c.loop
-  { step := { c.step with
-      uses := c.step.uses.map to, gives := c.step.gives.map to, replaces := c.step.replaces.map to
-      effect := match c.step.effect with
+  let step := c.call.step
+  { c.call with step := { step with
+      uses := step.uses.map to, gives := step.gives.map to, replaces := step.replaces.map to
+      effect := match step.effect with
         | .change facts => .change (facts.map to)
         | other => other } }
 
 /-- `blocks` has the steps of each `For each` together, in any order. -/
-def eachText (seed : Nat) (t : TryEach.Written) (blocks : Plan) : String :=
-  let calls : Calls := t.plan.map worded
+def eachText (seed : Nat) (t : TryEach.Written) (p blocks : PlannedCalls) : String :=
+  let calls : Calls := p.map worded
   let given := (t.plan.flatMap (·.step.gives)).map (·.name)
   let lists := t.loops.flatMap fun (_, x, collected) => [x, collected]
   let used := (calls.flatMap fun c => c.step.uses).eraseDups
@@ -142,7 +147,7 @@ def eachText (seed : Nat) (t : TryEach.Written) (blocks : Plan) : String :=
       ++ (lists.map (·.name)).eraseDups.map (fun x => s!"{x}s: list of {x}")
       ++ (incoming.map (·.name)).eraseDups.map (s!"{·}: choice of x, y")
       ++ (given ++ names single).eraseDups.map (s!"{·}: handle"))
-    ++ "\n## Contract\n### Adapter Store\n" ++ String.join (calls.map (callText calls seed))
+    ++ "\n## Contract\n### Adapter Store\n" ++ String.join (calls.map (callText calls seed)) ++ transactionsText seed calls
     ++ "\n## Steps\n" ++ String.join headings
 
 /-! ## Reading what the tool says -/
@@ -309,14 +314,18 @@ def differsEach (seed : Nat) (t : Plan) (told : List (Nat × Told)) : Try.Gen (N
                 return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {one} and {two} items: told {repr said}, right is {repr right}")
   return (checked, none)
 
-def comparedEach (seed : Nat) (t : Plan) (loops : List (Nat × Fact × Fact)) : Answer → Verdict
-  | .refused codes => if wellFormedPlan t then .onlyToolRefuses codes else .bothRefuse
+/-- What `withWaits` wants to know. -/
+def through (loops : List (Nat × Fact × Fact)) : List (Nat × Fact) := loops.map fun (number, x, _) => (number, x)
+
+def comparedEach (seed : Nat) (t : PlannedCalls) (loops : List (Nat × Fact × Fact)) : Answer → Verdict
+  | .refused codes => if t.wellFormed (through loops) then .onlyToolRefuses codes else .bothRefuse
   | .accepted order _ told =>
-    let placed : Plan := withWaits (order.filterMap fun name => t.find? (·.step.name == name)) (loops.map fun (number, x, _) => (number, x))
+    let calls : PlannedCalls := order.filterMap fun name => t.find? (·.call.step.name == name)
+    let placed := calls.committed (through loops)
     let position name := (List.range placed.length).find? fun i => at? placed.steps i (·.name == name)
-    if placed.length != t.length then .wrong s!"not all steps have a place: {order}"
-    else if !wellFormedPlan placed then .wrong s!"accepted, but not well-formed: {order}"
-    else if (placed.filter (·.step.instead.isNone)).any fun c => told.all (·.1 != c.step.name) then .wrong "a step can fail, and nothing is said of it"
+    if calls.length != t.length then .wrong s!"not all steps have a place: {order}"
+    else if !calls.wellFormed (through loops) then .wrong s!"accepted, but not well-formed: {order}"
+    else if (calls.filter (·.call.step.instead.isNone)).any fun c => told.all (·.1 != c.call.step.name) then .wrong "a step can fail, and nothing is said of it"
     else match told.mapM fun (name, said) => do return (← position name, ← said.told position) with
       | none => .wrong s!"a name that no step has: {repr told}"
       | some told =>
@@ -377,10 +386,13 @@ def make (kind : String) (seed : Nat) : Case :=
     | "wild" => calls (plain <$> wild (2 + seed % 3))
     | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1) -- `restores` takes one name
     | "each" => do
-      let t ← TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)
-      let blocks := (t.plan.map (·.loop)).eraseDups.flatMap fun l => if l.isSome then [t.plan.filter (·.loop == l)] else (t.plan.filter (·.loop.isNone)).map ([·])
+      let plain := do
+        let t ← TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)
+        pure (t, TryEach.single t.plan)
+      let (t, p) ← if seed % 3 == 1 then TryEach.writtenCalls (3 + seed % 4) else plain
+      let blocks := (p.map (·.loop)).eraseDups.flatMap fun l => if l.isSome then [p.filter (·.loop == l)] else (p.filter (·.loop.isNone)).map ([·])
       let mixed ← (← Try.shuffle blocks).mapM Try.shuffle
-      return { text := eachText seed t mixed.flatten, verdict := comparedEach seed t.plan t.loops }
+      return { text := eachText seed t p mixed.flatten, verdict := comparedEach seed p t.loops }
     | _ => do
       let n := (← TryNested.nested (2 + seed % 3) writable fitting).getD { outer := [], runner := 0, inner := [], taken := [], given := [] }
       let mixed (p : Process) := Try.shuffle (p.map fun s => { step := s })
