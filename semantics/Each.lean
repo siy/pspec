@@ -156,11 +156,14 @@ def wellFormedPlan (t : Plan) : Bool :=
             && (!(before t.steps i j && !t.together i j && t.together i k) || both? t.steps k j fun r s => meet r.ends s.waits)
 
 /-- Says in each step what it waits for, so that a `For each` starts when everything that some step in it needs is there, and ends
-as a whole. -/
-def withWaits (t : Plan) : Plan :=
+as a whole. `through` has for some of them, by number, the fact that others give and whose list it goes through. A
+`For each` has no condition, so what one of its steps uses is waited for even when that step does not run. -/
+def withWaits (t : Plan) (through : List (Nat × Fact) := []) : Plan :=
   let n := t.length
+  let list k m := through.any fun (number, x) => (t.loop m).any (·.number == number) && at? t.steps k (·.gives.contains x)
+  let whole k m := (t.inLoop k || t.inLoop m) && both? t.steps k m fun r s => meet r.gives s.uses
   let direct i j := !t.together i j && (List.range n).any fun k => (List.range n).any fun m =>
-    t.together i k && t.together m j && feeds t.steps k m
+    t.together i k && t.together m j && (feeds t.steps k m || list k m || whole k m)
   let rec reach : Nat → Nat → Nat → Bool
     | 0, _, _ => false
     | d + 1, i, j => direct i j || (List.range n).any fun k => direct i k && reach d k j

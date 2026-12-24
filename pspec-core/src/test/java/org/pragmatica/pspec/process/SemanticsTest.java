@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pragmatica.lang.Cause;
 import org.pragmatica.lang.Option;
+import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Spec;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.reading.Language;
@@ -31,7 +32,7 @@ class SemanticsTest {
     private static final String FIRST = Option.option(System.getenv("PSPEC_SEMANTICS_FIRST")).or("0");
 
     @ParameterizedTest
-    @ValueSource(strings = {"likely", "wild", "transactions", "nested"})
+    @ValueSource(strings = {"likely", "wild", "transactions", "nested", "each"})
     void read_saysTheSame_asTheMeaningThatIsProved(String kind) throws IOException, InterruptedException {
         var directory = Files.createTempDirectory("semantics");
         var specifications = directory.resolve("specifications");
@@ -81,11 +82,19 @@ class SemanticsTest {
     }
 
     private static String order(String what, Process process) {
-        return what + "|" + String.join(",", process.order().steps().stream().map(Step::name).toList());
+        return what + "|" + process.order().steps().stream().flatMap(SemanticsTest::withItems).map(Step::name).collect(Collectors.joining(","));
     }
 
-    /// What is said of a step that can fail, or of those of the specification that it runs.
+    private static Stream<Step> withItems(Step step) {
+        return step.action() instanceof Action.ForEach each ? each.steps().steps().stream() : Stream.of(step);
+    }
+
+    /// What is said of a step that can fail, or of those of the `For each` or the specification that it runs.
     private static Stream<String> told(Step step, Scope scope) {
+        if (step.action() instanceof Action.ForEach each) {
+            return each.steps().steps().stream().flatMap(inner -> told(inner, scope.inside(step, each)));
+        }
+
         return step.opened().fold(() -> Stream.of(step).filter(Step::canFailBeforeItStarts).map(one -> fails(one.name(), one, scope)),
                                   inner -> Stream.concat(Stream.of(order("inner", inner)),
                                                          inner.order().steps().stream().filter(Step::canFailBeforeItStarts).map(one -> fails(step.name() + "/" + one.name(), one, scope.inside(step, inner)))));
@@ -99,14 +108,14 @@ class SemanticsTest {
         return switch (undo) {
             case Undo.Fixed.NOTHING_TO_UNDO -> "nothing";
             case Undo.Fixed.RECORDED_FOR_A_PERSON -> "recorded";
-            case Undo.Reversed(List<Undo.Part> parts, List<String> unlessDone) -> Stream.concat(Stream.of("undo|" + String.join(",", unlessDone)), parts.stream().map(SemanticsTest::part)).collect(Collectors.joining("\n"));
+            case Undo.Reversed(List<Undo.Part> parts, List<String> unlessDone) -> Stream.concat(Stream.of("undo|" + String.join(",", unlessDone)), parts.stream().flatMap(SemanticsTest::part)).collect(Collectors.joining("\n"));
         };
     }
 
-    private static String part(Undo.Part part) {
+    private static Stream<String> part(Undo.Part part) {
         return switch (part) {
-            case Undo.ForEach each -> throw new AssertionError("no list here: " + each);
-            case Undo.Reversal reversal -> String.join("|", "part", reversal.name(), String.valueOf(reversal.certain()), ways(reversal.unlessDone()), ways(reversal.unlessNotUndone()));
+            case Undo.ForEach(_, List<Undo.Part> parts) -> parts.stream().flatMap(SemanticsTest::part);
+            case Undo.Reversal reversal -> Stream.of(String.join("|", "part", reversal.name(), String.valueOf(reversal.certain()), ways(reversal.unlessDone()), ways(reversal.unlessNotUndone())));
         };
     }
 

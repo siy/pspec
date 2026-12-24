@@ -1,4 +1,4 @@
-import Each
+import RandomPlans
 
 /-!
 Random plans with `For each`, written out for lists of random length, and random ways through them: does the reader expect what is
@@ -8,72 +8,6 @@ done?
 open PS
 
 namespace TryEach
-
-abbrev Gen := StateM StdGen
-
-def below (n : Nat) : Gen Nat := modifyGet fun g => let (x, g) := stdNext g; ((x / 7) % n, g)
-
-def oneIn (n : Nat) : Gen Bool := return (← below n) == 0
-
-def some? (n : Nat) (all : List α) : Gen (List α) := all.filterM fun _ => oneIn n
-
-/-- The steps before `i` may be used; nearly all rules are kept, and what is not is thrown away. -/
-def planned (i : Nat) (loop : Option Loop) (earlier : Plan) : Gen Planned := do
-  let list := loop.map (·.list)
-  let last := earlier.getLast?.filter (·.loop == loop)
-  let fallback := last.isSome && (← oneIn 4)
-  let same := (← oneIn 4) || fallback && !(← oneIn 4)
-  let gives := match last with
-    | some s => if same then s.step.gives else [{ name := s!"F{i}", list }]
-    | none => [{ name := s!"F{i}", list }]
-  let density ← below 4
-  let mut uses := []
-  for x in (earlier.flatMap (·.step.gives)).eraseDups do
-    if !gives.contains x && (← below 4) <= density then uses := uses ++ [x]
-  let likely ← some? 2 (uses.filter fun x => loop.isNone || x.list == list)
-  let replaces := if ← oneIn 3 then [] else likely.take 1
-  let restores ← some? 2 replaces
-  let asked : Fact := if ← oneIn 2 then "A" else { name := "K", list }
-  let answer := if ← oneIn 2 then "x" else "y"
-  let conditions := if fallback || !(← oneIn 3) then [] else [⟨asked, answer⟩]
-  let effect ← match ← below 7 with
-    | 0 => pure (if replaces.isEmpty then .nothing else .change restores)
-    | 1 => pure .forGood
-    | _ => pure (.change restores)
-  let tag : Fact := { name := s!"s{i}", list }
-  return { loop, step := { name := s!"s{i}", uses, gives, replaces, effect, conditions, fallback := if fallback then some tag else none } }
-
-def once (size : Nat) : Gen Plan := do
-  let mut plan : Plan := []
-  let mut loop : Option Loop := none
-  for i in List.range size do
-    if i == 0 || (← oneIn 3) then
-      let list ← below 2
-      loop := if ← oneIn 3 then none else some ⟨list, i⟩
-    let this ← planned i loop plan
-    if let some tag := this.step.fallback then
-      plan := plan.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
-    plan := plan ++ [this]
-  return withWaits plan
-
-def plan (size : Nat) : Gen Plan := do
-  for _ in List.range 200 do
-    let t ← once size
-    if t.any (·.loop.isSome) && wellFormedPlan t then return t
-  return []
-
-/-- One random way until nothing can start, or until some step fails. -/
-partial def walk (p : Process) (w : World) (ended : List Nat) : Gen (List (List Nat)) := do
-  let ready := (List.range p.length).filter (mayStart p w ended)
-  if ready.isEmpty then return [ended]
-  let k := ready[← below ready.length]!
-  return ended :: (← walk p w (k :: ended))
-
-def world (p : Process) : Gen World := do
-  let asked := (p.flatMap (·.conditions.map (·.fact))).eraseDups
-  let xs ← some? 2 asked
-  let failing ← some? 2 (List.range p.length)
-  return { answer := fun x => if xs.contains x then "x" else "y", fails := failing.contains }
 
 def check (derive : Plan → Nat → Told) (t : Plan) : Gen (Nat × Option String) := do
   let mut checked := 0

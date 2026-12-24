@@ -76,22 +76,26 @@ record Opened(Call call,
                    .collect(Collectors.toSet());
     }
 
-    /// What nobody can use up after `step`. A specification may give what it has used up itself: its number is still
-    /// worth knowing. A `For each` uses up its list with the items, and what it collects with the parts.
-    static Set<String> usedUpBy(Step step) {
-        return switch (step.action()) {
-            case Action.ForEach each -> usedUpIn(each.steps()).flatMap(fact -> inList(fact, each, step)).collect(Collectors.toSet());
-            case Action.Runs(Call call, Process inner) -> Stream.concat(call.replaces().stream(),
-                                                                        usedUpIn(inner.order()).filter(step.gives()::contains)).collect(Collectors.toSet());
-            case Action.Calls _, Action.Applies _ -> replacedBy(step).collect(Collectors.toSet());
-        };
+    /// A step, or one of a `For each`, and a fact that nobody can use up after it.
+    record UsedUp(Step step, String fact) {
+        static UsedUp usedUp(Step step, String fact) {
+            return new UsedUp(step, fact);
+        }
     }
 
-    private static Stream<String> usedUpIn(Order order) {
-        return order.steps()
-                    .stream()
-                    .map(Opened::usedUpBy)
-                    .flatMap(Set::stream);
+    /// What `step` takes out of place. A specification may give what it has used up itself: its number is still worth
+    /// knowing. A `For each` uses up its list with the items, and what it collects with the parts.
+    static Stream<UsedUp> usedUpBy(Step step) {
+        return switch (step.action()) {
+            case Action.ForEach each -> each.steps().steps().stream().flatMap(Opened::usedUpBy).flatMap(one -> inList(one.fact(),
+                                                                                                                      each,
+                                                                                                                      step).map(fact -> UsedUp.usedUp(one.step(),
+                                                                                                                                                      fact)));
+            case Action.Runs(Call call, Process inner) -> Stream.concat(call.replaces().stream(),
+                                                                        inner.order().steps().stream().flatMap(Opened::usedUpBy).map(UsedUp::fact).filter(step.gives()::contains)).map(fact -> UsedUp.usedUp(step,
+                                                                                                                                                                                                             fact));
+            case Action.Calls _, Action.Applies _ -> replacedBy(step).map(fact -> UsedUp.usedUp(step, fact));
+        };
     }
 
     private static Stream<String> inList(String fact, Action.ForEach each, Step loop) {

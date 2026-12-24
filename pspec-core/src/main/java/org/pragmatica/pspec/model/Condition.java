@@ -9,11 +9,13 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
-/// When a step runs. `parts` are the conditions that must all hold: one as it is written, and more for a step of a
-/// specification that itself runs under a condition. `cases` has those of the form `X is [not] a [or b ...]`, whose
+/// When a step runs. `parts` are the conditions that must all hold: those joined by `and`, and for a step of another
+/// specification also those under which that one runs. `cases` has those of the form `X is [not] a [or b ...]`, whose
 /// exclusion can be seen.
 public record Condition(String text, Set<String> uses, Set<String> parts, List<Cases> cases) {
     private static final Pattern WORD = Pattern.compile("\\w+");
+    /// Not one inside an expression, which stands in backticks.
+    private static final Pattern AND = Pattern.compile(" and (?=[^`]*(?:`[^`]*`[^`]*)*$)");
 
     public record Cases(String fact, boolean negated, List<String> names) {
         public static Cases cases(String fact, boolean negated, List<String> names) {
@@ -28,7 +30,12 @@ public record Condition(String text, Set<String> uses, Set<String> parts, List<C
     }
 
     public static Condition condition(String text, Set<String> uses) {
-        return new Condition(text, uses, Set.of(text), readCases(text));
+        var parts = AND.splitAsStream(text).toList();
+
+        return new Condition(text,
+                             uses,
+                             Set.copyOf(parts),
+                             parts.stream().flatMap(Condition::readCases).toList());
     }
 
     public boolean excludes(Condition other) {
@@ -63,11 +70,11 @@ public record Condition(String text, Set<String> uses, Set<String> parts, List<C
                      .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static List<Cases> readCases(String text) {
+    private static Stream<Cases> readCases(String text) {
         var sides = text.split(" is ", 2);
 
-        if (sides.length < 2 || text.contains(" and ") || text.contains("`")) {
-            return List.of();
+        if (sides.length < 2 || text.contains("`")) {
+            return Stream.empty();
         }
 
         var negated = sides[1].startsWith("not ");
@@ -75,8 +82,8 @@ public record Condition(String text, Set<String> uses, Set<String> parts, List<C
                     ? sides[1].substring(4)
                     : sides[1];
 
-        return List.of(Cases.cases(sides[0],
-                                   negated,
-                                   List.of(names.split(" or "))));
+        return Stream.of(Cases.cases(sides[0],
+                                     negated,
+                                     List.of(names.split(" or "))));
     }
 }
