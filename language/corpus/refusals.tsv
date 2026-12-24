@@ -15,6 +15,8 @@ example-contradicts-formula.refuse.md	PS132
 example-contradicts-table.refuse.md	PS132
 fact-not-always-there.refuse.md	PS133
 fact-redeclared.refuse.md	PS106
+fallback-never-tried.refuse.md	PS134
+fallback-of-two-steps.refuse.md	PS134
 frontmatter-key.refuse.md	PS003 PS202
 guarantee-mode-missing.refuse.md	PS108
 input-rule-without-problem.refuse.md	PS109
