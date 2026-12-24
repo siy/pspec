@@ -36,6 +36,59 @@ class ContradictionTest {
         assertThat(messages(text.replaceFirst(java.util.regex.Pattern.quote(lines(right)), lines(wrong)))).contains(message);
     }
 
+    /// Steps `a`, `b` and `c` are added; what else is wrong with them does not matter here.
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', textBlock = """
+        a, try c / b, try c / c;                             PS134 step c is the fallback of step a and of step b; both can run and fail, so give each its own
+        a when queue, try c / b when open, try c / c;        ''
+        a when queue, try c / b when queue, try c / c;       PS134 step c is the fallback of step a and of step b
+        a, try b / b, fallback, try c / c;                   ''
+        a / c;                                               PS134 step c runs as fallback, but no step says `if it fails: try c`
+        """)
+    void read_wantsOneStepBehindAFallback(String steps, String message) throws IOException {
+        var said = messages(Files.readString(PLACE) + fallbacks(steps));
+
+        if (message.isEmpty()) {
+            assertThat(said).doesNotContain("PS134", "PS2");
+        } else {
+            assertThat(said).containsOnlyOnce("PS134").contains(message);
+        }
+    }
+
+    /// `c` holds the place when the offer or the free place fails. So it may not do so beside a third step that holds one
+    /// when places are open, though it never meets that step when places go to the queue.
+    @Test
+    void read_refusesAFactGivenTwice_whenOnlyOneOfTheStepsThatFailExcludesTheOther() throws IOException {
+        var steps = """
+
+            ### a
+            - runs when: PlaceSource is queue
+            - does: Courses.leaveQueue
+            - if it fails: try c
+            ### b
+            - runs when: PlaceSource is open
+            - does: Courses.leaveQueue
+            - if it fails: try c
+            ### c
+            - runs when: as fallback
+            - does: Letters.send
+            """;
+        var text = Files.readString(PLACE);
+
+        assertThat(messages(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n") + steps)).contains("PS127");
+        assertThat(messages(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n") + steps.replace("- does: Courses.leaveQueue\n- if it fails: try c\n### c", "- does: Courses.leaveQueue\n### c"))).doesNotContain("PS127");
+    }
+
+    /// `c` is always a fallback.
+    private static String fallbacks(String steps) {
+        return java.util.Arrays.stream(steps.split(" / ")).map(String::strip).map(step -> {
+            var when = step.contains("fallback") || step.equals("c") ? "- runs when: as fallback\n" : step.contains("when") ? "- runs when: PlaceSource is " + (step.contains("queue") ? "queue" : "open") + "\n" : "";
+            var tries = step.contains("try") ? "- if it fails: try " + step.substring(step.length() - 1) + "\n" : "";
+
+            return "### " + step.charAt(0) + "\n" + when + "- does: Courses.leaveQueue\n" + tries;
+        }).collect(java.util.stream.Collectors.joining("", "\n", ""));
+    }
+
     /// The fallback gives what the step before it did not.
     @Test
     void read_accepts_whatAFallbackGivesInstead() throws IOException {

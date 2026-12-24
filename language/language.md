@@ -106,6 +106,9 @@ change is not in place.
 **A step without `if it fails` fails the process** when it fails. `if it fails: try <step>` runs another step instead,
 one that has `runs when: as fallback`; the failure then goes no further.
 
+**A fallback stands in for one step.** Some step must try it, or it never runs. Two steps can share a fallback only when never
+both run: otherwise both could fail, and it would have to run twice.
+
 **When the process fails, the changes in place are undone**, by position in the step order, latest first, each by its
 `inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
 too. The calls of a transaction happen together or not at all, and are undone by the transaction's inverse.

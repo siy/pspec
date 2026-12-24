@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -139,8 +140,33 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                                                                                                other,
                                                                                                                                steps))
                                                     .flatMap(other -> both(step, other))),
+                         steps.stream()
+                              .filter(Step::fallback)
+                              .flatMap(step -> fallback(step,
+                                                        triedBefore(step, steps).toList(),
+                                                        steps)),
                          inside)
                      .flatMap(refusals -> refusals);
+    }
+
+    /// If two steps could fail in one run, it would have to run twice; and what the one that did not fail has changed would
+    /// be forgotten when the fallback fails.
+    private Stream<Refusal> fallback(Step step, List<Step> tried, List<Step> steps) {
+        if (tried.isEmpty()) {
+            return Stream.of(refusal(Fault.WRONG_FALLBACK,
+                                     step,
+                                     "runs as fallback, but no step says `if it fails: try " + step.name() + "`"));
+        }
+
+        return tried.stream()
+                    .flatMap(one -> tried.stream()
+                                         .skip(tried.indexOf(one) + 1L)
+                                         .filter(other -> !isNeverWith(one, other, steps))
+                                         .map(other -> refusal(Fault.WRONG_FALLBACK,
+                                                               step,
+                                                               "is the fallback of step " + one.name()
+                                                              + " and of step " + other.name()
+                                                              + "; both can run and fail, so give each its own")));
     }
 
     private Stream<Refusal> both(Step step, Step other) {
@@ -176,15 +202,34 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
         return shared;
     }
 
-    /// Never both: their conditions exclude each other, or one is tried when the other has failed. A fallback runs only
-    /// where the step before it was to run.
+    /// Never both with success: they never run together, or one is tried only when the other has failed.
     private static boolean isEither(Step one, Step other, List<Step> steps) {
-        return one.excludes(other) || triedBefore(one, steps).anyMatch(first -> first == other || isEither(first,
-                                                                                                           other,
-                                                                                                           steps)) || triedBefore(other,
-                                                                                                                                  steps).anyMatch(first -> first == one || isEither(one,
-                                                                                                                                                                                    first,
-                                                                                                                                                                                    steps));
+        return isInstead(one, other, steps) || isInstead(other, one, steps);
+    }
+
+    private static boolean isInstead(Step fallback, Step step, List<Step> steps) {
+        return isNeverWith(fallback, step, steps) || isTriedOnlyAfter(fallback,
+                                                                      steps,
+                                                                      first -> first == step || isInstead(first,
+                                                                                                          step,
+                                                                                                          steps));
+    }
+
+    /// Never both, not even when one fails. A fallback runs only where a step that tries it was to run.
+    private static boolean isNeverWith(Step one, Step other, List<Step> steps) {
+        return one.excludes(other) || isTriedOnlyAfter(one, steps, first -> isNeverWith(first, other, steps)) || isTriedOnlyAfter(other,
+                                                                                                                                  steps,
+                                                                                                                                  first -> isNeverWith(one,
+                                                                                                                                                       first,
+                                                                                                                                                       steps));
+    }
+
+    /// Whichever step tries it: one is not enough, because it may be another one that fails.
+    private static boolean isTriedOnlyAfter(Step fallback, List<Step> steps, Predicate<Step> such) {
+        var tried = triedBefore(fallback, steps).toList();
+
+        return ! tried.isEmpty() && tried.stream()
+                                         .allMatch(such);
     }
 
     private static Stream<Step> triedBefore(Step fallback, List<Step> steps) {

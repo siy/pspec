@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,20 +33,42 @@ class UndoTest {
         LongStream.range(0, 20_000).forEach(seed -> assertSaysWhatHappens(seed, true));
     }
 
-    private static void assertSaysWhatHappens(long seed, boolean conditions) {
-        var process = RandomProcess.randomProcess(seed, 2 + (int) (seed % 5), conditions);
-
-        process.order().steps().forEach(failed -> WORLDS.stream().filter(world -> runs(failed, world)).forEach(world -> assertInWorld(seed, process, failed, world)));
+    @Test
+    void undo_saysWhatHappens_withFallbacks() {
+        LongStream.range(0, 20_000).forEach(seed -> assertSaysWhatHappens(seed, RandomProcess.randomProcess(seed, 2 + (int) (seed % 5), true, true)));
     }
 
-    private static void assertInWorld(long seed, RandomProcess process, Step failed, Set<String> world) {
+    private static void assertSaysWhatHappens(long seed, boolean conditions) {
+        assertSaysWhatHappens(seed, RandomProcess.randomProcess(seed, 2 + (int) (seed % 5), conditions));
+    }
+
+    /// Only a step without a fallback fails the process.
+    private static void assertSaysWhatHappens(long seed, RandomProcess process) {
+        var steps = process.order().steps();
+        var tried = steps.stream().filter(step -> step.instead().isPresent()).toList();
+
+        steps.stream().filter(step -> step.instead().isEmpty())
+             .forEach(failed -> WORLDS.forEach(world -> subsets(tried).filter(over -> runs(failed, world, over, steps))
+                                                                      .forEach(over -> assertInWorld(seed, process, failed, world, over))));
+    }
+
+    private static Stream<List<Step>> subsets(List<Step> steps) {
+        return IntStream.range(0, 1 << steps.size())
+                        .mapToObj(bits -> IntStream.range(0, steps.size()).filter(i -> (bits >> i & 1) == 1).mapToObj(steps::get).toList());
+    }
+
+    /// `over` has the steps that fail and hand over to their fallback.
+    private static void assertInWorld(long seed, RandomProcess process, Step failed, Set<String> world, List<Step> over) {
         var order = process.order();
-        var running = order.steps().stream().filter(step -> runs(step, world)).toList();
+        var running = order.steps().stream().filter(step -> runs(step, world, over, order.steps())).toList();
+
+        if (!running.containsAll(over)) {
+            return;
+        }
         var said = Undo.undo(failed, order, process.calls(), Map.of());
 
-        IntStream.range(0, 1 << running.size())
-                 .mapToObj(bits -> IntStream.range(0, running.size()).filter(i -> (bits >> i & 1) == 1).mapToObj(running::get).toList())
-                 .filter(done -> isPossible(done, running, failed, order))
+        subsets(running).filter(ended -> isPossible(ended, running, failed, order))
+                 .map(ended -> ended.stream().filter(step -> !over.contains(step)).toList())
                  .peek(done -> assertWhenUndoingFails(seed, process, failed, said, done))
                  .forEach(done -> assertThat(told(said, done)).as("seed %d, %s fails after %s, told %s", seed, failed.name(), names(done), said)
                                                              .isEqualTo(undone(done, process)));
@@ -62,8 +85,11 @@ class UndoTest {
                                                                 .isEqualTo(undone(done, process, fails)));
     }
 
-    private static boolean runs(Step step, Set<String> world) {
-        return step.when().filter(when -> !world.contains(when.text())).isEmpty();
+    /// A fallback runs when a step that runs fails and tries it.
+    private static boolean runs(Step step, Set<String> world, List<Step> over, List<Step> steps) {
+        return step.fallback()
+               ? over.stream().anyMatch(tried -> tried.instead().filter(step.name()::equals).isPresent() && runs(tried, world, over, steps))
+               : step.when().filter(when -> !world.contains(when.text())).isEmpty();
     }
 
     /// Everything the failed step and every finished step waited for is finished; nothing after the failed step is.
