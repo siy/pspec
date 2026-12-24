@@ -3,10 +3,10 @@
 The [language](../language/language.md) says in words what a process does and what is undone when it fails. This is the same
 as definitions that a computer can run and prove things about.
 
-- `Process.lean`: steps, conditions, the order that facts give, what can have happened, and how a failed process ends, also
+- `Process.lean`: steps, conditions, fallbacks, the order that facts give, what can have happened, and how a failed process ends, also
   when an inverse fails.
 - `Derive.lean`: the undo that `pspec tree` shows a reader, worked out before anything runs; and `wellFormed`, what `pspec`
-  refuses otherwise (PS126, PS127, PS128, and the order of the steps).
+  refuses otherwise (PS126, PS127, PS128, PS134, and the order of the steps).
 - `Right.lean`: the proof that a reader is told what is done.
 - `Try.lean`: compares the two for random processes, in every world, after everything that can have happened.
 
@@ -14,14 +14,16 @@ as definitions that a computer can run and prove things about.
 
 - `derivation_is_right`: what a reader takes from the undo that was worked out in advance is what undoing does: the same
   steps, in the same order, and the same ones left to a person. This holds for every well-formed process, in every world,
-  after everything that can have happened, and whichever inverse fails.
+  after everything that can have happened, also when steps failed and their fallbacks ran, and whichever inverse fails.
+- `not_either`: two steps that the tool takes for never both, because their conditions exclude each other or one is tried only
+  when the other has failed, never both succeed.
 - `accepted_is_clean_or_recorded`: however a well-formed process fails, and whichever inverse fails, every change is undone,
   or a person is told of it. It takes for granted that an inverse that succeeds does what it says, and that one that fails
   leaves the change in place.
 - `running_may_end`: when a step fails while others run, letting them end is the same as if they had ended before. So
   everything said about undoing holds for them too.
 
-**Left out so far**: `For each`, steps that run another specification, fallbacks, transactions, `must follow`, and values.
+**Left out so far**: `For each`, steps that run another specification, transactions, `must follow`, and values.
 
 **What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`. That has its
 own tests, which compare it with a simulation. It also shortens what it says: it leaves out a step whose inverse cannot fail,

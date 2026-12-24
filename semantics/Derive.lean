@@ -28,10 +28,17 @@ deriving Repr
 /-- `i` is certainly done when `j` runs. -/
 def isDoneBy (p : Process) (i j : Nat) : Bool := before p i j && both? p i j Step.runsWith
 
+/-- `f` is tried only because `i` failed, directly or through other fallbacks. -/
+def isReplacedBy (p : Process) (i f : Nat) : Bool := go p.length f
+where
+  go : Nat → Nat → Bool
+    | 0, _ => false
+    | n + 1, f => (List.range p.length).any fun j => tries p j f && (i == j || go n j)
+
 /-- The changes that may be in place when `f` fails. -/
 def possible (p : Process) (f : Nat) : List Nat :=
   (List.range p.length).filter fun i =>
-    i != f && at? p i (·.changes) && !before p f i && !both? p i f Step.excludes
+    i != f && at? p i (·.changes) && !before p f i && !both? p i f Step.excludes && !isReplacedBy p i f
 
 /-- The ways in which the change of `i` goes for good, each with the steps that must all be done. Each step on such a way
 stands later than the one before it, so there are no more of them than steps. -/
@@ -81,17 +88,42 @@ def Ending.read : Ending → Option (List Nat × List Nat)
   | .undone u => some (u.order, u.failed)
   | .recorded _ => none
 
+/-- Some step tries `k`, and all that do are such. One is not enough, because it may be another one that fails. -/
+def triedOnlyAfter (p : Process) (k : Nat) (such : Nat → Bool) : Bool :=
+  (List.range p.length).any (tries p · k) && (List.range p.length).all fun i => !tries p i k || such i
+
+/-- Never both, not even when one fails. -/
+def neverWith (p : Process) (i j : Nat) : Bool := go p.length i j
+where
+  go : Nat → Nat → Nat → Bool
+    | 0, _, _ => false
+    | n + 1, i, j => both? p i j Step.excludes || triedOnlyAfter p i (go n · j) || triedOnlyAfter p j (go n i ·)
+
+/-- `i` never runs when `j` succeeds. -/
+def insteadOf (p : Process) (i j : Nat) : Bool := go p.length i
+where
+  go : Nat → Nat → Bool
+    | 0, _ => false
+    | n + 1, i => neverWith p i j || triedOnlyAfter p i fun t => t == j || go n t
+
+/-- Never both with success. -/
+def either (p : Process) (i j : Nat) : Bool := insteadOf p i j || insteadOf p j i
+
 /-- What the tool refuses, or sees to by putting the steps in order. For every two steps `s` and `t`, at `i` and `j`:
 
 - who gives a fact stands before who uses it;
 - a step uses what it replaces, and restores only what it replaced; one that changes nothing replaces nothing;
-- two steps give or use up the same fact only when they exclude each other. -/
+- two steps give or use up the same fact only when never both succeed;
+- a fallback stands behind the step that tries it, has no condition of its own, and two steps try the same one only when never
+  both run. -/
 def wellFormed (p : Process) : Bool :=
   p.all (fun s => s.replaces.all s.uses.contains && s.restores.all s.replaces.contains && s.gives.length <= 1
-      && (s.changes || s.replaces.isEmpty))
+      && (s.changes || s.replaces.isEmpty) && (!s.fallback || s.condition == none))
     && (List.range p.length).all fun i => (List.range p.length).all fun j => both? p i j fun s t =>
       (!meet s.gives t.uses || i < j)
-        && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || s.excludes t)
+        && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
+        && (s.instead != some j || i < j && t.fallback)
+        && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
 
 theorem both?_lt {p : Process} {i j : Nat} {f : Step → Step → Bool} (h : both? p i j f = true) :
     i < p.length ∧ j < p.length := by
@@ -114,25 +146,25 @@ theorem restoresEarlier_of_wellFormed {p : Process} (hp : wellFormed p = true) :
   simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, meet,
     List.any_eq_true, List.contains_iff_mem] at h
   have ⟨x, hx, hg⟩ := h
-  have hr : x ∈ p[k].replaces := by simpa using hs.1.1.2 x hx
-  have hu : x ∈ p[k].uses := by simpa using hs.1.1.1 x hr
+  have hr : x ∈ p[k].replaces := by simpa using hs.1.1.1.2 x hx
+  have hu : x ∈ p[k].uses := by simpa using hs.1.1.1.1 x hr
   have hm : meet p[i].gives p[k].uses = true := by
     simp only [meet, List.any_eq_true, List.contains_iff_mem]
     exact ⟨x, hg, hu⟩
   simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, hm,
     Bool.and_eq_true, Bool.or_eq_true, Bool.not_true, decide_eq_true_eq] at hij
-  simpa using hij.1
+  simpa using hij.1.1.1
 
 /-- For every process that the tool accepts, and whichever inverse fails: every change is undone, or a person is told of it. -/
 theorem accepted_is_clean_or_recorded {p : Process} (hp : wellFormed p = true) (done : List Nat) (fails : Nat → Bool) :
     Accounted p done fails (ending p done fails) :=
   clean_or_recorded (restoresEarlier_of_wellFormed hp) done fails
 
-/-- The derivation is right: in every world, after everything that can have happened when `f` fails, the reader expects
-what is done. -/
+/-- The derivation is right: in every world, after everything that can have happened when `f` fails and with it the process, the
+reader expects what is done. -/
 def DerivationIsRight : Prop :=
-  ∀ (p : Process), wellFormed p = true → ∀ (w : World) (done : List Nat) (f : Nat) (fails : Nat → Bool),
-    History p w done → mayStart p w done f = true →
-      (derive p f).read done fails = (ending p done fails).read
+  ∀ (p : Process), wellFormed p = true → ∀ (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool),
+    History p w ended → mayStart p w ended f = true → at? p f (·.instead == none) = true →
+      (derive p f).read (succeeded p w ended) fails = (ending p (succeeded p w ended) fails).read
 
 end PS

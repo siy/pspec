@@ -34,8 +34,11 @@ structure Wf (p : Process) : Prop where
   one : ∀ {k : Nat} {s : Step}, p[k]? = some s → s.gives.length ≤ 1
   changes : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.replaces → s.changes = true
   order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.uses → i < j
-  excludes : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → i ≠ j → x ∈ s.replaces → x ∈ t.replaces →
-    s.excludes t = true
+  either : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → i ≠ j → x ∈ s.replaces → x ∈ t.replaces →
+    either p i j = true
+  free : ∀ {k : Nat} {s : Step}, p[k]? = some s → s.fallback = true → s.condition = none
+  behind : ∀ {i j : Nat} {t : Step}, p[j]? = some t → tries p i j = true → t.fallback = true
+  single : ∀ {i j k : Nat}, k < p.length → i ≠ j → tries p i k = true → tries p j k = true → neverWith p i j = true
 
 theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   unfold wellFormed at hp
@@ -44,7 +47,9 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   have one : ∀ {k : Nat} {s : Step}, p[k]? = some s → _ := fun {k s} h => List.all_eq_true.mp h1 s (List.mem_of_getElem? h)
   have two : ∀ {i j : Nat} {s t : Step}, p[i]? = some s → p[j]? = some t →
       ((!meet s.gives t.uses || decide (i < j))
-        && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || s.excludes t)) = true := by
+        && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
+        && (s.instead != some j || decide (i < j) && t.fallback)
+        && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)) = true := by
     intro i j s t hi hj
     have li := (List.getElem?_eq_some_iff.mp hi).1
     have lj := (List.getElem?_eq_some_iff.mp hj).1
@@ -57,36 +62,107 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at this
-    exact this.1.1.1 x hx
+    exact this.1.1.1.1 x hx
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at this
-    exact this.1.1.2 x hx
+    exact this.1.1.1.2 x hx
   · intro k s h
     have := one h
     simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-    exact this.1.2
+    exact this.1.1.2
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at this
-    rcases this.2 with h | h
+    rcases this.1.2 with h | h
     · exact h
     · rw [List.isEmpty_iff.mp h] at hx; cases hx
   · intro i j s t x hi hj hg hu
     have := two hi hj
     have hm : meet s.gives t.uses = true := meet_iff.mpr ⟨x, hg, hu⟩
     simp only [hm, Bool.and_eq_true, Bool.not_true, Bool.false_or, decide_eq_true_eq] at this
-    exact this.1
+    exact this.1.1.1
   · intro i j s t x hi hj hne h1 h2
     have := two hi hj
     have hm : meet s.replaces t.replaces = true := meet_iff.mpr ⟨x, h1, h2⟩
     simp only [hm, Bool.and_eq_true, Bool.or_true, Bool.not_true, Bool.or_false, Bool.or_eq_true, beq_iff_eq] at this
-    exact this.2.resolve_left hne
+    exact this.1.1.2.resolve_left hne
+  · intro k s h hf
+    have := one h
+    simp only [hf, Bool.and_eq_true, Bool.not_true, Bool.false_or, beq_iff_eq] at this
+    exact this.2
+  · intro i j t hj h
+    obtain ⟨s, hi, h⟩ := at?_iff.mp h
+    have := two hi hj
+    simp only [Bool.and_eq_true] at this
+    have := this.1.2
+    rw [beq_iff_eq.mp h] at this
+    simp at this
+    exact this.2
+  · intro i j k _ hne h1 h2
+    obtain ⟨s, hi, h1⟩ := at?_iff.mp h1
+    obtain ⟨t, hj, h2⟩ := at?_iff.mp h2
+    have := two hi hj
+    simp only [Bool.and_eq_true] at this
+    have := this.2
+    rw [beq_iff_eq.mp h1, beq_iff_eq.mp h2] at this
+    simpa [hne] using this
+
+/-! ## Who runs -/
+
+/-- `k` runs and does not fail, or fails and the process with it. -/
+def works (p : Process) (w : World) (k : Nat) : Bool := runs p w k && !handsOver p w k
+
+theorem works_iff {p : Process} {w : World} {k : Nat} :
+    works p w k = true ↔ runs p w k = true ∧ handsOver p w k = false := by
+  simp [works]
+
+theorem holds_of_runs {p : Process} {w : World} {k : Nat} (h : runs p w k = true) : at? p k (·.holdsIn w) = true := by
+  unfold runs at h
+  cases hn : p.length with
+  | zero => rw [hn] at h; simp [runs.go] at h
+  | succ n =>
+    rw [hn] at h
+    unfold runs.go at h
+    obtain ⟨s, hs, h⟩ := at?_iff.mp h
+    rw [Bool.and_eq_true] at h
+    exact at?_iff.mpr ⟨s, hs, h.1⟩
+
+theorem runs_more {p : Process} {w : World} : ∀ n k, runs.go p w n k = true → runs.go p w (n + 1) k = true := by
+  intro n
+  induction n with
+  | zero => intro k h; simp [runs.go] at h
+  | succ n ih =>
+    intro k h
+    unfold runs.go at h ⊢
+    obtain ⟨s, hs, h⟩ := at?_iff.mp h
+    refine at?_iff.mpr ⟨s, hs, ?_⟩
+    rw [Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+    refine ⟨h.1, h.2.imp id fun h => ?_⟩
+    obtain ⟨i, hi, h⟩ := List.any_eq_true.mp h
+    rw [Bool.and_eq_true] at h
+    exact List.any_eq_true.mpr ⟨i, hi, by rw [Bool.and_eq_true]; exact ⟨h.1, ih i h.2⟩⟩
+
+/-- Behind a fallback that runs stands a step that ran and failed. -/
+theorem trier {p : Process} (wf : Wf p) {w : World} {i k : Nat} (hi : tries p i k = true) (h : runs p w k = true) :
+    ∃ j, j < p.length ∧ tries p j k = true ∧ handsOver p w j = true ∧ runs p w j = true := by
+  unfold runs at h
+  obtain ⟨n, hn⟩ : ∃ n, p.length = n + 1 := by
+    cases hn : p.length with
+    | zero => rw [hn] at h; simp [runs.go] at h
+    | succ n => exact ⟨n, rfl⟩
+  rw [hn] at h
+  unfold runs.go at h
+  obtain ⟨s, hs, h⟩ := at?_iff.mp h
+  rw [wf.behind hs hi, Bool.and_eq_true] at h
+  simp only [Bool.not_true, Bool.false_or, List.any_eq_true, Bool.and_eq_true] at h
+  obtain ⟨_, j, hj, ⟨h1, h2⟩, h3⟩ := h
+  exact ⟨j, List.mem_range.mp hj, h1, h2, by unfold runs; rw [hn]; exact runs_more n j h3⟩
 
 /-- Steps that both run do not exclude each other. -/
-theorem not_excludes {w : World} {s t : Step} (hs : s.runsIn w = true) (ht : t.runsIn w = true) :
+theorem not_excludes {w : World} {s t : Step} (hs : s.holdsIn w = true) (ht : t.holdsIn w = true) :
     s.excludes t = false := by
-  unfold Step.runsIn at hs ht
+  unfold Step.holdsIn at hs ht
   unfold Step.excludes
   cases hc : s.condition with
   | none => rfl
@@ -101,11 +177,137 @@ theorem not_excludes {w : World} {s t : Step} (hs : s.runsIn w = true) (ht : t.r
         simp [this]
       · simp [h]
 
+theorem no_exclusion {p : Process} {w : World} {i j : Nat} (hi : runs p w i = true) (hj : runs p w j = true) :
+    both? p i j Step.excludes = false := by
+  rw [← Bool.not_eq_true]; intro h
+  obtain ⟨s, t, hs, ht, h⟩ := both?_iff.mp h
+  obtain ⟨_, e1, r1⟩ := at?_iff.mp (holds_of_runs hi)
+  obtain ⟨_, e2, r2⟩ := at?_iff.mp (holds_of_runs hj)
+  rw [hs] at e1; cases e1
+  rw [ht] at e2; cases e2
+  rw [not_excludes r1 r2] at h; cases h
+
+theorem triedOnlyAfter_iff {p : Process} {k : Nat} {such : Nat → Bool} :
+    triedOnlyAfter p k such = true ↔ (∃ i, tries p i k = true) ∧ ∀ i, tries p i k = true → such i = true := by
+  have lt : ∀ {i}, tries p i k = true → i < p.length := fun h => at?_lt h
+  unfold triedOnlyAfter
+  simp only [Bool.and_eq_true, List.any_eq_true, List.all_eq_true, List.mem_range, Bool.or_eq_true, Bool.not_eq_true']
+  constructor
+  · rintro ⟨⟨i, _, h⟩, all⟩
+    exact ⟨⟨i, h⟩, fun j hj => (all j (lt hj)).resolve_left (by simp [hj])⟩
+  · rintro ⟨⟨i, h⟩, all⟩
+    refine ⟨⟨i, lt h, h⟩, fun j _ => ?_⟩
+    by_cases hj : tries p j k = true
+    · exact .inr (all j hj)
+    · exact .inl (by simpa using hj)
+
+/-- The step that ran and failed is such a one, too. -/
+theorem such_trier {p : Process} (wf : Wf p) {w : World} {k : Nat} {such : Nat → Bool}
+    (h : triedOnlyAfter p k such = true) (hk : runs p w k = true) :
+    ∃ j, such j = true ∧ handsOver p w j = true ∧ runs p w j = true := by
+  obtain ⟨⟨i, hi⟩, all⟩ := triedOnlyAfter_iff.mp h
+  obtain ⟨j, _, hj, ho, hr⟩ := trier wf hi hk
+  exact ⟨j, all j hj, ho, hr⟩
+
+theorem neverWith_go {p : Process} (wf : Wf p) {w : World} :
+    ∀ n i j, neverWith.go p n i j = true → runs p w i = true → runs p w j = true → False := by
+  intro n
+  induction n with
+  | zero => intro i j h; simp [neverWith.go] at h
+  | succ n ih =>
+    intro i j h hi hj
+    unfold neverWith.go at h
+    rw [Bool.or_eq_true, Bool.or_eq_true] at h
+    rcases h with (h | h) | h
+    · rw [no_exclusion hi hj] at h; cases h
+    · obtain ⟨t, ht, _, hr⟩ := such_trier wf h hi
+      exact ih t j ht hr hj
+    · obtain ⟨t, ht, _, hr⟩ := such_trier wf h hj
+      exact ih i t ht hi hr
+
+theorem insteadOf_go {p : Process} (wf : Wf p) {w : World} {j : Nat} (hj : works p w j = true) :
+    ∀ n i, insteadOf.go p j n i = true → runs p w i = true → False := by
+  have ⟨rj, oj⟩ := works_iff.mp hj
+  intro n
+  induction n with
+  | zero => intro i h; simp [insteadOf.go] at h
+  | succ n ih =>
+    intro i h hi
+    unfold insteadOf.go at h
+    rw [Bool.or_eq_true] at h
+    rcases h with h | h
+    · exact neverWith_go wf _ i j h hi rj
+    · obtain ⟨t, ht, ho, hr⟩ := such_trier wf h hi
+      rw [Bool.or_eq_true] at ht
+      rcases ht with ht | ht
+      · rw [beq_iff_eq.mp ht, oj] at ho; cases ho
+      · exact ih t ht hr
+
+/-- What the tool takes for never both is never both. -/
+theorem not_either {p : Process} (wf : Wf p) {w : World} {i j : Nat} (hi : works p w i = true) (hj : works p w j = true) :
+    either p i j = false := by
+  rw [← Bool.not_eq_true]; intro h
+  unfold either at h
+  rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact insteadOf_go wf hj _ i h (works_iff.mp hi).1
+  · exact insteadOf_go wf hi _ j h (works_iff.mp hj).1
+
+/-- A step does not meet those that never run with a fallback behind it. -/
+theorem replaced_apart {p : Process} (wf : Wf p) {w : World} {i : Nat} (hi : works p w i = true) :
+    ∀ n m t, neverWith.go p n m t = true → runs p w t = true → (i = m ∨ ∃ c, isReplacedBy.go p i c m = true) → False := by
+  intro n
+  induction n with
+  | zero => intro m t h; simp [neverWith.go] at h
+  | succ n ih =>
+    intro m t h ht hm
+    rcases hm with rfl | ⟨c, hc⟩
+    · exact neverWith_go wf _ i t h (works_iff.mp hi).1 ht
+    · cases c with
+      | zero => simp [isReplacedBy.go] at hc
+      | succ c =>
+        unfold isReplacedBy.go at hc
+        obtain ⟨j, _, hj⟩ := List.any_eq_true.mp hc
+        rw [Bool.and_eq_true, Bool.or_eq_true] at hj
+        unfold neverWith.go at h
+        rw [Bool.or_eq_true, Bool.or_eq_true] at h
+        rcases h with (h | h) | h
+        · obtain ⟨s, _, hs, _, h⟩ := both?_iff.mp h
+          unfold Step.excludes at h
+          rw [wf.free hs (wf.behind hs hj.1)] at h
+          cases h
+        · exact ih j t ((triedOnlyAfter_iff.mp h).2 j hj.1) ht (hj.2.imp beq_iff_eq.mp fun h => ⟨c, h⟩)
+        · obtain ⟨t', h', _, hr⟩ := such_trier wf h ht
+          exact ih m t' h' hr (.inr ⟨c + 1, by unfold isReplacedBy.go; exact hc⟩)
+
+/-- When the fallback runs, the step it stands in for has failed. -/
+theorem not_replaced {p : Process} (wf : Wf p) {w : World} {i f : Nat} (hi : works p w i = true) (hf : runs p w f = true) :
+    isReplacedBy p i f = false := by
+  rw [← Bool.not_eq_true]
+  have : ∀ n f, isReplacedBy.go p i n f = true → runs p w f = true → False := by
+    intro n
+    induction n with
+    | zero => intro f h; simp [isReplacedBy.go] at h
+    | succ n ih =>
+      intro f h hf
+      unfold isReplacedBy.go at h
+      obtain ⟨j, _, hj⟩ := List.any_eq_true.mp h
+      rw [Bool.and_eq_true, Bool.or_eq_true] at hj
+      obtain ⟨t, _, ht, ho, hr⟩ := trier wf hj.1 hf
+      by_cases e : j = t
+      · subst e
+        rcases hj.2 with h | h
+        · rw [← beq_iff_eq.mp h, (works_iff.mp hi).2] at ho; cases ho
+        · exact ih j h hr
+      · exact replaced_apart wf hi _ j t (wf.single (at?_lt (holds_of_runs hf)) e hj.1 ht) hr
+          (hj.2.imp beq_iff_eq.mp fun h => ⟨n, h⟩)
+  exact fun h => this _ f h hf
+
 theorem before_of_feeds {p : Process} {i j : Nat} (h : feeds p i j = true) : before p i j = true := by
   have hi : i < p.length := by
     unfold feeds at h
-    rw [Bool.and_eq_true] at h
-    exact (both?_lt h.2).1
+    rw [Bool.and_eq_true, Bool.or_eq_true] at h
+    exact h.2.elim (fun h => (both?_lt h).1) at?_lt
   unfold before
   obtain ⟨n, hn⟩ : ∃ n, p.length = n + 1 := ⟨p.length - 1, by omega⟩
   rw [hn]
@@ -117,39 +319,59 @@ theorem at?_lt' {p : Process} {k : Nat} {s : Step} (h : p[k]? = some s) : k < p.
 
 /-! ## What can have happened -/
 
-structure CanStart (p : Process) (w : World) (done : List Nat) (k : Nat) : Prop where
-  runs : at? p k (·.runsIn w) = true
-  new : k ∉ done
-  waits : ∀ {i}, before p i k = true → at? p i (·.runsIn w) = true → i ∈ done
+/-- `f` can start, and what is done was done as it should be. Of the steps that failed and handed over nothing is left. -/
+structure CanStart (p : Process) (w : World) (done : List Nat) (f : Nat) : Prop where
+  works : PS.works p w f = true
+  new : f ∉ done
+  waits : ∀ {i}, before p i f = true → PS.works p w i = true → i ∈ done
 
-theorem canStart {p : Process} {w : World} {done : List Nat} {k : Nat} (h : mayStart p w done k = true) :
-    CanStart p w done k := by
+structure Done (p : Process) (w : World) (done : List Nat) : Prop where
+  works : ∀ k ∈ done, PS.works p w k = true
+  waits : ∀ k ∈ done, ∀ {i}, before p i k = true → PS.works p w i = true → i ∈ done
+
+theorem mem_succeeded {p : Process} {w : World} {ended : List Nat} {i : Nat} :
+    i ∈ succeeded p w ended ↔ i ∈ ended ∧ handsOver p w i = false := by
+  simp [succeeded]
+
+theorem canStart {p : Process} {w : World} {ended : List Nat} {k : Nat} (h : mayStart p w ended k = true)
+    (hk : handsOver p w k = false) : CanStart p w (succeeded p w ended) k := by
   unfold mayStart at h
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-  refine ⟨h.1.1.1, by simpa using h.1.1.2, ?_⟩
-  intro i hb hr
-  have := List.all_eq_true.mp h.2 i (List.mem_range.mpr (at?_lt hr))
-  simpa [hb, hr] using this
+  refine ⟨works_iff.mpr ⟨h.1.1.1, hk⟩, fun hm => ?_, ?_⟩
+  · have := (mem_succeeded.mp hm).1
+    simp [this] at h
+  · intro i hb hw
+    have ⟨hr, ho⟩ := works_iff.mp hw
+    have := List.all_eq_true.mp h.2 i (List.mem_range.mpr (at?_lt (holds_of_runs hr)))
+    exact mem_succeeded.mpr ⟨by simpa [hb, hr] using this, ho⟩
 
-theorem history_runs {p : Process} {w : World} {done : List Nat} (h : History p w done) :
-    ∀ k ∈ done, at? p k (·.runsIn w) = true := by
-  induction h with
-  | start => simp
-  | step _ hk ih =>
-    intro i hi
-    rcases List.mem_cons.mp hi with rfl | hi
-    · exact (canStart hk).runs
-    · exact ih i hi
+theorem succeeded_over {p : Process} {w : World} {ended : List Nat} {k : Nat} (hk : handsOver p w k = true) :
+    succeeded p w (k :: ended) = succeeded p w ended := by
+  simp [succeeded, hk]
 
-theorem history_waits {p : Process} {w : World} {done : List Nat} (h : History p w done) :
-    ∀ k ∈ done, ∀ {i}, before p i k = true → at? p i (·.runsIn w) = true → i ∈ done := by
+theorem succeeded_cons {p : Process} {w : World} {ended : List Nat} {k : Nat} (hk : handsOver p w k = false) :
+    succeeded p w (k :: ended) = k :: succeeded p w ended := by
+  simp [succeeded, hk]
+
+theorem history_done {p : Process} {w : World} {ended : List Nat} (h : History p w ended) :
+    Done p w (succeeded p w ended) := by
   induction h with
-  | start => simp
-  | step _ hk ih =>
-    intro k hm i hb hr
-    rcases List.mem_cons.mp hm with rfl | hm
-    · exact List.mem_cons_of_mem _ ((canStart hk).waits hb hr)
-    · exact List.mem_cons_of_mem _ (ih k hm hb hr)
+  | start => exact ⟨by simp [succeeded], by simp [succeeded]⟩
+  | @step ended k _ hk ih =>
+    by_cases ho : handsOver p w k = true
+    · rw [succeeded_over ho]; exact ih
+    · have ho : handsOver p w k = false := by simpa using ho
+      have cs := canStart hk ho
+      rw [succeeded_cons ho]
+      constructor
+      · intro i hi
+        rcases List.mem_cons.mp hi with rfl | hi
+        · exact cs.works
+        · exact ih.works i hi
+      · intro j hj i hb hw
+        rcases List.mem_cons.mp hj with rfl | hj
+        · exact List.mem_cons_of_mem _ (cs.waits hb hw)
+        · exact List.mem_cons_of_mem _ (ih.waits j hj hb hw)
 
 /-! ## Who used a change up -/
 
@@ -182,8 +404,8 @@ theorem changes_of_usesUp {p : Process} (wf : Wf p) {k i : Nat} (h : usesUp p k 
   exact at?_iff.mpr ⟨s, hs, wf.changes hs h1⟩
 
 /-- Only one step that runs uses a change up. -/
-theorem user_unique {p : Process} (wf : Wf p) {w : World} {j k i : Nat} (hj : at? p j (·.runsIn w) = true)
-    (hk : at? p k (·.runsIn w) = true) (h1 : usesUp p j i = true) (h2 : usesUp p k i = true) : j = k := by
+theorem user_unique {p : Process} (wf : Wf p) {w : World} {j k i : Nat} (hj : works p w j = true)
+    (hk : works p w k = true) (h1 : usesUp p j i = true) (h2 : usesUp p k i = true) : j = k := by
   by_cases hne : j = k
   · exact hne
   · obtain ⟨s, t, x, hs, ht, hx, hg⟩ := usesUp_iff.mp h1
@@ -196,37 +418,40 @@ theorem user_unique {p : Process} (wf : Wf p) {w : World} {j k i : Nat} (hj : at
       | [z] => rw [hgs] at hg hg'; simp at hg hg'; rw [hg, hg']
       | _ :: _ :: _ => rw [hgs] at hl; simp at hl
     subst this
-    obtain ⟨_, e1, r1⟩ := at?_iff.mp hj
-    obtain ⟨_, e2, r2⟩ := at?_iff.mp hk
-    rw [hs] at e1; cases e1
-    rw [hs'] at e2; cases e2
-    have := wf.excludes hs hs' hne hx hy
-    rw [not_excludes r1 r2] at this
+    have := wf.either hs hs' hne hx hy
+    rw [not_either wf hj hk] at this
     cases this
 
 /-- What is used up was given before. -/
-theorem before_of_usesUp {p : Process} (wf : Wf p) {w : World} {k i : Nat} (hk : at? p k (·.runsIn w) = true)
-    (hi : at? p i (·.runsIn w) = true) (h : usesUp p k i = true) : before p i k = true := by
+theorem before_of_usesUp {p : Process} (wf : Wf p) {w : World} {k i : Nat} (hk : works p w k = true)
+    (hi : works p w i = true) (h : usesUp p k i = true) : before p i k = true := by
   have hlt := lt_of_usesUp wf h
   obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp h
-  obtain ⟨_, e1, r1⟩ := at?_iff.mp hk
-  obtain ⟨_, e2, r2⟩ := at?_iff.mp hi
+  obtain ⟨_, e1, r1⟩ := at?_iff.mp (holds_of_runs (works_iff.mp hk).1)
+  obtain ⟨_, e2, r2⟩ := at?_iff.mp (holds_of_runs (works_iff.mp hi).1)
   rw [hs] at e1; cases e1
   rw [ht] at e2; cases e2
   apply before_of_feeds
   unfold feeds
-  rw [Bool.and_eq_true]
-  refine ⟨by simp; omega, both?_iff.mpr ⟨t, s, ht, hs, ?_⟩⟩
+  rw [Bool.and_eq_true, Bool.or_eq_true]
+  refine ⟨by simp; omega, .inl <| both?_iff.mpr ⟨t, s, ht, hs, ?_⟩⟩
   rw [not_excludes r2 r1, meet_iff.mpr ⟨x, h2, wf.uses hs h1⟩]
   rfl
 
 /-- In place is what was changed and not used up by anything done. -/
-theorem mem_inPlace {p : Process} (wf : Wf p) {w : World} {done : List Nat} (h : History p w done) (i : Nat) :
-    i ∈ inPlace p done ↔ i ∈ done ∧ at? p i (·.changes) = true ∧ ∀ k ∈ done, usesUp p k i = false := by
+theorem mem_inPlace {p : Process} (wf : Wf p) {w : World} {ended : List Nat} (h : History p w ended) (i : Nat) :
+    i ∈ inPlace p (succeeded p w ended) ↔ i ∈ succeeded p w ended ∧ at? p i (·.changes) = true ∧
+      ∀ k ∈ succeeded p w ended, usesUp p k i = false := by
   induction h with
-  | start => simp [inPlace]
-  | @step done k hd hk ih =>
-    have cs := canStart hk
+  | start => simp [inPlace, succeeded]
+  | @step ended k hd hk ih =>
+    by_cases ho : handsOver p w k = true
+    · rw [succeeded_over ho]; exact ih
+    have ho : handsOver p w k = false := by simpa using ho
+    have cs := canStart hk ho
+    have hd := history_done hd
+    rw [succeeded_cons ho]
+    generalize succeeded p w ended = done at ih cs hd
     have split : i ∈ inPlace p (k :: done) ↔
         (i = k ∧ at? p k (·.changes) = true) ∨ (i ∈ inPlace p done ∧ usesUp p k i = false) := by
       rw [show inPlace p (k :: done) = if at? p k (·.changes) then k :: (inPlace p done).filter fun i => !usesUp p k i
@@ -241,7 +466,7 @@ theorem mem_inPlace {p : Process} (wf : Wf p) {w : World} {done : List Nat} (h :
         intro hu
         rcases List.mem_cons.mp hj with rfl | hj
         · exact absurd (lt_of_usesUp wf hu) (Nat.lt_irrefl _)
-        · exact cs.new (history_waits hd j hj (before_of_usesUp wf (history_runs hd j hj) cs.runs hu) cs.runs)
+        · exact cs.new (hd.waits j hj (before_of_usesUp wf (hd.works j hj) cs.works hu) cs.works)
       · refine ⟨List.mem_cons_of_mem _ hm, hc, ?_⟩
         intro j hj
         rcases List.mem_cons.mp hj with rfl | hj
@@ -333,32 +558,36 @@ theorem isDone_of_isDoneBy {p : Process} {w : World} {done : List Nat} {f i : Na
   unfold isDoneBy at h
   rw [Bool.and_eq_true] at h
   obtain ⟨s, t, hs, ht, hw⟩ := both?_iff.mp h.2
-  obtain ⟨_, e, r⟩ := at?_iff.mp cs.runs
+  obtain ⟨_, e, r⟩ := at?_iff.mp (holds_of_runs (works_iff.mp cs.works).1)
   rw [ht] at e; cases e
-  refine cs.waits h.1 (at?_iff.mpr ⟨s, hs, ?_⟩)
   unfold Step.runsWith at hw
-  unfold Step.runsIn at r ⊢
-  simp only [Bool.or_eq_true, beq_iff_eq] at hw
-  rcases hw with hw | hw
-  · simp [hw]
-  · rw [hw]; exact r
+  simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at hw
+  refine cs.waits h.1 (works_iff.mpr ⟨?_, ?_⟩)
+  · unfold runs
+    obtain ⟨n, hn⟩ : ∃ n, p.length = n + 1 := ⟨p.length - 1, by have := at?_lt' hs; omega⟩
+    rw [hn]
+    unfold runs.go
+    refine at?_iff.mpr ⟨s, hs, ?_⟩
+    simp only [hw.1.1, Bool.not_false, Bool.true_or, Bool.and_true]
+    unfold Step.holdsIn at r ⊢
+    rcases hw.2 with hw | hw
+    · simp [hw]
+    · rw [hw]; exact r
+  · unfold handsOver at?
+    simp [hs, hw.1.2]
 
-theorem possible_of_done {p : Process} {w : World} {done : List Nat} {f i : Nat} (hd : History p w done)
+theorem possible_of_done {p : Process} (wf : Wf p) {w : World} {done : List Nat} {f i : Nat} (hd : Done p w done)
     (cs : CanStart p w done f) (hi : i ∈ done) (hc : at? p i (·.changes) = true) : i ∈ possible p f := by
   unfold possible
-  have hr := history_runs hd i hi
+  have hw := hd.works i hi
+  have hr := (works_iff.mp hw).1
+  have hf := (works_iff.mp cs.works).1
   have h1 : i ≠ f := by rintro rfl; exact cs.new hi
   have h2 : before p f i = false := by
-    rw [← Bool.not_eq_true]; intro h; exact cs.new (history_waits hd i hi h cs.runs)
-  have h3 : both? p i f Step.excludes = false := by
-    rw [← Bool.not_eq_true]; intro h
-    obtain ⟨s, t, hs, ht, h⟩ := both?_iff.mp h
-    obtain ⟨_, e1, r1⟩ := at?_iff.mp hr
-    obtain ⟨_, e2, r2⟩ := at?_iff.mp cs.runs
-    rw [hs] at e1; cases e1
-    rw [ht] at e2; cases e2
-    rw [not_excludes r1 r2] at h; cases h
-  simp [at?_lt hr, h1, h2, h3, hc]
+    rw [← Bool.not_eq_true]; intro h; exact cs.new (hd.waits i hi h cs.works)
+  have h3 := no_exclusion hr hf
+  have h4 := not_replaced wf hw hf
+  simp [at?_lt (holds_of_runs hr), h1, h2, h3, h4, hc]
 
 def gone (p : Process) (among done : List Nat) (n i : Nat) : Prop :=
   ∃ way ∈ removals.go p among n i, ∀ k ∈ way, k ∈ done
@@ -370,13 +599,13 @@ section
 variable {p : Process} {w : World} {done : List Nat} {f : Nat} {fails : Nat → Bool}
 
 /-- A step that is done and uses something up is one that the tool looks at. -/
-theorem user_is_among (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
+theorem user_is_among (wf : Wf p) (hd : Done p w done) (cs : CanStart p w done f)
     (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) {k i : Nat} (hk : k ∈ done) (hu : usesUp p k i = true) :
     k ∈ (possible p f).filter fun k => usesUp p k i && !at? p k (·.isForGood) := by
   rw [List.mem_filter]
-  exact ⟨possible_of_done hd cs hk (changes_of_usesUp wf hu), by simp [hu, hn k hk]⟩
+  exact ⟨possible_of_done wf hd cs hk (changes_of_usesUp wf hu), by simp [hu, hn k hk]⟩
 
-theorem gone_succ (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
+theorem gone_succ (wf : Wf p) (hd : Done p w done) (cs : CanStart p w done f)
     (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) (n i : Nat) :
     gone p (possible p f) done (n + 1) i ↔
       ∃ k ∈ done, usesUp p k i = true ∧ (givesBack p k i = false ∨ gone p (possible p f) done n k) := by
@@ -422,7 +651,7 @@ theorem gone_succ (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
       rw [ite_eq_right hb]
       simp
 
-theorem back_succ (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
+theorem back_succ (wf : Wf p) (hd : Done p w done) (cs : CanStart p w done f)
     (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) (n i : Nat) :
     back p (possible p f) done fails (n + 1) i ↔
       ∃ k ∈ done, givesBack p k i = true ∧ (fails k = true ∨ back p (possible p f) done fails n k) := by
@@ -467,7 +696,7 @@ theorem back_succ (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
         | cons a rest => simpa [List.getLast?_cons_cons] using hl
 
 /-- Ways longer than the process say nothing new: every step on a way stands later than the one before it. -/
-theorem fuel (wf : Wf p) (hd : History p w done) (cs : CanStart p w done f)
+theorem fuel (wf : Wf p) (hd : Done p w done) (cs : CanStart p w done f)
     (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) :
     ∀ n i, p.length ≤ n + i →
       ((gone p (possible p f) done (n + 1) i ↔ gone p (possible p f) done n i) ∧
@@ -524,7 +753,7 @@ theorem expected_iff {p : Process} {among done : List Nat} {fails : Nat → Bool
     List.contains_iff_mem, and_assoc]
 
 theorem expected_follows {p : Process} (wf : Wf p) {w : World} {done : List Nat} {f : Nat} {fails : Nat → Bool}
-    (hd : History p w done) (cs : CanStart p w done f) (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) :
+    (hd : Done p w done) (cs : CanStart p w done f) (hn : ∀ k ∈ done, at? p k (·.isForGood) = false) :
     Follows p done fails (expected p (possible p f) done fails) := by
   intro i
   rw [expected_iff, ← (fuel (fails := fails) wf hd cs hn p.length i (by omega)).1, ← (fuel (fails := fails) wf hd cs hn p.length i (by omega)).2,
@@ -553,7 +782,7 @@ theorem expected_follows {p : Process} (wf : Wf p) {w : World} {done : List Nat}
     · obtain ⟨hk, _, hng, hnb⟩ := expected_iff.mp hT
       have hu := usesUp_of_givesBack wf hgb
       have only : ∀ j ∈ done, usesUp p j i = true → j = k := fun j hj hj' =>
-        user_unique wf (history_runs hd j hj) (history_runs hd k hk) hj' hu
+        user_unique wf (hd.works j hj) (hd.works k hk) hj' hu
       constructor
       · rintro ⟨j, hj, hju, h⟩
         obtain rfl := only j hj hju
@@ -593,9 +822,15 @@ theorem read_parts {g : Nat → Option Reversal} {h : Reversal → Bool} {T : Na
       · simp [hg, ht, hi.2, this]
 
 theorem derivation_is_right : DerivationIsRight := by
-  intro p hp w done f fails hd hf
+  intro p hp w ended f fails hh hf hi
   have wf := wf_of_wellFormed hp
-  have cs := canStart hf
+  have cs := canStart hf (by
+    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
+    unfold handsOver at?
+    simp [hs, beq_iff_eq.mp h])
+  have hd := history_done hh
+  have place := mem_inPlace wf hh
+  generalize succeeded p w ended = done at cs hd place
   have changes_of_good : ∀ {i}, at? p i (·.isForGood) = true → at? p i (·.changes) = true := by
     intro i h
     obtain ⟨s, hs, h⟩ := at?_iff.mp h
@@ -604,7 +839,7 @@ theorem derivation_is_right : DerivationIsRight := by
     unfold Step.changes
     rw [beq_iff_eq.mp h]; rfl
   have stop : ∀ i ∈ done, at? p i (·.isForGood) = true → i ∈ (possible p f).filter fun i => at? p i (·.isForGood) :=
-    fun i hi h => List.mem_filter.mpr ⟨possible_of_done hd cs hi (changes_of_good h), h⟩
+    fun i hi h => List.mem_filter.mpr ⟨possible_of_done wf hd cs hi (changes_of_good h), h⟩
   by_cases hg : ∃ i ∈ done, at? p i (·.isForGood) = true
   · obtain ⟨i, hi, h⟩ := hg
     have e : ending p done fails = .recorded (inPlace p done) := by
@@ -632,7 +867,7 @@ theorem derivation_is_right : DerivationIsRight := by
       simpa using hn
     have follows := undo_follows wf (expected_follows (fails := fails) wf hd cs hn) p.length (inPlace p done) (by
       intro i hi
-      rw [mem_inPlace wf hd]
+      rw [place]
       constructor
       · rintro ⟨a, b, c⟩; exact ⟨a, b, .inl c⟩
       · rintro ⟨a, b, c | ⟨k, hk, hb, _⟩⟩
@@ -657,14 +892,14 @@ theorem derivation_is_right : DerivationIsRight := by
     · have all : (possible p f).reverse.filter (expected p (possible p f) done fails) =
           (List.range p.length).reverse.filter (expected p (possible p f) done fails) := by
         have : (possible p f).reverse = (List.range p.length).reverse.filter fun i =>
-            i != f && at? p i (·.changes) && !before p f i && !both? p i f Step.excludes := by
+            i != f && at? p i (·.changes) && !before p f i && !both? p i f Step.excludes && !isReplacedBy p i f := by
           unfold possible; rw [List.filter_reverse]
         rw [this, List.filter_filter]
         apply List.filter_congr
         intro i _
         by_cases h : expected p (possible p f) done fails i = true
         · have hi := expected_iff.mp h
-          have := (List.mem_filter.mp (possible_of_done hd cs hi.1 hi.2.1)).2
+          have := (List.mem_filter.mp (possible_of_done wf hd cs hi.1 hi.2.1)).2
           simp only [h, this, Bool.and_true]
         · simp only [Bool.not_eq_true] at h
           simp [h]
@@ -675,7 +910,7 @@ theorem derivation_is_right : DerivationIsRight := by
       have hc : at? p i (·.changes) = true := by
         have := (List.mem_filter.mp hi).2
         simp only [Bool.and_eq_true] at this
-        exact this.1.1.2
+        exact this.1.1.1.2
       -- leaving out what is certainly done changes nothing
       have ways : ((removals p (possible p f) i).map (·.filter fun k => !isDoneBy p k f)).any (·.all done.contains) =
           (removals p (possible p f) i).any (·.all done.contains) := by

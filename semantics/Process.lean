@@ -4,7 +4,7 @@
 The meaning of a specification's steps: which may run when, what they leave behind, and what is undone when one fails.
 Everything here can be run. `Derive.lean` has what the tool tells a reader about undoing, and `Try.lean` compares the two.
 
-Left out so far: `For each`, steps that run another specification, fallbacks, transactions, and `must follow`.
+Left out so far: `For each`, steps that run another specification, transactions, and `must follow`.
 -/
 
 namespace PS
@@ -31,13 +31,20 @@ structure Step where
   replaces : List Fact := []
   effect : Effect := .nothing
   condition : Option Condition := none
+  /-- Runs only when a step that has it as `instead` fails. -/
+  fallback : Bool := false
+  /-- The step that is tried when this one fails. Without it, the process fails. -/
+  instead : Option Nat := none
 deriving Repr
 
 /-- The steps in position. A step is named by its position. -/
 abbrev Process := List Step
 
-/-- The case of each fact that is a choice. Nobody knows it in advance. -/
-abbrev World := Fact → String
+/-- What nobody knows in advance: the case of each fact that is a choice, and which steps will fail. Only those are asked for
+that have a fallback; when another one fails, the process does. -/
+structure World where
+  answer : Fact → String
+  fails : Nat → Bool
 
 def meet (one other : List Fact) : Bool := one.any other.contains
 
@@ -52,19 +59,19 @@ def restores (s : Step) : List Fact :=
   | .change facts => facts
   | _ => []
 
-def runsIn (w : World) (s : Step) : Bool :=
+def holdsIn (w : World) (s : Step) : Bool :=
   match s.condition with
   | none => true
-  | some c => w c.fact == c.case
+  | some c => w.answer c.fact == c.case
 
 def excludes (s t : Step) : Bool :=
   match s.condition, t.condition with
   | some c, some d => c.fact == d.fact && c.case != d.case
   | _, _ => false
 
-/-- Whenever `t` runs, `s` runs too. -/
+/-- Whenever `t` runs, `s` runs too and does not fail, or the process does. -/
 def runsWith (s t : Step) : Bool :=
-  s.condition == none || s.condition == t.condition
+  !s.fallback && s.instead == none && (s.condition == none || s.condition == t.condition)
 
 end Step
 
@@ -74,9 +81,24 @@ def at? (p : Process) (i : Nat) (f : Step → Bool) : Bool := (p[i]?).any f
 def both? (p : Process) (i j : Nat) (f : Step → Step → Bool) : Bool :=
   (p[i]?).any fun s => (p[j]?).any (f s)
 
-/-- `j` waits for what `i` gives. -/
+/-- `i` hands over to `k` when it fails. -/
+def tries (p : Process) (i k : Nat) : Bool := at? p i (·.instead == some k)
+
+/-- `i` fails, and its fallback is tried. -/
+def handsOver (p : Process) (w : World) (i : Nat) : Bool := w.fails i && at? p i (·.instead != none)
+
+/-- A step runs when its condition holds; a fallback, when one that tries it runs and fails. Chains longer than the process say
+nothing new. -/
+def runs (p : Process) (w : World) (k : Nat) : Bool := go p.length k
+where
+  go : Nat → Nat → Bool
+    | 0, _ => false
+    | n + 1, k => at? p k fun s =>
+        s.holdsIn w && (!s.fallback || (List.range p.length).any fun i => tries p i k && handsOver p w i && go n i)
+
+/-- `j` waits for what `i` gives, or for `i` to fail. -/
 def feeds (p : Process) (i j : Nat) : Bool :=
-  i != j && both? p i j fun s t => meet s.gives t.uses && !s.excludes t
+  i != j && (both? p i j (fun s t => meet s.gives t.uses && !s.excludes t) || tries p i j)
 
 /-- `j` comes after `i`, directly or by way of others. Paths longer than the process say nothing new. -/
 def before (p : Process) (i j : Nat) : Bool := go p.length i j
@@ -90,15 +112,19 @@ def isThere (p : Process) (done : List Nat) (k : Nat) : Bool :=
   at? p k fun s => s.replaces.all fun x =>
     !(p.any (·.gives.contains x)) || done.any fun i => at? p i (·.gives.contains x)
 
-/-- Everything `k` waits for is done. What does not run in this world is not waited for. -/
-def mayStart (p : Process) (w : World) (done : List Nat) (k : Nat) : Bool :=
-  at? p k (·.runsIn w) && !done.contains k && isThere p done k
-    && (List.range p.length).all fun i => !(before p i k && at? p i (·.runsIn w)) || done.contains i
+/-- Of the steps that ended, those that did not fail. -/
+def succeeded (p : Process) (w : World) (ended : List Nat) : List Nat := ended.filter (!handsOver p w ·)
 
-/-- What can have happened, the latest first. Steps that do not wait for each other end in any order. -/
+/-- Everything `k` waits for has ended. What does not run in this world is not waited for. -/
+def mayStart (p : Process) (w : World) (ended : List Nat) (k : Nat) : Bool :=
+  runs p w k && !ended.contains k && isThere p (succeeded p w ended) k
+    && (List.range p.length).all fun i => !(before p i k && runs p w i) || ended.contains i
+
+/-- What can have happened: the steps that ended, the latest first, also those that failed and handed over. Steps that do not
+wait for each other end in any order. -/
 inductive History (p : Process) (w : World) : List Nat → Prop where
   | start : History p w []
-  | step {done : List Nat} {k : Nat} : History p w done → mayStart p w done k → History p w (k :: done)
+  | step {ended : List Nat} {k : Nat} : History p w ended → mayStart p w ended k → History p w (k :: ended)
 
 /-! ## Changes in place -/
 
@@ -157,17 +183,21 @@ def ending (p : Process) (done : List Nat) (fails : Nat → Bool) : Ending :=
 
 /-- Nothing new starts, and what runs may end. That is the same as if it had ended before: so everything that is said about
 a failure after some history holds for the steps that were running too. -/
-theorem running_may_end {p : Process} {w : World} {done : List Nat} {r f : Nat} (hd : History p w done)
-    (hr : mayStart p w done r = true) (hf : mayStart p w done f = true) (hne : r ≠ f) :
-    History p w (r :: done) ∧ mayStart p w (r :: done) f = true := by
+theorem running_may_end {p : Process} {w : World} {ended : List Nat} {r f : Nat} (hd : History p w ended)
+    (hr : mayStart p w ended r = true) (hf : mayStart p w ended f = true) (hne : r ≠ f) :
+    History p w (r :: ended) ∧ mayStart p w (r :: ended) f = true := by
   refine ⟨.step hd hr, ?_⟩
-  have still : isThere p done f = true → isThere p (r :: done) f = true := by
+  have more : ∀ i ∈ succeeded p w ended, i ∈ succeeded p w (r :: ended) := by
+    intro i hi
+    have ⟨h, g⟩ := List.mem_filter.mp hi
+    exact List.mem_filter.mpr ⟨List.mem_cons_of_mem _ h, g⟩
+  have still : isThere p (succeeded p w ended) f = true → isThere p (succeeded p w (r :: ended)) f = true := by
     unfold isThere at?
     cases p[f]? with
     | none => simp
     | some s =>
-      simp only [Option.any_some, List.all_eq_true, Bool.or_eq_true, List.any_cons]
-      exact fun h x hx => (h x hx).imp id Or.inr
+      simp only [Option.any_some, List.all_eq_true, Bool.or_eq_true, List.any_eq_true]
+      exact fun h x hx => (h x hx).imp id fun ⟨i, hi, g⟩ => ⟨i, more i hi, g⟩
   unfold mayStart at hf ⊢
   simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.contains_cons,
     Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hf ⊢
