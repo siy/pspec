@@ -113,17 +113,19 @@ def either (p : Process) (i j : Nat) : Bool := insteadOf p i j || insteadOf p j 
 
 - who gives a fact stands before who uses it;
 - a step uses what it replaces, and restores only what it replaced; one that changes nothing replaces nothing;
+- a step that restores something of what another one gave restores all that it used up of it;
 - two steps give or use up the same fact only when never both succeed;
 - a fallback stands behind the step that tries it, has no condition of its own, and two steps try the same one only when never
   both run. -/
 def wellFormed (p : Process) : Bool :=
-  p.all (fun s => s.replaces.all s.uses.contains && s.restores.all s.replaces.contains && s.gives.length <= 1
+  p.all (fun s => s.replaces.all s.uses.contains && s.restores.all s.replaces.contains
       && (s.changes || s.replaces.isEmpty) && (s.fallback == none || s.condition == none))
     && (List.range p.length).all fun i => (List.range p.length).all fun j => both? p i j fun s t =>
       (!meet s.gives t.uses || i < j)
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
         && (s.instead == none || s.instead != t.fallback || i < j)
         && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
+        && (!meet t.restores s.gives || returnsAll p j i)
 
 theorem both?_lt {p : Process} {i j : Nat} {f : Step → Step → Bool} (h : both? p i j f = true) :
     i < p.length ∧ j < p.length := by
@@ -136,8 +138,9 @@ theorem both?_lt {p : Process} {i j : Nat} {f : Step → Step → Bool} (h : bot
     · exact hj
     · simp [List.getElem?_eq_none (Nat.le_of_not_lt hj)] at h
 
-theorem restoresEarlier_of_wellFormed {p : Process} (hp : wellFormed p = true) : RestoresEarlier p := by
+theorem usesUpEarlier_of_wellFormed {p : Process} (hp : wellFormed p = true) : UsesUpEarlier p := by
   intro k i h
+  unfold usesUp at h
   have ⟨hk, hi⟩ := both?_lt h
   unfold wellFormed at hp
   simp only [Bool.and_eq_true, List.all_eq_true] at hp
@@ -146,19 +149,18 @@ theorem restoresEarlier_of_wellFormed {p : Process} (hp : wellFormed p = true) :
   simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, meet,
     List.any_eq_true, List.contains_iff_mem] at h
   have ⟨x, hx, hg⟩ := h
-  have hr : x ∈ p[k].replaces := by simpa using hs.1.1.1.2 x hx
-  have hu : x ∈ p[k].uses := by simpa using hs.1.1.1.1 x hr
+  have hu : x ∈ p[k].uses := by simpa using hs.1.1.1 x hx
   have hm : meet p[i].gives p[k].uses = true := by
     simp only [meet, List.any_eq_true, List.contains_iff_mem]
     exact ⟨x, hg, hu⟩
   simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, hm,
     Bool.and_eq_true, Bool.or_eq_true, Bool.not_true, decide_eq_true_eq] at hij
-  simpa using hij.1.1.1
+  simpa using hij.1.1.1.1
 
 /-- For every process that the tool accepts, and whichever inverse fails: every change is undone, or a person is told of it. -/
 theorem accepted_is_clean_or_recorded {p : Process} (hp : wellFormed p = true) (done : List Nat) (fails : Nat → Bool) :
     Accounted p done fails (ending p done fails) :=
-  clean_or_recorded (restoresEarlier_of_wellFormed hp) done fails
+  clean_or_recorded (usesUpEarlier_of_wellFormed hp) done fails
 
 /-- The derivation is right: in every world, after everything that can have happened when `f` fails and with it the process, the
 reader expects what is done. -/

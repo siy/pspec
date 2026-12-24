@@ -1,0 +1,174 @@
+import Right
+
+/-!
+# Transactions
+
+The calls of a transaction happen together or not at all. What makes that so is that they count only from the commit on. Here
+that is a step of its own behind the last call: the calls alone leave nothing, and the commit makes the whole change. It gives
+what they give, uses up what they use up, and has the inverse of the transaction. So a process with transactions is a process
+like any other, only that one change may give several facts.
+
+The text names the transaction where the commit stands. Nobody has to know that there is one.
+-/
+
+namespace PS
+
+/-- A step, and the transaction that its call belongs to. Its effect says what the transaction's inverse restores of what it
+uses up. -/
+structure Called where
+  step : Step
+  within : Option String := none
+deriving Repr
+
+abbrev Calls := List Called
+
+namespace Calls
+
+def members (p : Calls) (name : String) : List Step := (p.filter (·.within == some name)).map (·.step)
+
+def given (p : Calls) (name : String) : List Fact := (p.members name).flatMap (·.gives)
+
+end Calls
+
+/-- What one call gives another of the same transaction, before anybody else can have it. -/
+def inside (name : String) (x : Fact) : Fact := { x with name := name ++ "/" ++ x.name }
+
+/-- That a call of the transaction is done. -/
+def called (name : String) : Fact := { name := name ++ "/" }
+
+/-- A call before the commit: it changes nothing yet. -/
+def Calls.pending (p : Calls) (name : String) (s : Step) : Step :=
+  { s with
+    uses := s.uses.map fun x => if (p.given name).contains x then inside name x else x
+    gives := s.gives.map (inside name)
+    replaces := []
+    effect := .nothing
+    ends := [called name] }
+
+/-- What one call gave and another of the same transaction used up is of nobody's concern. -/
+def Calls.commit (p : Calls) (name : String) : Step :=
+  let all := p.members name
+  let replaced := all.flatMap (·.replaces)
+  let taken := replaced.filter fun x => !(p.given name).contains x
+  { name
+    uses := taken
+    gives := (p.given name).filter fun x => !replaced.contains x
+    replaces := taken
+    effect := .change ((all.flatMap (·.restores)).filter taken.contains)
+    condition := all.head?.bind (·.condition)
+    waits := [called name] }
+
+/-- The process with a commit behind the last call of each transaction. -/
+def Calls.committed (p : Calls) : Process :=
+  p.zipIdx.flatMap fun (c, i) => match c.within with
+    | none => [c.step]
+    | some name => p.pending name c.step :: if (p.drop (i + 1)).any (·.within == some name) then [] else [p.commit name]
+
+/-- What the tool refuses, or sees to by putting the steps in order. A transaction has only calls that change something and can
+be undone, all under one condition, and none is a fallback or has one. The rest is said of the process with the commits. -/
+def Calls.wellFormed (p : Calls) : Bool :=
+  PS.wellFormed p.committed && p.all fun c => c.within.all fun name =>
+    c.step.changes && !c.step.isForGood && c.step.fallback == none && c.step.instead == none
+      && c.step.condition == (p.commit name).condition
+
+/-- The reader is told what is done, also with transactions. -/
+theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool)
+    (hh : History p.committed w ended) (hf : mayStart p.committed w ended f = true)
+    (hi : at? p.committed f (·.instead == none) = true) :
+    (derive p.committed f).read (succeeded p.committed w ended) fails =
+      (ending p.committed (succeeded p.committed w ended) fails).read :=
+  derivation_is_right p.committed (by unfold Calls.wellFormed at hp; exact (Bool.and_eq_true _ _ ▸ hp).1) w ended f fails hh hf hi
+
+/-! ## Half a transaction is nothing -/
+
+/-- A commit comes after every call of its transaction that runs. -/
+theorem commit_waits {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat}
+    (hh : History p.committed w ended) (hm : p.committed[m]? = some (p.pending name s)) (hc : p.committed[c]? = some (p.commit name))
+    (hne : m ≠ c) (runs : runs p.committed w m = true) (h : c ∈ ended) : m ∈ ended := by
+  have fed : before p.committed m c = true := by
+    apply before_of_feeds
+    unfold feeds
+    rw [Bool.and_eq_true, Bool.or_eq_true]
+    refine ⟨by simpa using hne, .inl (both?_iff.mpr ⟨_, _, hm, hc, ?_⟩)⟩
+    simp [Calls.pending, Calls.commit, meet]
+  induction hh with
+  | start => cases h
+  | @step ended k _ hk ih =>
+    rcases List.mem_cons.mp h with rfl | h
+    · unfold mayStart at hk
+      simp only [Bool.and_eq_true, List.all_eq_true] at hk
+      have := hk.2 m (List.mem_range.mpr (at?_lt' hm))
+      rw [fed, runs] at this
+      exact List.mem_cons_of_mem _ (by simpa using this)
+    · exact List.mem_cons_of_mem _ (ih h)
+
+/-- Only what is done is undone or tried. -/
+theorem undo_only_done (p : Process) (done : List Nat) (fails : Nat → Bool) :
+    ∀ n left back, (∀ i ∈ left, i ∈ done) →
+      ∀ i, i ∈ (undo p done fails n left back).order ∨ i ∈ (undo p done fails n left back).failed → i ∈ done := by
+  intro n
+  induction n with
+  | zero => intro left back _ i h; simp [undo] at h
+  | succ k ih =>
+    intro left back hl i
+    have rest : ∀ j ∈ left.filter (· != k), j ∈ done := fun j hj => hl j (List.mem_filter.mp hj).1
+    unfold undo
+    split
+    · rename_i hk
+      have hk : k ∈ done := hl k (by simpa using hk)
+      split
+      · rintro (h | h)
+        · exact ih _ _ rest i (.inl h)
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact hk
+          · exact ih _ _ rest i (.inr h)
+      · have more : ∀ j ∈ left.filter (· != k) ++ broughtBack p done back k, j ∈ done := by
+          intro j hj
+          rcases List.mem_append.mp hj with hj | hj
+          · exact rest j hj
+          · exact (List.mem_filter.mp hj).1
+        rintro (h | h)
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact hk
+          · exact ih _ _ more i (.inl h)
+        · exact ih _ _ more i (.inr h)
+    · exact ih _ _ hl i
+
+theorem inPlace_done (p : Process) (done : List Nat) : ∀ i ∈ inPlace p done, i ∈ done := by
+  induction done with
+  | nil => simp [inPlace]
+  | cons k done ih =>
+    intro i hi
+    unfold inPlace at hi
+    split at hi
+    · rcases List.mem_cons.mp hi with rfl | hi
+      · simp
+      · exact List.mem_cons_of_mem _ (ih i (List.mem_filter.mp hi).1)
+    · exact List.mem_cons_of_mem _ (ih i (List.mem_filter.mp hi).1)
+
+/-- As long as one call of a transaction that runs has not ended, nothing of the transaction is in place, nothing of it is undone,
+and nobody is told of it. The calls themselves never are: they change nothing. -/
+theorem half_is_nothing {p : Calls} {name : String} {s : Step} {w : World} {ended : List Nat} {m c : Nat} (fails : Nat → Bool)
+    (hh : History p.committed w ended) (hm : p.committed[m]? = some (p.pending name s)) (hc : p.committed[c]? = some (p.commit name))
+    (hne : m ≠ c) (runs : PS.runs p.committed w m = true) (h : m ∉ ended) :
+    match ending p.committed (succeeded p.committed w ended) fails with
+    | .undone u => c ∉ u.order ∧ c ∉ u.failed
+    | .recorded all => c ∉ all := by
+  have out : c ∉ succeeded p.committed w ended := fun hd =>
+    h (commit_waits hh hm hc hne runs (List.mem_filter.mp hd).1)
+  have place := inPlace_done p.committed (succeeded p.committed w ended)
+  unfold ending
+  split
+  · rename_i e
+    split at e
+    · cases e
+    · cases e
+      have := undo_only_done p.committed (succeeded p.committed w ended) fails p.committed.length
+        (inPlace p.committed (succeeded p.committed w ended)) [] place c
+      exact ⟨fun h => out (this (.inl h)), fun h => out (this (.inr h))⟩
+  · rename_i e
+    split at e
+    · cases e; exact fun h => out (place c h)
+    · cases e
+
+end PS

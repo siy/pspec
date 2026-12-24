@@ -31,7 +31,8 @@ theorem meet_iff {a b : List Fact} : meet a b = true ↔ ∃ x, x ∈ a ∧ x �
 structure Shape (p : Process) : Prop where
   uses : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.replaces → x ∈ s.uses
   restores : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.restores → x ∈ s.replaces
-  one : ∀ {k : Nat} {s : Step}, p[k]? = some s → s.gives.length ≤ 1
+  whole : ∀ {k i : Nat} {s t : Step} {x y : Fact}, p[k]? = some s → p[i]? = some t → x ∈ s.restores → x ∈ t.gives →
+    y ∈ s.replaces → y ∈ t.gives → y ∈ s.restores
   changes : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.replaces → s.changes = true
   order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.uses → i < j
 
@@ -52,7 +53,8 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
       ((!meet s.gives t.uses || decide (i < j))
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
         && (s.instead == none || s.instead != t.fallback || decide (i < j))
-        && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)) = true := by
+        && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
+        && (!meet t.restores s.gives || returnsAll p j i)) = true := by
     intro i j s t hi hj
     have li := (List.getElem?_eq_some_iff.mp hi).1
     have lj := (List.getElem?_eq_some_iff.mp hj).1
@@ -65,15 +67,19 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at this
-    exact this.1.1.1.1 x hx
+    exact this.1.1.1 x hx
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at this
-    exact this.1.1.1.2 x hx
-  · intro k s h
-    have := one h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-    exact this.1.1.2
+    exact this.1.1.2 x hx
+  · intro k i s t x y hk hi h1 h2 h3 h4
+    have := two hi hk
+    have hm : meet s.restores t.gives = true := meet_iff.mpr ⟨x, h1, h2⟩
+    simp only [hm, Bool.and_eq_true, Bool.not_true, Bool.false_or] at this
+    obtain ⟨s', t', hs, ht, h⟩ := both?_iff.mp this.2
+    rw [hk] at hs; rw [hi] at ht
+    cases hs; cases ht
+    simpa [h3] using List.all_eq_true.mp h y h4
   · intro k s x h hx
     have := one h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at this
@@ -84,12 +90,12 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
     have := two hi hj
     have hm : meet s.gives t.uses = true := meet_iff.mpr ⟨x, hg, hu⟩
     simp only [hm, Bool.and_eq_true, Bool.not_true, Bool.false_or, decide_eq_true_eq] at this
-    exact this.1.1.1
+    exact this.1.1.1.1
   · intro i j s t x hi hj hne h1 h2
     have := two hi hj
     have hm : meet s.replaces t.replaces = true := meet_iff.mpr ⟨x, h1, h2⟩
     simp only [hm, Bool.and_eq_true, Bool.or_true, Bool.not_true, Bool.or_false, Bool.or_eq_true, beq_iff_eq] at this
-    exact this.1.1.2.resolve_left hne
+    exact this.1.1.1.2.resolve_left hne
   · intro k s h hf
     have := one h
     simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at this
@@ -106,7 +112,7 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
     simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq] at h1 h2
     have := two hi hj
     simp only [Bool.and_eq_true] at this
-    have := this.2
+    have := this.1.2
     have e : s.instead = t.instead := h1.2.trans h2.2.symm
     simpa [hne, h1.1, e ▸ h1.1, e] using this
 
@@ -429,19 +435,25 @@ theorem changes_of_usesUp {p : Process} (wf : Shape p) {k i : Nat} (h : usesUp p
   obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp h
   exact at?_iff.mpr ⟨s, hs, wf.changes hs h1⟩
 
-/-- Two steps that use up one change never both succeed. -/
-theorem either_of_usesUp {p : Process} (wf : Wf p) {j k i : Nat} (hne : j ≠ k) (h1 : usesUp p j i = true) (h2 : usesUp p k i = true) : either p j k = true := by
-    obtain ⟨s, t, x, hs, ht, hx, hg⟩ := usesUp_iff.mp h1
-    obtain ⟨s', t', y, hs', ht', hy, hg'⟩ := usesUp_iff.mp h2
-    rw [ht] at ht'; cases ht'
-    have : x = y := by
-      have hl := wf.one ht
-      match hgs : t.gives with
-      | [] => rw [hgs] at hg; cases hg
-      | [z] => rw [hgs] at hg hg'; simp at hg hg'; rw [hg, hg']
-      | _ :: _ :: _ => rw [hgs] at hl; simp at hl
-    subst this
-    exact wf.either hs hs' hne hx hy
+/-- To give something back is to give all of it back. -/
+theorem returnsAll_iff {p : Process} (wf : Shape p) {k i : Nat} (hu : usesUp p k i = true) :
+    returnsAll p k i = true ↔ givesBack p k i = true := by
+  obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp hu
+  constructor
+  · intro h
+    obtain ⟨s', t', hs', ht', h⟩ := both?_iff.mp h
+    rw [hs] at hs'; rw [ht] at ht'
+    cases hs'; cases ht'
+    exact both?_iff.mpr ⟨s, t, hs, ht, meet_iff.mpr ⟨x, by simpa [h1] using List.all_eq_true.mp h x h2, h2⟩⟩
+  · intro h
+    obtain ⟨s', t', hs', ht', h⟩ := both?_iff.mp h
+    rw [hs] at hs'; rw [ht] at ht'
+    cases hs'; cases ht'
+    obtain ⟨y, h3, h4⟩ := meet_iff.mp h
+    refine both?_iff.mpr ⟨s, t, hs, ht, List.all_eq_true.mpr fun z hz => ?_⟩
+    by_cases hr : z ∈ s.replaces
+    · simp [wf.whole hs ht h3 h4 hr hz]
+    · simp [hr]
 
 /-- What is used up was given before. -/
 theorem before_of_usesUp {p : Process} (wf : Shape p) {w : World} {k i : Nat} (hk : works p w k = true)
@@ -501,29 +513,31 @@ theorem mem_inPlace {p : Process} (wf : Shape p) {w : World} {ended : List Nat} 
 
 /-! ## Undoing, step by step -/
 
-/-- `T` says which steps are looked at when undoing: those whose change is in place, and those that got it back. -/
+/-- `T` says which steps are looked at when undoing: those whose change is in place, and those that got back all that others had
+used up of it. -/
 def Follows (p : Process) (done : List Nat) (fails : Nat → Bool) (T : Nat → Bool) : Prop :=
   ∀ i, T i = true ↔ i ∈ done ∧ at? p i (·.changes) = true ∧
-    ((∀ k ∈ done, usesUp p k i = false) ∨ ∃ k, givesBack p k i = true ∧ T k = true ∧ fails k = false)
+    ∀ k ∈ done, usesUp p k i = true → givesBack p k i = true ∧ T k = true ∧ fails k = false
 
 theorem undo_follows {p : Process} (wf : Shape p) {done : List Nat} {fails T : Nat → Bool}
     (hT : Follows p done fails T) :
-    ∀ n left, (∀ i, i < n → (i ∈ left ↔ i ∈ done ∧ at? p i (·.changes) = true ∧
-        ((∀ k ∈ done, usesUp p k i = false) ∨ ∃ k, n ≤ k ∧ givesBack p k i = true ∧ T k = true ∧ fails k = false))) →
-      (undo p done fails n left).order = (List.range n).reverse.filter (fun i => T i && !fails i) ∧
-      (undo p done fails n left).failed = (List.range n).reverse.filter (fun i => T i && fails i) := by
+    ∀ n left back, (∀ i, i < n → (i ∈ left ↔ i ∈ done ∧ at? p i (·.changes) = true ∧
+        ∀ k ∈ done, usesUp p k i = true → n ≤ k ∧ givesBack p k i = true ∧ T k = true ∧ fails k = false)) →
+      (∀ j, j ∈ back ↔ n ≤ j ∧ T j = true ∧ fails j = false) →
+      (undo p done fails n left back).order = (List.range n).reverse.filter (fun i => T i && !fails i) ∧
+      (undo p done fails n left back).failed = (List.range n).reverse.filter (fun i => T i && fails i) := by
   intro n
   induction n with
-  | zero => intro left _; simp [undo]
+  | zero => intro left back _ _; simp [undo]
   | succ k ih =>
-    intro left hl
+    intro left back hl hb
     have hk : k ∈ left ↔ T k = true := by
       rw [hl k (Nat.lt_succ_self k), hT k]
       constructor
       · rintro ⟨a, b, c⟩
-        exact ⟨a, b, c.imp id fun ⟨j, _, h⟩ => ⟨j, h⟩⟩
+        exact ⟨a, b, fun j hj hu => (c j hj hu).2⟩
       · rintro ⟨a, b, c⟩
-        exact ⟨a, b, c.imp id fun ⟨j, h⟩ => ⟨j, lt_of_usesUp wf (usesUp_of_givesBack wf h.1), h⟩⟩
+        exact ⟨a, b, fun j hj hu => ⟨lt_of_usesUp wf hu, c j hj hu⟩⟩
     have range : (List.range (k + 1)).reverse = k :: (List.range k).reverse := by
       rw [List.range_succ, List.reverse_append]; rfl
     have keep : ∀ i, i < k → (i ∈ left.filter (· != k) ↔ i ∈ left) := by
@@ -532,44 +546,85 @@ theorem undo_follows {p : Process} (wf : Shape p) {done : List Nat} {fails T : N
       exact ⟨And.left, fun h => ⟨h, by omega⟩⟩
     -- what was left before, when nothing comes back from `k`
     have same : ¬(T k = true ∧ fails k = false) → ∀ i, i < k → (i ∈ left ↔ i ∈ done ∧ at? p i (·.changes) = true ∧
-        ((∀ k ∈ done, usesUp p k i = false) ∨ ∃ j, k ≤ j ∧ givesBack p j i = true ∧ T j = true ∧ fails j = false)) := by
+        ∀ j ∈ done, usesUp p j i = true → k ≤ j ∧ givesBack p j i = true ∧ T j = true ∧ fails j = false) := by
       intro hno i hi
       rw [hl i (by omega)]
+      refine and_congr_right fun _ => and_congr_right fun _ => ?_
       constructor
-      · rintro ⟨a, b, c⟩
-        exact ⟨a, b, c.imp id fun ⟨j, h, r⟩ => ⟨j, by omega, r⟩⟩
-      · rintro ⟨a, b, c⟩
-        refine ⟨a, b, c.imp id ?_⟩
-        rintro ⟨j, h, r⟩
+      · intro c j hj hu
+        have ⟨h, r⟩ := c j hj hu
+        exact ⟨by omega, r⟩
+      · intro c j hj hu
+        have ⟨h, r⟩ := c j hj hu
         have : j ≠ k := by rintro rfl; exact hno r.2
-        exact ⟨j, by omega, r⟩
+        exact ⟨by omega, r⟩
+    have sameBack : ¬(T k = true ∧ fails k = false) → ∀ j, j ∈ back ↔ k ≤ j ∧ T j = true ∧ fails j = false := by
+      intro hno j
+      rw [hb j]
+      constructor
+      · rintro ⟨h, r⟩; exact ⟨by omega, r⟩
+      · rintro ⟨h, r⟩
+        have : j ≠ k := by rintro rfl; exact hno r
+        exact ⟨by omega, r⟩
     unfold undo
     rw [range]
     by_cases ht : T k = true
     · have hc : k ∈ left := hk.mpr ht
       by_cases hf : fails k = true
-      · have := ih (left.filter (· != k)) fun i hi => (keep i hi).trans (same (by simp [hf]) i hi)
+      · have := ih (left.filter (· != k)) back (fun i hi => (keep i hi).trans (same (by simp [hf]) i hi)) (sameBack (by simp [hf]))
         simp [hc, ht, hf, this]
       · have hf : fails k = false := by simpa using hf
-        have := ih (left.filter (· != k) ++ broughtBack p done k) (by
+        have kd : k ∈ done := ((hT k).mp ht).1
+        have := ih (left.filter (· != k) ++ broughtBack p done back k) (k :: back) (by
           intro i hi
-          rw [List.mem_append, keep i hi, hl i (by omega)]
-          have back : i ∈ broughtBack p done k ↔ i ∈ done ∧ at? p i (·.changes) = true ∧ givesBack p k i = true := by
-            simp [broughtBack, givesBack]
-          rw [back]
+          have from_k : i ∈ broughtBack p done back k ↔ i ∈ done ∧ at? p i (·.changes) = true ∧ usesUp p k i = true ∧
+              ∀ j ∈ done, usesUp p j i = true → returnsAll p j i = true ∧ (j = k ∨ j ∈ back) := by
+            unfold broughtBack
+            simp only [List.mem_filter, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq,
+              List.contains_iff_mem, and_assoc]
+            refine and_congr_right fun _ => and_congr_right fun _ => and_congr_right fun _ => forall_congr' fun j => forall_congr' fun _ => ?_
+            cases usesUp p j i <;> simp
+          rw [List.mem_append, keep i hi, hl i (by omega), from_k]
           constructor
-          · rintro (⟨a, b, c⟩ | ⟨a, b, c⟩)
-            · exact ⟨a, b, c.imp id fun ⟨j, h, r⟩ => ⟨j, by omega, r⟩⟩
-            · exact ⟨a, b, .inr ⟨k, Nat.le_refl k, c, ht, hf⟩⟩
-          · rintro ⟨a, b, c | ⟨j, h, r⟩⟩
-            · exact .inl ⟨a, b, .inl c⟩
-            · by_cases hjk : j = k
-              · subst hjk; exact .inr ⟨a, b, r.1⟩
-              · exact .inl ⟨a, b, .inr ⟨j, by omega, r⟩⟩)
+          · rintro (⟨a, b, c⟩ | ⟨a, b, _, c⟩)
+            · refine ⟨a, b, fun j hj hu => ?_⟩
+              have ⟨h, r⟩ := c j hj hu
+              exact ⟨by omega, r⟩
+            · refine ⟨a, b, fun j hj hu => ?_⟩
+              have ⟨h, r⟩ := c j hj hu
+              refine ⟨?_, (returnsAll_iff wf hu).mp h, ?_⟩
+              · rcases r with rfl | r
+                · exact Nat.le_refl _
+                · have := ((hb j).mp r).1; omega
+              · rcases r with rfl | r
+                · exact ⟨ht, hf⟩
+                · exact ((hb j).mp r).2
+          · rintro ⟨a, b, c⟩
+            by_cases hu : usesUp p k i = true
+            · refine .inr ⟨a, b, hu, fun j hj hj' => ?_⟩
+              have ⟨h, g, r⟩ := c j hj hj'
+              refine ⟨(returnsAll_iff wf hj').mpr g, ?_⟩
+              by_cases e : j = k
+              · exact .inl e
+              · exact .inr ((hb j).mpr ⟨by omega, r⟩)
+            · refine .inl ⟨a, b, fun j hj hj' => ?_⟩
+              have ⟨h, r⟩ := c j hj hj'
+              have : j ≠ k := by rintro rfl; exact hu hj'
+              exact ⟨by omega, r⟩) (by
+          intro j
+          rw [List.mem_cons, hb j]
+          constructor
+          · rintro (rfl | ⟨h, r⟩)
+            · exact ⟨Nat.le_refl _, ht, hf⟩
+            · exact ⟨by omega, r⟩
+          · rintro ⟨h, r⟩
+            by_cases e : j = k
+            · exact .inl e
+            · exact .inr ⟨by omega, r⟩)
         simp [hc, ht, hf, this]
     · have hc : k ∉ left := fun h => ht (hk.mp h)
       have hf : T k = false := by simpa using ht
-      have := ih left (same fun h => ht h.1)
+      have := ih left back (same fun h => ht h.1) (sameBack fun h => ht h.1)
       simp [hc, hf, this]
 
 /-! ## The ways that the tool names -/
@@ -618,12 +673,10 @@ def gone (p : Process) (among : List Nat) (D : Nat → Bool) (n i : Nat) : Prop 
 def back (p : Process) (among : List Nat) (D fails : Nat → Bool) (n i : Nat) : Prop :=
   ∃ way ∈ returns.go p among n i, (∀ k ∈ way, D k = true) ∧ way.getLast?.any fails = true
 
-/-- What a view must be like: the tool looks at everything that is done, nothing done is for good, and of the steps that use up one
-change only one is done. -/
+/-- What a view must be like: the tool looks at everything that is done, and nothing done is for good. -/
 structure View (p : Process) (among : List Nat) (D : Nat → Bool) : Prop where
   among : ∀ {k}, D k = true → at? p k (·.changes) = true → k ∈ among
   noStop : ∀ {k}, D k = true → at? p k (·.isForGood) = false
-  one : ∀ {j k i}, D j = true → D k = true → usesUp p j i = true → usesUp p k i = true → j = k
 
 section
 variable {p : Process} {among : List Nat} {D fails : Nat → Bool}
@@ -778,48 +831,61 @@ theorem expected_iff {p : Process} {among : List Nat} {D fails : Nat → Bool} {
   simp only [Bool.and_eq_true, Bool.not_eq_true', ← Bool.not_eq_true, List.any_eq_true, List.all_eq_true,
     and_assoc]
 
-/-- What is expected of a step follows from the one that used it up. -/
+/-- What is expected of a step follows from those that used something of it up: all must give it back. -/
 theorem expected_follows {p : Process} (wf : Shape p) {among : List Nat} {D fails : Nat → Bool} (v : View p among D) (i : Nat) :
     expected p among D fails i = true ↔ D i = true ∧ at? p i (·.changes) = true ∧
-      ((∀ k, D k = true → usesUp p k i = false) ∨
-        ∃ k, givesBack p k i = true ∧ expected p among D fails k = true ∧ fails k = false) := by
+      ∀ k, D k = true → usesUp p k i = true → givesBack p k i = true ∧ expected p among D fails k = true ∧ fails k = false := by
   rw [expected_iff, ← (fuel (fails := fails) wf v p.length i (by omega)).1, ← (fuel (fails := fails) wf v p.length i (by omega)).2,
     gone_succ wf v, back_succ wf v]
+  refine and_congr_right fun hi => and_congr_right fun hc => ?_
   constructor
-  · rintro ⟨hi, hc, hg, hb⟩
-    refine ⟨hi, hc, ?_⟩
-    by_cases h : ∃ k, D k = true ∧ usesUp p k i = true
-    · obtain ⟨k, hk, hu⟩ := h
-      have hgb : givesBack p k i = true := by
-        by_cases h : givesBack p k i = true
-        · exact h
-        · exact absurd ⟨k, hk, hu, .inl (by simpa using h)⟩ hg
-      refine .inr ⟨k, hgb, expected_iff.mpr ⟨hk, changes_of_usesUp wf hu, ?_, ?_⟩, ?_⟩
-      · exact fun h => hg ⟨k, hk, hu, .inr h⟩
-      · exact fun h => hb ⟨k, hk, hgb, .inr h⟩
-      · rw [← Bool.not_eq_true]; exact fun h => hb ⟨k, hk, hgb, .inl h⟩
-    · refine .inl fun k hk => ?_
-      rw [← Bool.not_eq_true]; exact fun hu => h ⟨k, hk, hu⟩
-  · rintro ⟨hi, hc, h⟩
-    refine ⟨hi, hc, ?_⟩
-    rcases h with h | ⟨k, hgb, hT, hf⟩
-    · constructor
-      · rintro ⟨k, hk, hu, _⟩; rw [h k hk] at hu; cases hu
-      · rintro ⟨k, hk, hb, _⟩; have hu := usesUp_of_givesBack wf hb; rw [h k hk] at hu; cases hu
-    · obtain ⟨hk, _, hng, hnb⟩ := expected_iff.mp hT
-      have hu := usesUp_of_givesBack wf hgb
-      have only : ∀ j, D j = true → usesUp p j i = true → j = k := fun j hj hj' => v.one hj hk hj' hu
-      constructor
-      · rintro ⟨j, hj, hju, h⟩
-        obtain rfl := only j hj hju
-        rcases h with h | h
-        · rw [hgb] at h; cases h
-        · exact hng h
-      · rintro ⟨j, hj, hjb, h⟩
-        obtain rfl := only j hj (usesUp_of_givesBack wf hjb)
-        rcases h with h | h
-        · rw [hf] at h; cases h
-        · exact hnb h
+  · rintro ⟨hg, hb⟩ k hk hu
+    have hgb : givesBack p k i = true := by
+      by_cases h : givesBack p k i = true
+      · exact h
+      · exact absurd ⟨k, hk, hu, .inl (by simpa using h)⟩ hg
+    refine ⟨hgb, expected_iff.mpr ⟨hk, changes_of_usesUp wf hu, ?_, ?_⟩, ?_⟩
+    · exact fun h => hg ⟨k, hk, hu, .inr h⟩
+    · exact fun h => hb ⟨k, hk, hgb, .inr h⟩
+    · rw [← Bool.not_eq_true]; exact fun h => hb ⟨k, hk, hgb, .inl h⟩
+  · intro h
+    constructor
+    · rintro ⟨k, hk, hu, hx⟩
+      have ⟨hgb, he, _⟩ := h k hk hu
+      rcases hx with hx | hx
+      · rw [hgb] at hx; cases hx
+      · exact (expected_iff.mp he).2.2.1 hx
+    · rintro ⟨k, hk, hb, hx⟩
+      have ⟨_, he, hf⟩ := h k hk (usesUp_of_givesBack wf hb)
+      rcases hx with hx | hx
+      · rw [hf] at hx; cases hx
+      · exact (expected_iff.mp he).2.2.2 hx
+
+theorem expected_lt {p : Process} {among : List Nat} {D fails : Nat → Bool} {i : Nat} (h : expected p among D fails i = true) :
+    i < p.length := at?_lt (expected_iff.mp h).2.1
+
+/-- Undoing starts with what is in place, and nothing undone. -/
+theorem place_start {p : Process} {done : List Nat} {fails T : Nat → Bool} {i : Nat}
+    (place : i ∈ inPlace p done ↔ i ∈ done ∧ at? p i (·.changes) = true ∧ ∀ k ∈ done, usesUp p k i = false) :
+    i ∈ inPlace p done ↔ i ∈ done ∧ at? p i (·.changes) = true ∧
+      ∀ k ∈ done, usesUp p k i = true → p.length ≤ k ∧ givesBack p k i = true ∧ T k = true ∧ fails k = false := by
+  rw [place]
+  refine and_congr_right fun _ => and_congr_right fun _ => ?_
+  constructor
+  · intro h k hk hu; rw [h k hk] at hu; cases hu
+  · intro h k hk
+    rw [← Bool.not_eq_true]; intro hu
+    obtain ⟨_, _, _, hs, _⟩ := usesUp_iff.mp hu
+    have := at?_lt' hs
+    have := (h k hk hu).1
+    omega
+
+theorem nothing_back {n : Nat} {fails T : Nat → Bool} (lt : ∀ {j}, T j = true → j < n) :
+    ∀ j, j ∈ ([] : List Nat) ↔ n ≤ j ∧ T j = true ∧ fails j = false := by
+  intro j
+  constructor
+  · intro h; cases h
+  · rintro ⟨h, ht, _⟩; have := lt ht; omega
 
 /-! ## The two lists are one -/
 
@@ -887,29 +953,14 @@ theorem derivation_is_right : DerivationIsRight := by
       intro i hi h
       have := (List.mem_filter.mp h).2
       rw [hn i hi] at this; cases this
-    have e : ending p done fails = .undone (undo p done fails p.length (inPlace p done)) := by
+    have e : ending p done fails = .undone (undo p done fails p.length (inPlace p done) []) := by
       unfold ending
       rw [ite_eq_right]
       simpa using hn
-    have view : View p (possible p f) done.contains := by
-      refine ⟨fun h => possible_of_done wf hd cs (by simpa using h), fun h => hn _ (by simpa using h), ?_⟩
-      intro j k i hj hk h1 h2
-      by_cases e : j = k
-      · exact e
-      · have := either_of_usesUp wf e h1 h2
-        rw [not_either (hd.works j (by simpa using hj)) (hd.works k (by simpa using hk))] at this
-        cases this
+    have view : View p (possible p f) done.contains :=
+      ⟨fun h => possible_of_done wf hd cs (by simpa using h), fun h => hn _ (by simpa using h)⟩
     have follows := undo_follows wf.toShape (T := expected p (possible p f) done.contains fails) (fun i => by
-      simpa only [List.contains_iff_mem] using expected_follows (fails := fails) wf.toShape view i) p.length (inPlace p done) (by
-      intro i hi
-      rw [place]
-      constructor
-      · rintro ⟨a, b, c⟩; exact ⟨a, b, .inl c⟩
-      · rintro ⟨a, b, c | ⟨k, hk, hb, _⟩⟩
-        · exact ⟨a, b, c⟩
-        · obtain ⟨s, _, hs, _⟩ := both?_iff.mp hb
-          have := at?_lt' hs
-          omega)
+      simpa only [List.contains_iff_mem] using expected_follows (fails := fails) wf.toShape view i) p.length (inPlace p done) [] (fun i _ => place_start (place i)) (nothing_back expected_lt)
     rw [e]
     unfold derive
     simp only
@@ -921,7 +972,7 @@ theorem derivation_is_right : DerivationIsRight := by
     rw [ite_eq_right (by
       simp only [List.any_eq_true, List.contains_iff_mem, not_exists, not_and]
       exact fun i hi h => notStop i h hi)]
-    show _ = some ((undo p done fails p.length (inPlace p done)).order, (undo p done fails p.length (inPlace p done)).failed)
+    show _ = some ((undo p done fails p.length (inPlace p done) []).order, (undo p done fails p.length (inPlace p done) []).failed)
     rw [follows.1, follows.2]
     rw [read_parts (T := expected p (possible p f) done.contains fails)]
     · have all : (possible p f).reverse.filter (expected p (possible p f) done.contains fails) =
