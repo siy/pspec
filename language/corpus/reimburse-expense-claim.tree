@@ -21,17 +21,14 @@ Reimburse expense claim
 │  ├─ in this order:
 │  │  ├─ total claim  (by rule claim summation)
 │  │  ├─ at the same time:
-│  │  │  ├─ decide route ─────────────────────────────────────────────┐
-│  │  │  └─ in this order:                                            │
-│  │  │     ├─ save claim                                             │     ✗ ClaimNotSaved
-│  │  │     │  └─ only if: excess at most reimbursable                │     ✗ ClaimTooLarge
-│  │  │     └─ at the same time:                                      │
-│  │  │        ├─ save claim lines ────────────────────────────────┐  │     ✗ ClaimNotSaved
-│  │  │        │  └─ when it fails, undo archive receipts if done  │  │
-│  │  │        └─ archive receipts ────────────────────────────────┤  │     ✗ ReceiptsNotArchived
-│  │  │           └─ when it fails, undo store claim               │  │
-│  │  │                                                            └──┤
-│  │  │                                                               └─ gives approval route, saved claim, claim lines saved, receipts archived
+│  │  │  ├─ decide route ───────────────────────────────┐
+│  │  │  └─ in this order:                              │
+│  │  │     ├─ save claim                               │                   ✗ ClaimNotSaved
+│  │  │     │  └─ only if: excess at most reimbursable  │                   ✗ ClaimTooLarge
+│  │  │     ├─ save claim lines                         │                   ✗ ClaimNotSaved
+│  │  │     └─ archive receipts ────────────────────────┤                   ✗ ReceiptsNotArchived
+│  │  │        └─ when it fails, undo store claim       │
+│  │  │                                                 └─ gives approval route, saved claim, claim lines saved, receipts archived
 │  │  └─ one of these: ──────────────────────────────────────────────────┐
 │  │     ├─ in this order:                                               │
 │  │     │  ├─ schedule payout  (if approval route is automatic; cannot  │  ✗ PayoutNotScheduled

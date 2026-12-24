@@ -112,7 +112,15 @@ both run: otherwise both could fail, and it would have to run twice.
 
 **When the process fails, the changes in place are undone**, by position in the step order, latest first, each by its
 `inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
-too. The calls of a transaction happen together or not at all, and are undone by the transaction's inverse.
+too.
+
+**The calls of a transaction happen together or not at all**, and are undone as one, by the transaction's inverse. When one of them
+fails, or the process fails before all of them are done, none of them is in place. So
+
+- no call of it names an `inverse` of its own;
+- each call is done by one step, all with the same `runs when`, and none is a fallback or has one;
+- what one of them gives is there only when all are done. A step that uses it waits for all, and none can stand between them;
+- a later step may use up what one of them gave only if its inverse `restores` it. Otherwise nothing whole would be left to undo.
 
 **What runs when a step fails may end; nothing new starts**, not even a fallback or the next item. What ends well by then is
 undone like everything else, or counts as a change that cannot be undone. The process fails only when nothing runs any more.

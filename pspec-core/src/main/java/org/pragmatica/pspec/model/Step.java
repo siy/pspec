@@ -57,6 +57,14 @@ public record Step(String name,
         return call().flatMap(Step::transactionOf);
     }
 
+    /// Whether both belong to one transaction.
+    public boolean isTogetherWith(Step other) {
+        return transaction().filter(name -> other.transaction()
+                                                 .filter(name::equals)
+                                                 .isPresent())
+                          .isPresent();
+    }
+
     public boolean excludes(Step other) {
         return when.flatMap(mine -> other.when.filter(mine::excludes))
                    .isPresent();

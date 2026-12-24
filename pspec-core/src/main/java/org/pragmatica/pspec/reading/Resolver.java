@@ -87,7 +87,8 @@ record Resolver(String file,
         var refusals = Stream.of(failures(order),
                                  outputs(order),
                                  specifications(),
-                                 repetitions(order))
+                                 repetitions(order),
+                                 Transactions.transactions(file, draft, order, calls).refusals().stream())
                              .flatMap(all -> all)
                              .toList();
         var output = draft.result()
@@ -364,10 +365,24 @@ record Resolver(String file,
     }
 
     private Result<Order> ordered(List<Step> steps, int line) {
-        return Order.order(steps).toResult(refusal(Fault.CYCLE,
-                                                   line,
-                                                   "these steps wait for each other, so none can start: " + String.join(", ",
-                                                                                                                        Order.waitingForEachOther(steps))));
+        return Order.order(steps).toResult(refusal(Fault.CYCLE, line, waiting(steps)));
+    }
+
+    private static String waiting(List<Step> steps) {
+        var names = Order.waitingForEachOther(steps);
+        var transactions = steps.stream()
+                                .filter(step -> names.contains(step.name()))
+                                .flatMap(step -> step.transaction()
+                                                     .stream())
+                                .distinct()
+                                .sorted()
+                                .toList();
+
+        return "these steps wait for each other, so none can start: " + String.join(", ", names) + (transactions.isEmpty()
+                                                                                                    ? ""
+                                                                                                    : "; what the transaction " + String.join(", ",
+                                                                                                                                              transactions)
+                                                                                                     + " gives is there only when all its calls are done, so no step can stand between them");
     }
 
     // ---- what the caller gets
