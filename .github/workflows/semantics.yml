@@ -3,10 +3,10 @@ name: Semantics
 on:
   push:
     branches: [ main ]
-    paths: [ 'semantics/**', '.github/workflows/semantics.yml' ]
+    paths: [ 'semantics/**', 'pspec-core/**', 'language/**', 'pom.xml', '.github/workflows/semantics.yml' ]
   pull_request:
     branches: [ main ]
-    paths: [ 'semantics/**', '.github/workflows/semantics.yml' ]
+    paths: [ 'semantics/**', 'pspec-core/**', 'language/**', 'pom.xml', '.github/workflows/semantics.yml' ]
 
 jobs:
   lean:
@@ -43,3 +43,13 @@ jobs:
           .lake/build/bin/try-nested 500
           wait $transactions
           wait $each
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Compare the Java code with it
+        env:
+          PSPEC_SEMANTICS: ${{ github.workspace }}/semantics/.lake/build/bin/compare
+          PSPEC_SEMANTICS_COUNT: 2000
+        run: mvn -B test -pl pspec-core -Dtest=SemanticsTest

@@ -89,6 +89,12 @@ record Undoing(Step failed,
                    .split(Scope.MARK, 2) [0];
     }
 
+    /// One call of a transaction changes nothing until all of them are done.
+    private static String whole(Step step) {
+        return step.transaction()
+                   .or(shown(step));
+    }
+
     /// What stands in one repetition stands together.
     private static List<Undo.Part> parts(List<Placed> all, int depth) {
         var parts = new ArrayList<Undo.Part>();
@@ -176,7 +182,7 @@ record Undoing(Step failed,
                     .filter(one -> !hasRun(one, removed)
                                    && steps.stream()
                                            .noneMatch(other -> other != one && isDoneBy(one, other)))
-                    .map(Undoing::shown)
+                    .map(Undoing::whole)
                     .distinct()
                     .toList();
     }
@@ -221,8 +227,8 @@ record Undoing(Step failed,
                                   .filter(step -> step != last
                                                   && !hasRun(step, last)
                                                   && !isDoneBy(step, last))
-                                  .map(Undoing::shown),
-                             Stream.of(last.transaction().or(shown(last))))
+                                  .map(Undoing::whole),
+                             Stream.of(whole(last)))
                      .distinct()
                      .toList();
     }
@@ -242,12 +248,15 @@ record Undoing(Step failed,
                      .toList();
     }
 
-    /// A transaction is undone as one, so it matters to all of it when something of it is used up.
+    /// A transaction is undone as one, so it matters to all of it when something of it is used up. When never both run,
+    /// `later` uses up what another step gave.
     private boolean replaces(Step later, Step step) {
-        return ! later.isTogetherWith(step) && later.change()
-                                                    .filter(call -> !Collections.disjoint(call.replaces(),
-                                                                                          given(step)))
-                                                    .isPresent();
+        return ! later.isTogetherWith(step)
+               && !later.excludes(step)
+               && later.change()
+                       .filter(call -> !Collections.disjoint(call.replaces(),
+                                                             given(step)))
+                       .isPresent();
     }
 
     private Set<String> given(Step step) {

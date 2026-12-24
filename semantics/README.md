@@ -19,6 +19,8 @@ as definitions that a computer can run and prove things about.
   steps stand in the place of the one that runs them.
 - `TryNested.lean`: compares the two for random processes that run another one, and asks whether both are right together when
   each is right alone.
+- `Compare.lean`: asks whether the Java code of `pspec` says the same. It writes random processes as specifications, `pspec`
+  reads them, and its answers are compared with the meaning defined here. The test `SemanticsTest` runs it.
 - `Try.lean`: compares the two for random processes, in every world, after everything that can have happened.
 
 **Proved:**
@@ -48,9 +50,11 @@ another specification in a `For each`, `must follow`, and values.
 **Compared but not proved**: `nested_is_right` takes for granted that the steps of both specifications are well-formed
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.
 
-**What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`. That has its
-own tests, which compare it with a simulation. It also shortens what it says: it leaves out a step whose inverse cannot fail,
-and one that is certainly done.
+**What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`, which also
+shortens what it says. CI compares the two for random processes, with conditions, fallbacks and transactions: whatever `pspec`
+accepts must be well-formed here, in the order that `pspec` gives it, and what it tells a reader must be what undoing does. That
+is a test and no proof. `For each` and steps that run another specification are not compared like that yet, only with a
+simulation in the tests of `pspec`.
 
 To check the proofs and run the comparison, with [Lean](https://lean-lang.org) installed:
 
@@ -60,3 +64,7 @@ To check the proofs and run the comparison, with [Lean](https://lean-lang.org) i
     .lake/build/bin/try-each 2000
     .lake/build/bin/try-transactions 500
     .lake/build/bin/try-nested 500
+
+To compare the Java code with it, from the main folder:
+
+    PSPEC_SEMANTICS=$PWD/semantics/.lake/build/bin/compare mvn test -pl pspec-core -Dtest=SemanticsTest

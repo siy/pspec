@@ -4,8 +4,8 @@
 The meaning of a specification's steps: which may run when, what they leave behind, and what is undone when one fails.
 Everything here can be run. `Derive.lean` has what the tool tells a reader about undoing, and `Try.lean` compares the two.
 
-`Each.lean` adds `For each`, and `Transactions.lean` transactions. Left out so far: steps that run another specification, and
-`must follow`.
+`Each.lean` adds `For each`, `Transactions.lean` transactions, and `Nested.lean` steps that run another specification. Left out so
+far: `must follow`.
 -/
 
 namespace PS
@@ -136,8 +136,8 @@ inductive History (p : Process) (w : World) : List Nat → Prop where
 
 /-! ## Changes in place -/
 
-/-- `k` uses up what `i` gave. -/
-def usesUp (p : Process) (k i : Nat) : Bool := both? p k i fun s t => meet s.replaces t.gives
+/-- `k` uses up what `i` gave. When never both run, it was given by another step. -/
+def usesUp (p : Process) (k i : Nat) : Bool := both? p k i fun s t => meet s.replaces t.gives && !t.excludes s
 
 /-- The changes in place after a history. A failed call left none, so only what is done counts. -/
 def inPlace (p : Process) : List Nat → List Nat

@@ -45,14 +45,15 @@ def Calls.pending (p : Calls) (name : String) (s : Step) : Step :=
     effect := .nothing
     ends := [called name] }
 
-/-- What one call gave and another of the same transaction used up is of nobody's concern. -/
+/-- What one call gave and another of the same transaction used up is still given, because others may want to know it, and wait for
+the commit then. But nobody can use it up again. -/
 def Calls.commit (p : Calls) (name : String) : Step :=
   let all := p.members name
   let replaced := all.flatMap (·.replaces)
   let taken := replaced.filter fun x => !(p.given name).contains x
   { name
     uses := taken
-    gives := (p.given name).filter fun x => !replaced.contains x
+    gives := p.given name
     replaces := taken
     effect := .change ((all.flatMap (·.restores)).filter taken.contains)
     conditions := (all.head?.map (·.conditions)).getD []
@@ -64,10 +65,19 @@ def Calls.committed (p : Calls) : Process :=
     | none => [c.step]
     | some name => p.pending name c.step :: if (p.drop (i + 1)).any (·.within == some name) then [] else [p.commit name]
 
+/-- Nobody else uses up what one call of a transaction gave and another one used up. -/
+def Calls.usedUpInside (p : Calls) : Bool :=
+  p.all fun c => c.within.all fun name => p.all fun d =>
+    d.within == c.within || !d.step.replaces.any fun x => c.step.replaces.contains x && (p.given name).contains x
+
+/-- No two calls of a transaction use up the same fact: there is only one. -/
+def Calls.usedUpOnce (p : Calls) : Bool :=
+  p.all fun c => c.within.all fun name => decide ((p.members name).flatMap (·.replaces.eraseDups)).Nodup
+
 /-- What the tool refuses, or sees to by putting the steps in order. A transaction has only calls that change something and can
 be undone, all under the same conditions, and none is a fallback or has one. The rest is said of the process with the commits. -/
 def Calls.wellFormed (p : Calls) : Bool :=
-  PS.wellFormed p.committed && p.all fun c => c.within.all fun name =>
+  PS.wellFormed p.committed && p.usedUpInside && p.usedUpOnce && p.all fun c => c.within.all fun name =>
     c.step.changes && !c.step.isForGood && c.step.fallback == none && c.step.instead == none
       && c.step.conditions == (p.commit name).conditions
 
@@ -77,7 +87,7 @@ theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World
     (hi : at? p.committed f (·.instead == none) = true) :
     (derive p.committed f).read (succeeded p.committed w ended) fails =
       (ending p.committed (succeeded p.committed w ended) fails).read :=
-  derivation_is_right p.committed (by unfold Calls.wellFormed at hp; exact (Bool.and_eq_true _ _ ▸ hp).1) w ended f fails hh hf hi
+  derivation_is_right p.committed (by unfold Calls.wellFormed at hp; simp only [Bool.and_eq_true] at hp; exact hp.1.1.1) w ended f fails hh hf hi
 
 /-! ## Half a transaction is nothing -/
 
