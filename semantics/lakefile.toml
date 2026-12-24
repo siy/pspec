@@ -50,3 +50,6 @@ name = "RandomTransactions"
 
 [[lean_lib]]
 name = "RandomNested"
+
+[[lean_lib]]
+name = "RandomPlans"

@@ -173,6 +173,7 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
     // ---- steps that can both run
     private Stream<Refusal> steps(Order order) {
         var steps = order.steps();
+        var all = Opened.withItems(order).toList();
         var inside = steps.stream()
                           .map(Step::action)
                           .filter(Action.ForEach.class::isInstance)
@@ -191,7 +192,7 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                     .filter(other -> order.position(other) < order.position(step) && !isEither(step,
                                                                                                                                other,
                                                                                                                                steps))
-                                                    .flatMap(other -> both(step, other))),
+                                                    .flatMap(other -> both(step, other, all))),
                          steps.stream()
                               .filter(Step::fallback)
                               .flatMap(step -> fallback(step,
@@ -221,9 +222,9 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                               + "; both can run and fail, so give each its own")));
     }
 
-    private Stream<Refusal> both(Step step, Step other) {
+    private Stream<Refusal> both(Step step, Step other, List<Step> all) {
         var given = shared(step.gives(), other.gives());
-        var used = shared(Opened.usedUpBy(step), Opened.usedUpBy(other));
+        var used = usedUpByBoth(step, other, all);
 
         return Stream.concat(given.stream()
                                   .map(fact -> refusal(Fault.GIVEN_TWICE,
@@ -238,6 +239,21 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                       "uses up " + fact
                                                      + ", and so does step " + other.name()
                                                      + "; both can run, and there is only one")));
+    }
+
+    /// A step inside a `For each` may never run together with the other one, although the whole does.
+    private static Set<String> usedUpByBoth(Step step, Step other, List<Step> all) {
+        var others = Opened.usedUpBy(other).toList();
+
+        return Opened.usedUpBy(step)
+                     .filter(one -> others.stream()
+                                          .filter(two -> two.fact()
+                                                            .equals(one.fact()))
+                                          .anyMatch(two -> !isNeverWith(one.step(),
+                                                                        two.step(),
+                                                                        all)))
+                     .map(Opened.UsedUp::fact)
+                     .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static Set<String> shared(Set<String> one, Set<String> other) {

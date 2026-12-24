@@ -1,5 +1,6 @@
 import RandomTransactions
 import RandomNested
+import RandomPlans
 
 /-!
 Is the tool the same as this? Random processes are written down as specifications. The tool reads them, and says of each whether
@@ -44,22 +45,11 @@ def callText (p : Calls) (seed : Nat) (c : Called) : String :=
 
 def stepText (s : Step) : String :=
   s!"### {s.name}\n- does: Store.do{number s}\n"
-    ++ (if s.fallback.isSome then "- runs when: as fallback\n" else match s.conditions.head? with
-      | some c => s!"- runs when: {c.fact.name} is {c.case}\n"
-      | none => "")
+    ++ (if s.fallback.isSome then "- runs when: as fallback\n" else if s.conditions.isEmpty then ""
+      else s!"- runs when: {" and ".intercalate (s.conditions.map fun c => s!"{c.fact.name} is {c.case}")}\n")
     ++ match s.instead with
       | some x => s!"- if it fails: try {x.name}\n"
       | none => ""
-
-/-- The steps in another order: to find the right one is the tool's business. -/
-def shuffled (p : List Called) : Try.Gen (List Called) := do
-  let mut left := p
-  let mut result := []
-  for _ in p do
-    let i ← Try.below left.length
-    result := result ++ left[i]?.toList
-    left := left.eraseIdx i
-  return result
 
 /-- What stands around the steps: `asks` goes in besides the choices, `gives` comes out, and `runner` runs `part-one`, which can
 fail with what is in `inside`. -/
@@ -114,6 +104,46 @@ def nestedText (seed : Nat) (n : Nested) (outer inner : List Called) : String :=
   let around : Around := { asks := r.uses, gives := r.gives, undo }
   text seed (calls n.outer) outer { runner := some r.name, inside := failures (calls n.inner) around }
     ++ "--- part-one\n" ++ text seed (calls n.inner) inner around ++ "--- undo-part\n" ++ undoing seed r
+
+/-! ### For each -/
+
+/-- Inside, a fact is that of the item. Elsewhere it means the list of all of them. -/
+def seenAs (loop : Option Loop) (x : Fact) : Fact :=
+  if x.list.isNone || x.list == loop.map (·.list) then { name := x.name } else { name := x.name ++ "s" }
+
+/-- The step in the words of the text. -/
+def worded (c : Planned) : Called :=
+  let to := seenAs c.loop
+  { step := { c.step with
+      uses := c.step.uses.map to, gives := c.step.gives.map to, replaces := c.step.replaces.map to
+      effect := match c.step.effect with
+        | .change facts => .change (facts.map to)
+        | other => other } }
+
+/-- `blocks` has the steps of each `For each` together, in any order. -/
+def eachText (seed : Nat) (t : TryEach.Written) (blocks : Plan) : String :=
+  let calls : Calls := t.plan.map worded
+  let given := (t.plan.flatMap (·.step.gives)).map (·.name)
+  let lists := t.loops.flatMap fun (_, x, collected) => [x, collected]
+  let used := (calls.flatMap fun c => c.step.uses).eraseDups
+  let incoming := lists.filter (·.name.startsWith "P")
+  let single := (used.filter fun x => !given.contains x.name && !lists.any fun l => x.name == l.name || x.name == l.name ++ "s")
+  let headings := blocks.zipIdx.map fun (c, i) =>
+    let first := i == 0 || blocks[i - 1]?.map (·.loop) != some c.loop
+    let heading := match c.loop.bind fun l => t.loops.find? (·.1 == l.number) with
+      | some (_, x, collected) => if first then s!"### For each {x.name} of {x.name}s, collected as {collected.name}s\n" else ""
+      | none => ""
+    heading ++ (if c.loop.isSome then "#" else "") ++ stepText (worded c).step
+  header s!"Case {seed}"
+    ++ section_ "Input" ((["A", "B"] ++ incoming.map (·.name ++ "s") ++ names single).eraseDups.map (s!"fact: {·}"))
+    ++ section_ "Output" ["fact: A"]
+    ++ section_ "Failures" (failures calls {})
+    ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"]
+      ++ (lists.map (·.name)).eraseDups.map (fun x => s!"{x}s: list of {x}")
+      ++ (incoming.map (·.name)).eraseDups.map (s!"{·}: choice of x, y")
+      ++ (given ++ names single).eraseDups.map (s!"{·}: handle"))
+    ++ "\n## Contract\n### Adapter Store\n" ++ String.join (calls.map (callText calls seed))
+    ++ "\n## Steps\n" ++ String.join headings
 
 /-! ## Reading what the tool says -/
 
@@ -254,13 +284,57 @@ def comparedNested (seed : Nat) (n : Nested) : Answer → Verdict
         | _, (_, some text) => .wrong s!"inside, {text}"
       | _, _ => .wrong s!"a name that no step has: {repr told}"
 
+/-- As `differs`, on random ways with random lists. -/
+def differsEach (seed : Nat) (t : Plan) (told : List (Nat × Told)) : Try.Gen (Nat × Option String) := do
+  let mut checked := 0
+  let can (n : Node) := (t[n.1]?).any (mayFail seed ·.step.name)
+  for _ in List.range 6 do
+    let (one, two) := (← Try.below 4, ← Try.below 4)
+    let count := fun l => if l == 0 then one else two
+    let all := nodes t count
+    let p := writtenOut t count
+    let node i := all[i]?.getD (0, 0)
+    let w ← TryEach.world p
+    for ended in ← TryEach.walk p w [] do
+      let done := succeeded p w ended
+      let open_ := done.filter fun k => can (node k)
+      for k in List.range p.length do
+        if mayStart p w ended k then
+          if let some (_, said) := told.find? (·.1 == (node k).1) then
+            for fails in [[], ← TryEach.some? 2 open_, open_] do
+              checked := checked + 1
+              let read := said.readEach t count (done.map node) (fun n => fails.any (node · == n))
+              let right := (ending p done fails.contains).read.map fun (a, b) => (a.map node, b.map node)
+              if read != right then
+                return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {one} and {two} items: told {repr said}, right is {repr right}")
+  return (checked, none)
+
+def comparedEach (seed : Nat) (t : Plan) (loops : List (Nat × Fact × Fact)) : Answer → Verdict
+  | .refused codes => if wellFormedPlan t then .onlyToolRefuses codes else .bothRefuse
+  | .accepted order _ told =>
+    let placed : Plan := withWaits (order.filterMap fun name => t.find? (·.step.name == name)) (loops.map fun (number, x, _) => (number, x))
+    let position name := (List.range placed.length).find? fun i => at? placed.steps i (·.name == name)
+    if placed.length != t.length then .wrong s!"not all steps have a place: {order}"
+    else if !wellFormedPlan placed then .wrong s!"accepted, but not well-formed: {order}"
+    else if (placed.filter (·.step.instead.isNone)).any fun c => told.all (·.1 != c.step.name) then .wrong "a step can fail, and nothing is said of it"
+    else match told.mapM fun (name, said) => do return (← position name, ← said.told position) with
+      | none => .wrong s!"a name that no step has: {repr told}"
+      | some told =>
+        -- `readEach` goes by the position, so the parts must be told in that order.
+        let inOrder : Told → Bool
+          | .recorded => true
+          | .undo parts _ => (parts.zip (parts.drop 1)).all fun (a, b) => a.step > b.step
+        if told.any (!inOrder ·.2) then .wrong s!"the undo is not told from the last step: {repr told}"
+        else match ((differsEach seed placed told).run (mkStdGen seed)).1 with
+        | (count, none) => .same count
+        | (_, some text) => .wrong text
+
 /-! ## The kinds of processes -/
 
-/-- A step can be written with one condition, and a call that uses up one fact. -/
+/-- A call can be written that uses up one fact. -/
 def writable (p : Process) : Process := p.map fun s =>
   let replaces := s.replaces.take 1
   { s with
-    conditions := s.conditions.take 1
     replaces
     effect := match s.effect with
       | .change facts => .change (facts.filter replaces.contains)
@@ -297,14 +371,19 @@ structure Case where
 def make (kind : String) (seed : Nat) : Case :=
   let calls (random : Try.Gen Calls) : Try.Gen Case := do
     let p ← random
-    return { text := text seed p (← shuffled p), verdict := compared seed p }
+    return { text := text seed p (← Try.shuffle p), verdict := compared seed p }
   let random : Try.Gen Case := match kind with
     | "likely" => calls (plain <$> Try.process (2 + seed % 4))
     | "wild" => calls (plain <$> wild (2 + seed % 3))
     | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1) -- `restores` takes one name
+    | "each" => do
+      let t ← TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)
+      let blocks := (t.plan.map (·.loop)).eraseDups.flatMap fun l => if l.isSome then [t.plan.filter (·.loop == l)] else (t.plan.filter (·.loop.isNone)).map ([·])
+      let mixed ← (← Try.shuffle blocks).mapM Try.shuffle
+      return { text := eachText seed t mixed.flatten, verdict := comparedEach seed t.plan t.loops }
     | _ => do
       let n := (← TryNested.nested (2 + seed % 3) writable fitting).getD { outer := [], runner := 0, inner := [], taken := [], given := [] }
-      let mixed (p : Process) := shuffled (p.map fun s => { step := s })
+      let mixed (p : Process) := Try.shuffle (p.map fun s => { step := s })
       return { text := nestedText seed n (← mixed n.outer) (← mixed n.inner), verdict := comparedNested seed n }
   (random.run (mkStdGen seed)).1
 
@@ -312,7 +391,7 @@ end Compare
 
 open Compare in
 def main (args : List String) : IO UInt32 := do
-  let [act, kind, count, first] := args | IO.println "compare write|check likely|wild|transactions|nested <count> <first>"; return 2
+  let [act, kind, count, first] := args | IO.println "compare write|check likely|wild|transactions|nested|each <count> <first>"; return 2
   let seeds := List.range' (first.toNat?.getD 0) (count.toNat?.getD 0)
   if act == "write" then
     for seed in seeds do

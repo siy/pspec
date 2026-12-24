@@ -1,0 +1,130 @@
+import Each
+
+/-! Random plans with `For each`, and random ways through them, for `TryEach.lean` and `Compare.lean`. -/
+
+open PS
+
+namespace TryEach
+
+abbrev Gen := StateM StdGen
+
+def below (n : Nat) : Gen Nat := modifyGet fun g => let (x, g) := stdNext g; ((x / 7) % n, g)
+
+def oneIn (n : Nat) : Gen Bool := return (← below n) == 0
+
+def some? (n : Nat) (all : List α) : Gen (List α) := all.filterM fun _ => oneIn n
+
+/-- The steps before `i` may be used; nearly all rules are kept, and what is not is thrown away. -/
+def planned (i : Nat) (loop : Option Loop) (earlier : Plan) : Gen Planned := do
+  let list := loop.map (·.list)
+  let last := earlier.getLast?.filter (·.loop == loop)
+  let fallback := last.isSome && (← oneIn 4)
+  let same := (← oneIn 4) || fallback && !(← oneIn 4)
+  let gives := match last with
+    | some s => if same then s.step.gives else [{ name := s!"F{i}", list }]
+    | none => [{ name := s!"F{i}", list }]
+  let density ← below 4
+  let mut uses := []
+  for x in (earlier.flatMap (·.step.gives)).eraseDups do
+    if !gives.contains x && (← below 4) <= density then uses := uses ++ [x]
+  let likely ← some? 2 (uses.filter fun x => loop.isNone || x.list == list)
+  let replaces := if ← oneIn 3 then [] else likely.take 1
+  let restores ← some? 2 replaces
+  let asked : Fact := if ← oneIn 2 then "A" else { name := "K", list }
+  let answer := if ← oneIn 2 then "x" else "y"
+  let conditions := if fallback || !(← oneIn 3) then [] else [⟨asked, answer⟩]
+  let effect ← match ← below 7 with
+    | 0 => pure (if replaces.isEmpty then .nothing else .change restores)
+    | 1 => pure .forGood
+    | _ => pure (.change restores)
+  let tag : Fact := { name := s!"s{i}", list }
+  return { loop, step := { name := s!"s{i}", uses, gives, replaces, effect, conditions, fallback := if fallback then some tag else none } }
+
+def once (size : Nat) : Gen Plan := do
+  let mut plan : Plan := []
+  let mut loop : Option Loop := none
+  for i in List.range size do
+    if i == 0 || (← oneIn 3) then
+      let list ← below 2
+      loop := if ← oneIn 3 then none else some ⟨list, i⟩
+    let this ← planned i loop plan
+    if let some tag := this.step.fallback then
+      plan := plan.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
+    plan := plan ++ [this]
+  return withWaits plan
+
+def plan (size : Nat) : Gen Plan := do
+  for _ in List.range 200 do
+    let t ← once size
+    if t.any (·.loop.isSome) && wellFormedPlan t then return t
+  return []
+
+/-- One random way until nothing can start, or until some step fails. -/
+partial def walk (p : Process) (w : World) (ended : List Nat) : Gen (List (List Nat)) := do
+  let ready := (List.range p.length).filter (mayStart p w ended)
+  if ready.isEmpty then return [ended]
+  let k := ready[← below ready.length]!
+  return ended :: (← walk p w (k :: ended))
+
+def world (p : Process) : Gen World := do
+  let asked := (p.flatMap (·.conditions.map (·.fact))).eraseDups
+  let xs ← some? 2 asked
+  let failing ← some? 2 (List.range p.length)
+  return { answer := fun x => if xs.contains x then "x" else "y", fails := failing.contains }
+
+/-! ## Plans that can be written as a specification
+
+Each list is gone through once: one that comes in, or what another `For each` collected. Such a list has its items one for one, so
+here it is the same list. Outside a `For each` only what it collects can be seen. -/
+
+/-- A plan, and for each `For each`, by its number, what it goes through and what it collects. -/
+structure Written where
+  plan : Plan := []
+  loops : List (Nat × Fact × Fact) := []
+
+/-- `item` is a choice when it comes in, and then a step may ask for it. -/
+def asking (item : Option Fact) (s : Planned) : Planned :=
+  { s with step := { s.step with conditions := s.step.conditions.map fun c =>
+      if c.fact.name != "K" then c else match item with
+        | some x => if x.name.startsWith "P" then { c with fact := x } else { c with fact := "A" }
+        | none => { c with fact := "A" } } }
+
+def written (size : Nat) : Gen Written := do
+  let mut all : Written := {}
+  let mut open_ : List Fact := [{ name := "P0", list := some 0 }, { name := "P1", list := some 1 }]
+  while all.plan.length < size do
+    let outside : Plan := all.plan.filter fun s => s.loop.isNone || s.step.gives.any fun x => all.loops.any (·.2.2 == x)
+    let start := all.plan.length
+    let many := 1 + (← below 3)
+    let item := open_[← below open_.length]?
+    let loop : Option Loop := if ← oneIn 3 then none else item.bind fun x => x.list.map (⟨·, start⟩)
+    let item := if loop.isSome then item else none
+    -- Of the same list, only the item can be seen.
+    let seen := outside.filter fun s => s.loop.isNone || loop.isNone || s.loop.map (·.list) != loop.map (·.list) || s.step.gives.any (item == some ·)
+    let mut steps : Plan := []
+    for i in List.range (min many (size - start)) do
+      let this := asking item (← planned (start + i) loop (seen ++ steps))
+      let this := if i == 0 then { this with step := { this.step with fallback := none } } else this
+      let took ← oneIn 2
+      let this := match item with
+        | some x => if took then { this with step := { this.step with uses := (x :: this.step.uses).eraseDups } } else this
+        | none => this
+      if let some tag := this.step.fallback then
+        steps := steps.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
+      steps := steps ++ [this]
+    all := { all with plan := all.plan ++ steps }
+    if let some x := item then
+      let given := steps.flatMap (·.step.gives)
+      let some collected := given[← below given.length]? | continue
+      all := { all with loops := all.loops ++ [(start, x, collected)] }
+      open_ := open_.filter (· != x) ++ [collected]
+  return { all with plan := withWaits all.plan (all.loops.map fun (number, x, _) => (number, x)) }
+
+/-- With `any`, also one that is not well-formed, which the tool must not accept. -/
+def writtenPlan (size : Nat) (any : Bool) : Gen Written := do
+  for _ in List.range 300 do
+    let t ← written size
+    if !t.loops.isEmpty && (any || wellFormedPlan t.plan) then return t
+  return {}
+
+end TryEach

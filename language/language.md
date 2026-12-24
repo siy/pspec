@@ -137,7 +137,9 @@ a confirmed place is cancelled as a whole, while returning an offer gives the pl
 what it `replaces`, and its inverse has an effect and restores only what the call replaced.
 
 **No fact is given twice in one run, and no change is used up twice.** Two steps may give the same fact, or use up the same
-one, only when never both run: their conditions exclude each other, or one is the fallback of the other.
+one, only when never both run: their conditions exclude each other, or one is the fallback of the other. `Source is queue and
+Kind is new` excludes `Source is open`: one part that cannot hold with the other is enough. A fallback runs only where the step
+that tries it was to run.
 
 **What a step uses is there whenever the step runs**, and what a step gives to the output is always there. A fact that is given only under
 a condition needs another step that gives it otherwise, or a user that runs only when it is there: `runs when: VatNumberStatus

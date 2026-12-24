@@ -135,6 +135,21 @@ class RepetitionTest {
         assertThat(check(confirmingAll(again))).isEqualTo(message.formatted("confirmSeats"));
     }
 
+    /// The fallback runs only where `confirmSeat` was to run, so it never runs together with `sendTickets` either.
+    @Test
+    void read_accepts_whenTheStepForEachItemNeverRunsWithTheOther() {
+        var choice = GROUP.replace("- FlightId: value text\n", "- FlightId: value text\n- Time: choice of now, later\n")
+                          .replace("## Input\n", "## Input\n- fact: Time\n")
+                          .replace("- takes: TravellerId, Seats\n", "- takes: TravellerId, SeatHolds\n- replaces: SeatHolds\n")
+                          .replace("- does: Mail.sendTickets\n", "- does: Mail.sendTickets\n- runs when: Time is later\n");
+        var never = choice.replace("- does: Airline.confirm\n",
+                                   "- does: Airline.confirm\n- runs when: Time is now\n- if it fails: try confirmAgain\n#### confirmAgain\n- does: Airline.confirm\n- runs when: as fallback\n");
+
+        assertThat(check(choice)).contains("PS128 step sendTickets uses up SeatHolds");
+        assertThat(check(never)).doesNotContain("PS128").doesNotContain("PS0");
+        assertThat(check(never.replace("Time is now", "Time is later"))).contains("PS128 step sendTickets uses up SeatHolds");
+    }
+
     @Test
     void tree_saysWhichItemIsMeant_whenAStepForItRunsAnotherSpecification() {
         var each = GROUP.replace("### For each Passenger of Passengers, collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n\n### takePayment\n- does: take-payment\n- needs: SeatHolds\n",

@@ -18,6 +18,16 @@ def subsets : List Nat → List (List Nat)
   | [] => [[]]
   | k :: rest => (subsets rest).flatMap fun some => [some, k :: some]
 
+/-- In another order: to find the right one is the business of the tool. -/
+def shuffle (all : List α) : Gen (List α) := do
+  let mut left := all
+  let mut result := []
+  for _ in all do
+    let i ← below left.length
+    result := result ++ left[i]?.toList
+    left := left.eraseIdx i
+  return result
+
 def cases : List Condition := [⟨"A", "x"⟩, ⟨"A", "y"⟩, ⟨"B", "x"⟩]
 
 /-- Every case of the two facts, and every choice of the steps with a fallback that fail. -/

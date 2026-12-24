@@ -11,7 +11,7 @@ as definitions that a computer can run and prove things about.
 - `Each.lean`: `For each`. A plan names each step once; it does what the process does that has the steps written out for every
   item. A reader is told of each step once, and the text holds for every item.
 - `EachRight.lean`: the proof that this is so.
-- `TryEach.lean`: compares the two for random plans, lists and ways through them.
+- `RandomPlans.lean` makes random plans, and `TryEach.lean` compares the two for them, with random lists and ways through them.
 - `Transactions.lean`: transactions. Each is written out as its calls, which leave nothing by themselves, and a commit behind
   the last of them, which makes the whole change. `pspec` refuses what does not fit that (PS120, PS121).
 - `TryTransactions.lean`: compares the two for random processes with transactions.
@@ -52,9 +52,9 @@ another specification in a `For each`, `must follow`, and values.
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.
 
 **What this does not say.** The proof is about the derivation written here, not about the Java code of `pspec`, which also
-shortens what it says. CI compares the two for random processes, with conditions, fallbacks, transactions, and steps that run
-another specification; every run takes new ones. Whatever `pspec` accepts must be well-formed here, in the order that `pspec` gives it, and what it tells a reader must be what undoing does. That
-is a test and no proof. `For each` is not compared like that yet, only with a simulation in the tests of `pspec`.
+shortens what it says. CI compares the two for random processes, with conditions, fallbacks, transactions, steps that run
+another specification, and `For each`; every run takes new ones. Whatever `pspec` accepts must be well-formed here, in the order
+that `pspec` gives it, and what it tells a reader must be what undoing does. That is a test and no proof.
 
 To check the proofs and run the comparison, with [Lean](https://lean-lang.org) installed:
 
