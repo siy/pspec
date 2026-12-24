@@ -25,9 +25,12 @@ jobs:
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
       - name: Check the proofs
         working-directory: semantics
+        shell: bash # stops when `lake build` fails, also in front of a pipe
         run: |
-          lake build | tee build.log
-          if grep -q "declaration uses 'sorry'" build.log; then echo "a proof is missing"; exit 1; fi
+          lake build
+          lake env lean Axioms.lean | tee axioms.log
+          test "$(grep -c 'depends on axioms' axioms.log)" = 3
+          if grep -q sorryAx axioms.log; then echo "a proof has a gap"; exit 1; fi
       - name: Compare with what a reader is told
         working-directory: semantics
         run: .lake/build/bin/try 5000

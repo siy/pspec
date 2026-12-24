@@ -4,7 +4,7 @@ import Process
 # What a reader is told
 
 For a step that fails, the tool says in advance what is undone, whatever happened until then. This is that derivation, and
-the theorem that it says the same as the meaning does. The theorem is stated and not proved yet; `Try.lean` tests it.
+the theorem that it says the same as the meaning does. `Right.lean` proves it, and `Try.lean` tests it.
 -/
 
 namespace PS
