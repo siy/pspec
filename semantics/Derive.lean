@@ -111,7 +111,8 @@ def either (p : Process) (i j : Nat) : Bool := insteadOf p i j || insteadOf p j 
 
 /-- What the tool refuses, or sees to by putting the steps in order. For every two steps `s` and `t`, at `i` and `j`:
 
-- who gives a fact stands before who uses it, unless never both run;
+- who gives a fact stands before who uses it, unless never both run; and before who uses it up, unless their conditions exclude
+  each other;
 - a step uses what it replaces, and restores only what it replaced; one that changes nothing replaces nothing;
 - a step that restores something of what another one gave restores all that it used up of it;
 - two steps give or use up the same fact only when never both succeed;
@@ -121,7 +122,7 @@ def wellFormed (p : Process) : Bool :=
   p.all (fun s => s.replaces.all s.uses.contains && s.restores.all s.replaces.contains
       && (s.changes || s.replaces.isEmpty) && (s.fallback == none || s.conditions.isEmpty))
     && (List.range p.length).all fun i => (List.range p.length).all fun j => both? p i j fun s t =>
-      (!meet s.gives t.uses || i < j || s.excludes t)
+      (!meet s.gives t.uses || i < j || s.excludes t || !meet s.gives t.replaces && neverWith p i j)
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
         && (s.instead == none || s.instead != t.fallback || i < j)
         && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
@@ -153,8 +154,11 @@ theorem usesUpEarlier_of_wellFormed {p : Process} (hp : wellFormed p = true) : U
   have hm : meet p[i].gives p[k].uses = true := by
     simp only [meet, List.any_eq_true, List.contains_iff_mem]
     exact ⟨x, hg, hu⟩
-  simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, hm, hn,
-    Bool.and_eq_true, Bool.or_eq_true, Bool.not_true, decide_eq_true_eq] at hij
+  have hr : meet p[i].gives p[k].replaces = true := by
+    simp only [meet, List.any_eq_true, List.contains_iff_mem]
+    exact ⟨x, hg, hx⟩
+  simp only [both?, List.getElem?_eq_getElem hk, List.getElem?_eq_getElem hi, Option.any_some, hm, hr, hn,
+    Bool.and_eq_true, Bool.or_eq_true, Bool.not_true, Bool.false_and, decide_eq_true_eq] at hij
   simpa using hij.1.1.1.1
 
 /-- For every process that the tool accepts, and whichever inverse fails: every change is undone, or a person is told of it. -/

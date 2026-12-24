@@ -34,7 +34,7 @@ structure Shape (p : Process) : Prop where
   whole : ∀ {k i : Nat} {s t : Step} {x y : Fact}, p[k]? = some s → p[i]? = some t → x ∈ s.restores → x ∈ t.gives →
     y ∈ s.replaces → y ∈ t.gives → y ∈ s.restores
   changes : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.replaces → s.changes = true
-  order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.uses →
+  order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.replaces →
     s.excludes t = false → i < j
 
 /-- And what it says of steps that never both run. -/
@@ -51,7 +51,7 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   obtain ⟨h1, h2⟩ := hp
   have one : ∀ {k : Nat} {s : Step}, p[k]? = some s → _ := fun {k s} h => List.all_eq_true.mp h1 s (List.mem_of_getElem? h)
   have two : ∀ {i j : Nat} {s t : Step}, p[i]? = some s → p[j]? = some t →
-      ((!meet s.gives t.uses || decide (i < j) || s.excludes t)
+      ((!meet s.gives t.uses || decide (i < j) || s.excludes t || !meet s.gives t.replaces && neverWith p i j)
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
         && (s.instead == none || s.instead != t.fallback || decide (i < j))
         && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
@@ -87,10 +87,15 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
     rcases this.1.2 with h | h
     · exact h
     · rw [List.isEmpty_iff.mp h] at hx; cases hx
-  · intro i j s t x hi hj hg hu hx
+  · intro i j s t x hi hj hg hr hx
     have := two hi hj
+    have hu : x ∈ t.uses := by
+      have := one hj
+      simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at this
+      exact this.1.1.1 x hr
     have hm : meet s.gives t.uses = true := meet_iff.mpr ⟨x, hg, hu⟩
-    simp only [hm, hx, Bool.and_eq_true, Bool.not_true, Bool.false_or, Bool.or_false, decide_eq_true_eq] at this
+    have hm' : meet s.gives t.replaces = true := meet_iff.mpr ⟨x, hg, hr⟩
+    simp only [hm, hm', hx, Bool.and_eq_true, Bool.not_true, Bool.false_and, Bool.false_or, Bool.or_false, decide_eq_true_eq] at this
     exact this.1.1.1.1
   · intro i j s t x hi hj hne h1 h2
     have := two hi hj
@@ -426,7 +431,7 @@ theorem usesUp_of_givesBack {p : Process} {k i : Nat} (h : givesBack p k i = tru
 
 theorem lt_of_usesUp {p : Process} (wf : Shape p) {k i : Nat} (h : usesUp p k i = true) : i < k := by
   obtain ⟨s, t, x, hs, ht, h1, h2, h3⟩ := usesUp_iff.mp h
-  exact wf.order ht hs h2 (wf.uses hs h1) h3
+  exact wf.order ht hs h2 h1 h3
 
 theorem changes_of_usesUp {p : Process} (wf : Shape p) {k i : Nat} (h : usesUp p k i = true) :
     at? p k (·.changes) = true := by

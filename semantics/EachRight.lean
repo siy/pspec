@@ -627,7 +627,7 @@ theorem shape_out (wf : WfPlan t) : Shape (writtenOut t count) := by
     obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hx
     obtain ⟨y, hy, hx'⟩ := List.mem_flatMap.mp hx'
     have ⟨zi, zl⟩ := gives_plain (wf.keeps hq) z hz
-    obtain ⟨rfl, i⟩ := (mem_meant zi ((wf.keeps hr).plain y (.inl hy))).mp hx'
+    obtain ⟨rfl, i⟩ := (mem_meant zi ((wf.keeps hr).plain y (.inr (.inr (.inl hy))))).mp hx'
     rw [excludes_seen (wf.keeps hr) (wf.keeps hq) fun l h1 h2 => by
       have := i l (by rw [zl, h2])
       rw [ite_eq_left h1] at this
