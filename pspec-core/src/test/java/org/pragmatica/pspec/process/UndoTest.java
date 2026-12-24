@@ -2,7 +2,10 @@ package org.pragmatica.pspec.process;
 
 import org.junit.jupiter.api.Test;
 import org.pragmatica.lang.Option;
+import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
+import org.pragmatica.pspec.model.Condition;
+import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Step;
 
 import java.util.ArrayList;
@@ -89,20 +92,26 @@ class UndoTest {
 
         subsets(running).filter(ended -> isPossible(ended, running, failed, order))
                  .map(ended -> ended.stream().filter(step -> !over.contains(step)).toList())
-                 .map(ended -> withoutHalves(ended, order))
-                 .peek(done -> assertWhenUndoingFails(seed, process, failed, said, done))
-                 .forEach(done -> assertThat(told(said, done)).as("seed %d, %s fails after %s, told %s", seed, failed.name(), names(done), said)
-                                                             .isEqualTo(undone(done, process)));
+                 .forEach(ended -> assertUndone(seed, process, failed, said, ended));
+    }
+
+    /// The reader sees every step that ended, also one of a transaction that is not finished, which counts for nothing.
+    private static void assertUndone(long seed, RandomProcess process, Step failed, Undo said, List<Step> ended) {
+        var done = withoutHalves(ended, process.order());
+        var seen = Stream.concat(ended.stream().map(Step::name), done.stream().map(UndoTest::shown)).collect(Collectors.toSet());
+
+        assertThat(told(said, seen, Set.of())).as("seed %d, %s fails after %s, told %s", seed, failed.name(), seen, said).isEqualTo(undone(done, process));
+        assertWhenUndoingFails(seed, process, failed, said, done, seen);
     }
 
     /// Undoing goes on when it fails for one step, and a person is told of that one. What it would have given back is not
     /// undone. Nothing that was not there can have been used up.
-    private static void assertWhenUndoingFails(long seed, RandomProcess process, Step failed, Undo said, List<Step> done) {
+    private static void assertWhenUndoingFails(long seed, RandomProcess process, Step failed, Undo said, List<Step> done, Set<String> seen) {
         if (!done.stream().allMatch(step -> step.change().map(Call::replaces).or(Set.of()).stream().allMatch(fact -> giver(fact, done, process) >= 0))) {
             return;
         }
         done.stream().filter(step -> step.change().isPresent()).map(UndoTest::shown).distinct().map(Set::of)
-            .forEach(fails -> assertThat(told(said, done, fails)).as("seed %d, %s fails after %s, undoing %s fails, told %s", seed, failed.name(), names(done), fails, said)
+            .forEach(fails -> assertThat(told(said, seen, fails)).as("seed %d, %s fails after %s, undoing %s fails, told %s", seed, failed.name(), seen, fails, said)
                                                                 .isEqualTo(undone(done, process, fails)));
     }
 
@@ -170,20 +179,30 @@ class UndoTest {
     }
 
     /// What a reader who knows which steps are done takes from the text.
-    private static List<String> told(Undo undo, List<Step> done) {
-        return told(undo, done, Set.of());
-    }
-
-    private static List<String> told(Undo undo, List<Step> done, Set<String> fails) {
+    private static List<String> told(Undo undo, Set<String> done, Set<String> fails) {
         return switch (undo) {
             case Undo.Fixed _ -> List.of();
-            case Undo.Reversed(var parts, var unlessDone) -> names(done).stream().anyMatch(unlessDone::contains)
+            case Undo.Reversed(var parts, var unlessDone) -> done.stream().anyMatch(unlessDone::contains)
                                                                 ? List.of()
-                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || names(done).contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(names(done)::containsAll)).filter(reversal -> reversal.unlessNotUndone().stream().noneMatch(way -> names(done).containsAll(way) && fails.contains(way.getLast()))).map(Undo.Reversal::name).toList();
+                                                                : parts.stream().map(Undo.Reversal.class::cast).filter(reversal -> reversal.certain() || done.contains(reversal.name())).filter(reversal -> reversal.unlessDone().stream().noneMatch(done::containsAll)).filter(reversal -> reversal.unlessNotUndone().stream().noneMatch(way -> done.containsAll(way) && fails.contains(way.getLast()))).map(Undo.Reversal::name).toList();
         };
     }
 
-    private static Set<String> names(List<Step> steps) {
-        return steps.stream().flatMap(step -> Stream.of(step.name(), shown(step))).collect(Collectors.toSet());
+    /// `p` uses up Q and `q` uses up P, but never both: each gets it from another step.
+    @Test
+    void undo_ends_whenStepsThatExcludeEachOtherUseUpWhatTheOtherGives() {
+        var steps = List.of(step("giveP", "P", Set.of(), "A is y"), step("giveQ", "Q", Set.of(), "A is x"), step("p", "P", Set.of("Q"), "A is x"), step("q", "Q", Set.of("P"), "A is y"),
+                            Step.step("last", Action.Calls.calls(Call.call("last", Set.of(), Option.none(), List.of("Failed"), false, Inverse.Absent.UNSTATED, Set.of(), Set.of())), Set.of(), Set.of(), List.of("Failed"), Option.none(), false, Option.none(), List.of()));
+        var calls = steps.stream().flatMap(step -> step.call().stream()).collect(Collectors.toMap(call -> "undo-" + call.name(), call -> Call.call("undo-" + call.name(), Set.of(), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), call.replaces())));
+        var order = Order.order(steps).fold(() -> { throw new AssertionError("no cycle"); }, one -> one);
+
+        assertThat(Undo.undo(steps.getLast(), order, calls, Map.of())).isInstanceOfSatisfying(Undo.Reversed.class, undo ->
+            assertThat(undo.parts().stream().map(Undo.Reversal.class::cast).map(Undo.Reversal::name)).containsExactlyInAnyOrder("p", "q", "giveP", "giveQ"));
+    }
+
+    private static Step step(String name, String gives, Set<String> replaces, String when) {
+        var call = Call.call(name, replaces, Option.some(gives), List.of(), true, Inverse.By.by("undo-" + name), replaces, Set.of());
+
+        return Step.step(name, Action.Calls.calls(call), replaces, Set.of(gives), List.of(), Option.some(Condition.condition(when, Set.of("A"))), false, Option.none(), List.of());
     }
 }

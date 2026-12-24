@@ -366,6 +366,29 @@ theorem mem_ofAll {count : Nat → Nat} {a : Nat} {x y : Fact} (hx : x.item = 0)
       have e : a - 1 + 1 = a := by omega
       exact ⟨a - 1, by omega, by rw [ofItem_some hl, e, hl]⟩
 
+/-- Two steps exclude each other for the items that concern each other when they do so in the plan. -/
+theorem excludes_seen {count : Nat → Nat} {q r : Planned} (kq : Keeps q) (kr : Keeps r) {a b : Nat}
+    (h : ∀ l, q.loop.map (·.list) = some l → r.loop.map (·.list) = some l → a = b) :
+    (r.forItem count b).excludes (q.forItem count a) = r.step.excludes q.step := by
+  rw [Bool.eq_iff_iff]
+  constructor
+  · intro he
+    obtain ⟨_, h1, _, h2, e, ne⟩ := excludes_iff.mp he
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp h1
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2
+    exact excludes_iff.mpr ⟨d, hd, c, hc, (ofItem_inj (kr.condition d hd).2 (kq.condition c hc).2 e).1, ne⟩
+  · intro he
+    obtain ⟨d, hd, c, hc, same, ne⟩ := excludes_iff.mp he
+    refine excludes_iff.mpr ⟨_, List.mem_map.mpr ⟨d, hd, rfl⟩, _, List.mem_map.mpr ⟨c, hc, rfl⟩, ?_, ne⟩
+    show ofItem _ d.fact = ofItem _ c.fact
+    rw [same]
+    cases hl : c.fact.list with
+    | none => rw [ofItem_none hl, ofItem_none hl]
+    | some l =>
+      have hq := (kq.condition c hc).1.resolve_left (by simp [hl])
+      have hr := (kr.condition d hd).1.resolve_left (by simp [same, hl])
+      rw [h l (by rw [← hq, hl]) (by rw [← hr, same, hl])]
+
 theorem mem_meant {count : Nat → Nat} {loop : Option Loop} {a b : Nat} {x y : Fact} (hx : x.item = 0) (hy : y.item = 0) :
     ofItem b x ∈ meant count loop a y ↔ x = y ∧
       ∀ l, x.list = some l → if loop.map (·.list) = some l then b = a else 1 ≤ b ∧ b ≤ count l := by
@@ -512,19 +535,33 @@ theorem usesUp_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (no
   obtain ⟨r, nk⟩ := nodeAt hk
   have kq := wf.keeps nh.step
   unfold usesUp
-  rw [(both?_out nh nk).1, (both?_out nh nk).2, seen_iff nh]
-  exact meet_out (fun y hy => ⟨kq.plain y (.inr (.inr (.inl hy))), fun hl => kq.replaces hl y hy⟩) (gives_plain (wf.keeps nk.step))
-    nk.inside
+  rw [(both?_out nh nk).1, (both?_out nh nk).2, seen_iff nh, Bool.and_eq_true, Bool.and_eq_true]
+  have met : meet (q.forItem count m.2).replaces (r.forItem count n.2).gives = true ↔ _ :=
+    meet_out (fun y hy => ⟨kq.plain y (.inr (.inr (.inl hy))), fun hl => kq.replaces hl y hy⟩) (gives_plain (wf.keeps nk.step))
+      nk.inside
+  rw [met]
+  constructor
+  · rintro ⟨⟨h1, h2⟩, h3⟩
+    exact ⟨⟨h1, by rwa [excludes_seen kq (wf.keeps nk.step) fun _ hl _ => h2 fun e => by simp [e] at hl] at h3⟩, h2⟩
+  · rintro ⟨⟨h1, h3⟩, h2⟩
+    exact ⟨⟨h1, h2⟩, by rwa [excludes_seen kq (wf.keeps nk.step) fun _ hl _ => h2 fun e => by simp [e] at hl]⟩
 
 theorem givesBack_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n) :
     givesBack (writtenOut t count) h k = true ↔ givesBack t.steps m.1 n.1 = true ∧ m = seenFrom t n.2 m.1 := by
+  have used := usesUp_out wf hh hk
   obtain ⟨q, nh⟩ := nodeAt hh
   obtain ⟨r, nk⟩ := nodeAt hk
   have kq := wf.keeps nh.step
   unfold givesBack
-  rw [(both?_out nh nk).1, (both?_out nh nk).2, seen_iff nh, restores_forItem]
-  exact meet_out (fun y hy => ⟨kq.plain y (.inr (.inr (.inr (.inl hy)))),
-    fun hl => kq.replaces hl y (wf.steps.restores nh.inPlan hy)⟩) (gives_plain (wf.keeps nk.step)) nk.inside
+  rw [Bool.and_eq_true, Bool.and_eq_true, used, (both?_out nh nk).1, (both?_out nh nk).2, seen_iff nh, restores_forItem]
+  have met := meet_out (count := count) (q := q) (r := r) (a := m.2) (b := n.2)
+    (fun y hy => ⟨kq.plain y (.inr (.inr (.inr (.inl hy)))), fun hl => kq.replaces hl y (wf.steps.restores nh.inPlan hy)⟩)
+    (gives_plain (wf.keeps nk.step)) nk.inside
+  constructor
+  · rintro ⟨⟨h1, h2⟩, h3⟩
+    exact ⟨⟨h1, (met.mp h3).1⟩, h2⟩
+  · rintro ⟨⟨h1, h3⟩, h2⟩
+    exact ⟨⟨h1, h2⟩, met.mpr ⟨h3, h2⟩⟩
 
 theorem tries_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n) :
     tries (writtenOut t count) h k = true ↔ tries t.steps m.1 n.1 = true ∧ m.2 = n.2 := by
@@ -584,14 +621,18 @@ theorem shape_out (wf : WfPlan t) : Shape (writtenOut t count) := by
     obtain ⟨y, hy, _⟩ := List.mem_flatMap.mp hx
     rw [changes_forItem]
     exact wf.steps.changes (steps_get.mpr ⟨q, hq, rfl⟩) hy
-  · intro h k s s' x hs hs' hx hx'
+  · intro h k s s' x hs hs' hx hx' hn'
     obtain ⟨m, q, hm, hq, rfl⟩ := written_get.mp hs
     obtain ⟨n, r, hn, hr, rfl⟩ := written_get.mp hs'
     obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hx
     obtain ⟨y, hy, hx'⟩ := List.mem_flatMap.mp hx'
     have ⟨zi, zl⟩ := gives_plain (wf.keeps hq) z hz
     obtain ⟨rfl, i⟩ := (mem_meant zi ((wf.keeps hr).plain y (.inl hy))).mp hx'
-    refine node_lt wf hm hn (wf.steps.order (steps_get.mpr ⟨q, hq, rfl⟩) (steps_get.mpr ⟨r, hr, rfl⟩) hz hy) ?_
+    rw [excludes_seen (wf.keeps hr) (wf.keeps hq) fun l h1 h2 => by
+      have := i l (by rw [zl, h2])
+      rw [ite_eq_left h1] at this
+      exact this.symm] at hn'
+    refine node_lt wf hm hn (wf.steps.order (steps_get.mpr ⟨q, hq, rfl⟩) (steps_get.mpr ⟨r, hr, rfl⟩) hz hy hn') ?_
     by_cases e : t.loop m.1 = t.loop n.1
     · refine .inr ?_
       cases hl : t.loop m.1 with
@@ -932,7 +973,7 @@ theorem outside_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} 
     rw [loop_of hq, Option.isSome_iff_ne_none] at hj
     rw [loop_of hr, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at hi
     have h1 := (wf.keeps hq).replaces hj x hx
-    rw [(wf.keeps hr).gives x hx', hi] at h1
+    rw [(wf.keeps hr).gives x hx'.1, hi] at h1
     exact hj (by simpa using h1.symm)
   intro d
   induction d with
@@ -1093,7 +1134,7 @@ theorem ways_valid {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {among : Lis
       refine ⟨(List.getElem?_eq_some_iff.mp hq).1, fun l hl => ?_⟩
       rw [loop_of hq] at hl
       have h1 := (wf.keeps hq).replaces (by simp [hl]) x hx
-      rw [(wf.keeps hr).gives x hx', hl, Option.map_some] at h1
+      rw [(wf.keeps hr).gives x hx'.1, hl, Option.map_some] at h1
       obtain ⟨l', hl', e⟩ := Option.map_eq_some_iff.mp h1
       exact e ▸ hi l' ((loop_of hr).trans hl')
     split at hw

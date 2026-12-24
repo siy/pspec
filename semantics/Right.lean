@@ -34,7 +34,8 @@ structure Shape (p : Process) : Prop where
   whole : ∀ {k i : Nat} {s t : Step} {x y : Fact}, p[k]? = some s → p[i]? = some t → x ∈ s.restores → x ∈ t.gives →
     y ∈ s.replaces → y ∈ t.gives → y ∈ s.restores
   changes : ∀ {k : Nat} {s : Step} {x : Fact}, p[k]? = some s → x ∈ s.replaces → s.changes = true
-  order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.uses → i < j
+  order : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → x ∈ s.gives → x ∈ t.uses →
+    s.excludes t = false → i < j
 
 /-- And what it says of steps that never both run. -/
 structure Wf (p : Process) : Prop extends Shape p where
@@ -50,7 +51,7 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
   obtain ⟨h1, h2⟩ := hp
   have one : ∀ {k : Nat} {s : Step}, p[k]? = some s → _ := fun {k s} h => List.all_eq_true.mp h1 s (List.mem_of_getElem? h)
   have two : ∀ {i j : Nat} {s t : Step}, p[i]? = some s → p[j]? = some t →
-      ((!meet s.gives t.uses || decide (i < j))
+      ((!meet s.gives t.uses || decide (i < j) || s.excludes t)
         && (i == j || !(meet s.gives t.gives || meet s.replaces t.replaces) || either p i j)
         && (s.instead == none || s.instead != t.fallback || decide (i < j))
         && (i == j || s.instead == none || s.instead != t.instead || neverWith p i j)
@@ -86,10 +87,10 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
     rcases this.1.2 with h | h
     · exact h
     · rw [List.isEmpty_iff.mp h] at hx; cases hx
-  · intro i j s t x hi hj hg hu
+  · intro i j s t x hi hj hg hu hx
     have := two hi hj
     have hm : meet s.gives t.uses = true := meet_iff.mpr ⟨x, hg, hu⟩
-    simp only [hm, Bool.and_eq_true, Bool.not_true, Bool.false_or, decide_eq_true_eq] at this
+    simp only [hm, hx, Bool.and_eq_true, Bool.not_true, Bool.false_or, Bool.or_false, decide_eq_true_eq] at this
     exact this.1.1.1.1
   · intro i j s t x hi hj hne h1 h2
     have := two hi hj
@@ -404,37 +405,40 @@ theorem history_done {p : Process} {w : World} {ended : List Nat} (h : History p
 /-! ## Who used a change up -/
 
 theorem usesUp_iff {p : Process} {k i : Nat} :
-    usesUp p k i = true ↔ ∃ s t x, p[k]? = some s ∧ p[i]? = some t ∧ x ∈ s.replaces ∧ x ∈ t.gives := by
+    usesUp p k i = true ↔ ∃ s t x, p[k]? = some s ∧ p[i]? = some t ∧ x ∈ s.replaces ∧ x ∈ t.gives ∧
+      t.excludes s = false := by
   unfold usesUp
   rw [both?_iff]
   constructor
   · rintro ⟨s, t, hs, ht, h⟩
-    obtain ⟨x, h1, h2⟩ := meet_iff.mp h
-    exact ⟨s, t, x, hs, ht, h1, h2⟩
-  · rintro ⟨s, t, x, hs, ht, h1, h2⟩
-    exact ⟨s, t, hs, ht, meet_iff.mpr ⟨x, h1, h2⟩⟩
+    rw [Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨x, h1, h2⟩ := meet_iff.mp h.1
+    exact ⟨s, t, x, hs, ht, h1, h2, h.2⟩
+  · rintro ⟨s, t, x, hs, ht, h1, h2, h3⟩
+    exact ⟨s, t, hs, ht, by simp [meet_iff.mpr ⟨x, h1, h2⟩, h3]⟩
 
 /-- `k` gives the change of `i` back when it is undone. -/
-def givesBack (p : Process) (k i : Nat) : Bool := both? p k i fun s t => meet s.restores t.gives
+def givesBack (p : Process) (k i : Nat) : Bool := usesUp p k i && both? p k i fun s t => meet s.restores t.gives
 
-theorem usesUp_of_givesBack {p : Process} (wf : Shape p) {k i : Nat} (h : givesBack p k i = true) : usesUp p k i = true := by
-  obtain ⟨s, t, hs, ht, h⟩ := both?_iff.mp h
-  obtain ⟨x, h1, h2⟩ := meet_iff.mp h
-  exact usesUp_iff.mpr ⟨s, t, x, hs, ht, wf.restores hs h1, h2⟩
+theorem usesUp_of_givesBack {p : Process} {k i : Nat} (h : givesBack p k i = true) : usesUp p k i = true := by
+  unfold givesBack at h
+  exact ((Bool.and_eq_true _ _).mp h).1
 
 theorem lt_of_usesUp {p : Process} (wf : Shape p) {k i : Nat} (h : usesUp p k i = true) : i < k := by
-  obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp h
-  exact wf.order ht hs h2 (wf.uses hs h1)
+  obtain ⟨s, t, x, hs, ht, h1, h2, h3⟩ := usesUp_iff.mp h
+  exact wf.order ht hs h2 (wf.uses hs h1) h3
 
 theorem changes_of_usesUp {p : Process} (wf : Shape p) {k i : Nat} (h : usesUp p k i = true) :
     at? p k (·.changes) = true := by
-  obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp h
+  obtain ⟨s, t, x, hs, ht, h1, _⟩ := usesUp_iff.mp h
   exact at?_iff.mpr ⟨s, hs, wf.changes hs h1⟩
 
 /-- To give something back is to give all of it back. -/
 theorem returnsAll_iff {p : Process} (wf : Shape p) {k i : Nat} (hu : usesUp p k i = true) :
     returnsAll p k i = true ↔ givesBack p k i = true := by
-  obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp hu
+  obtain ⟨s, t, x, hs, ht, h1, h2, _⟩ := usesUp_iff.mp hu
+  unfold givesBack
+  rw [hu, Bool.true_and]
   constructor
   · intro h
     obtain ⟨s', t', hs', ht', h⟩ := both?_iff.mp h
@@ -455,7 +459,7 @@ theorem returnsAll_iff {p : Process} (wf : Shape p) {k i : Nat} (hu : usesUp p k
 theorem before_of_usesUp {p : Process} (wf : Shape p) {w : World} {k i : Nat} (hk : works p w k = true)
     (hi : works p w i = true) (h : usesUp p k i = true) : before p i k = true := by
   have hlt := lt_of_usesUp wf h
-  obtain ⟨s, t, x, hs, ht, h1, h2⟩ := usesUp_iff.mp h
+  obtain ⟨s, t, x, hs, ht, h1, h2, _⟩ := usesUp_iff.mp h
   obtain ⟨_, e1, r1⟩ := at?_iff.mp (holds_of_runs (works_iff.mp hk).1)
   obtain ⟨_, e2, r2⟩ := at?_iff.mp (holds_of_runs (works_iff.mp hi).1)
   rw [hs] at e1; cases e1
@@ -696,11 +700,13 @@ theorem gone_succ (wf : Shape p) (v : View p among D) (n i : Nat) :
     by_cases hb : givesBack p k i = true
     · have hb' := hb
       unfold givesBack at hb'
+      rw [hu, Bool.true_and] at hb'
       rw [ite_eq_left hb'] at hw
       obtain ⟨rest, hr, rfl⟩ := List.mem_map.mp hw
       exact ⟨k, hall k (by simp), hu, .inr ⟨rest, hr, fun j hj => hall j (by simp [hj])⟩⟩
     · have hb' := hb
       unfold givesBack at hb'
+      rw [hu, Bool.true_and] at hb'
       rw [ite_eq_right hb'] at hw
       simp only [List.mem_singleton] at hw
       subst hw
@@ -713,6 +719,7 @@ theorem gone_succ (wf : Shape p) (v : View p among D) (n i : Nat) :
       · unfold removals.go
         refine List.mem_flatMap.mpr ⟨k, ha, ?_⟩
         unfold givesBack at hb
+        rw [hu, Bool.true_and] at hb
         rw [ite_eq_left hb]
         exact List.mem_map.mpr ⟨rest, hr, rfl⟩
       · intro j hj
@@ -723,6 +730,7 @@ theorem gone_succ (wf : Shape p) (v : View p among D) (n i : Nat) :
       unfold removals.go
       refine List.mem_flatMap.mpr ⟨k, ha, ?_⟩
       unfold givesBack at hb
+      rw [hu, Bool.true_and] at hb
       rw [ite_eq_right hb]
       simp
 
@@ -737,7 +745,8 @@ theorem back_succ (wf : Shape p) (v : View p among D) (n i : Nat) :
     have hb : givesBack p k i = true := by
       have := (List.mem_filter.mp hk).2
       simp only [Bool.and_eq_true] at this
-      exact this.2
+      unfold givesBack
+      rw [this.1.1, this.2]; rfl
     rcases List.mem_cons.mp hw with rfl | hw
     · exact ⟨k, hall k (by simp), hb, .inl (by simpa using hl)⟩
     · obtain ⟨rest, hr, rfl⟩ := List.mem_map.mp hw
@@ -747,13 +756,14 @@ theorem back_succ (wf : Shape p) (v : View p among D) (n i : Nat) :
       | cons a rest =>
         exact .inr ⟨a :: rest, hr, fun j hj => hall j (List.mem_cons_of_mem _ hj), by simpa [List.getLast?_cons_cons] using hl⟩
   · rintro ⟨k, hk, hb, h⟩
-    have hu := usesUp_of_givesBack wf hb
+    have hu := usesUp_of_givesBack hb
     have ha := user_is_among wf v hk hu
     have ha' : k ∈ among.filter fun k => usesUp p k i && !at? p k (·.isForGood) &&
         both? p k i fun s t => meet s.restores t.gives := by
       rw [List.mem_filter] at ha ⊢
       unfold givesBack at hb
-      exact ⟨ha.1, by rw [Bool.and_eq_true]; exact ⟨ha.2, hb⟩⟩
+      rw [Bool.and_eq_true] at hb
+      exact ⟨ha.1, by rw [Bool.and_eq_true]; exact ⟨ha.2, hb.2⟩⟩
     rcases h with h | ⟨rest, hr, hall, hl⟩
     · refine ⟨[k], ?_, by simpa using hk, by simpa using h⟩
       unfold returns.go
@@ -790,7 +800,7 @@ theorem fuel (wf : Shape p) (v : View p among D) :
       · rintro ⟨k, hk, hu, _⟩; rw [none k hk] at hu; cases hu
       · rintro ⟨_, h, _⟩; simp [removals.go] at h
     · constructor
-      · rintro ⟨k, hk, hb, _⟩; have := usesUp_of_givesBack wf hb; rw [none k hk] at this; cases this
+      · rintro ⟨k, hk, hb, _⟩; have := usesUp_of_givesBack hb; rw [none k hk] at this; cases this
       · rintro ⟨_, h, _⟩; simp [returns.go] at h
   | succ n ih =>
     intro i hi
@@ -805,10 +815,10 @@ theorem fuel (wf : Shape p) (v : View p among D) :
         exact ⟨k, hk, hu, h.imp id (ih k (by omega)).1.mpr⟩
     · constructor
       · rintro ⟨k, hk, hu, h⟩
-        have := lt_of_usesUp wf (usesUp_of_givesBack wf hu)
+        have := lt_of_usesUp wf (usesUp_of_givesBack hu)
         exact ⟨k, hk, hu, h.imp id (ih k (by omega)).2.mp⟩
       · rintro ⟨k, hk, hu, h⟩
-        have := lt_of_usesUp wf (usesUp_of_givesBack wf hu)
+        have := lt_of_usesUp wf (usesUp_of_givesBack hu)
         exact ⟨k, hk, hu, h.imp id (ih k (by omega)).2.mpr⟩
 
 end
@@ -850,7 +860,7 @@ theorem expected_follows {p : Process} (wf : Shape p) {among : List Nat} {D fail
       · rw [hgb] at hx; cases hx
       · exact (expected_iff.mp he).2.2.1 hx
     · rintro ⟨k, hk, hb, hx⟩
-      have ⟨_, he, hf⟩ := h k hk (usesUp_of_givesBack wf hb)
+      have ⟨_, he, hf⟩ := h k hk (usesUp_of_givesBack hb)
       rcases hx with hx | hx
       · rw [hf] at hx; cases hx
       · exact (expected_iff.mp he).2.2.2 hx
