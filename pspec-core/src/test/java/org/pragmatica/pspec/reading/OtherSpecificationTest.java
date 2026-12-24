@@ -123,6 +123,7 @@ class OtherSpecificationTest {
         - takes: Order
         - can fail with: NotRepaid
         - effect: changes
+        - inverse: cannot be undone
 
         ## Steps
         ### repay

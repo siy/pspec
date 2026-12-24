@@ -7,6 +7,7 @@ book-group-transaction.refuse.md	PS121
 book-trip-price-differs.refuse.md	PS118
 buy-ticket-redeclares.refuse.md	PS110 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106 PS106
 cancel-booking.refuse.md	PS001
+change-without-inverse.refuse.md	PS107
 check-without-problem.refuse.md	PS103
 chosen-by-instant.refuse.md	PS105
 configured-with-literal.refuse.md	PS102
@@ -20,6 +21,7 @@ fallback-of-two-steps.refuse.md	PS134
 frontmatter-key.refuse.md	PS003 PS202
 guarantee-mode-missing.refuse.md	PS108
 input-rule-without-problem.refuse.md	PS109
+invariant-never-needed.refuse.md	PS135
 key-in-wrong-section.refuse.md	PS005
 key-said-twice.refuse.md	PS113
 leaf-without-effect.refuse.md	PS107

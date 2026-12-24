@@ -36,7 +36,11 @@ public record Proofs(Known known, Solver solver) {
     }
 
     public Result<List<Finding>> findings() {
-        return Result.allOf(invariants().map(this::finding).toList());
+        return invariants().reduce(Result.success(List.<Finding> of()),
+                                   (found, invariant) -> found.flatMap(before -> finding(invariant).map(next -> Stream.concat(before.stream(),
+                                                                                                                              Stream.of(next))
+                                                                                                                      .toList())),
+                                   (first, _) -> first);
     }
 
     private Stream<Fields> invariants() {

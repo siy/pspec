@@ -154,7 +154,14 @@ record LineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
 
         return refusal(run.getFirst(),
                        "this line and the items after it cannot stand under " + under(run.getFirst()) + homes(known)
-                      + ". Is a heading missing above, or misspelt?");
+                      + ". " + (isIntroduction(run.getFirst())
+                                ? "A list here would look like part of the specification; write it as sentences"
+                                : "Is a heading missing above, or misspelt?"));
+    }
+
+    private static boolean isIntroduction(Placed line) {
+        return line.heading()
+                   .level() == 1;
     }
 
     private static String under(Placed line) {

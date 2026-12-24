@@ -40,6 +40,7 @@ its frontmatter (`guarantees: Shop`) and lists the entries it relies on under `r
 - takes: EligibleCustomer, IssuedTicket
 - can fail with: none
 - effect: changes
+- inverse: cannot be undone
 
 ### Adapter ReservationStore
 #### claim

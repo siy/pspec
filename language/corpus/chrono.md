@@ -99,3 +99,4 @@ the next day. Exercises every form of the time types.
 
 ### findReadyTime
 - does: Stores.readyTime
+- needs: PickupAfterReady
