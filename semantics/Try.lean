@@ -29,7 +29,7 @@ def worlds (p : Process) : List World :=
 /-- Sometimes the other way to get what the step before gives. A fact is used up once, or once in each of two ways. -/
 def step (i : Nat) (earlier : List Step) (fallback : Bool) : Gen Step := do
   let last := earlier.getLast?.filter fun s =>
-    s.condition.any (·.fact.name == "A") && (earlier.filter (·.gives == s.gives)).length == 1
+    s.conditions.any (·.fact.name == "A") && (earlier.filter (·.gives == s.gives)).length == 1
   let (rarely, sometimes) := (← oneIn 4, ← oneIn 3)
   let other := if fallback then (if rarely then none else earlier.getLast?) else if sometimes then last else none
   let gives := (other.map (·.gives)).getD [s!"F{i}"]
@@ -38,10 +38,10 @@ def step (i : Nat) (earlier : List Step) (fallback : Bool) : Gen Step := do
   let mut uses := []
   for fact in (earlier.flatMap (·.gives)).eraseDups do
     if !gives.contains fact && !behind.contains fact && (← below 4) < density then uses := uses ++ [fact]
-  let condition ← if fallback then pure none else match other.bind (·.condition) with
-    | some c => pure (some { c with case := if c.case == "x" then "y" else "x" })
-    | none => if ← oneIn 3 then pure cases[← below 3]? else pure none
-  let this : Step := { name := s!"s{i}", uses, gives, condition, fallback := if fallback then some s!"s{i}" else none }
+  let conditions ← if fallback then pure [] else match other.bind (·.conditions.head?) with
+    | some c => pure [{ c with case := if c.case == "x" then "y" else "x" }]
+    | none => if ← oneIn 3 then pure (cases[← below 3]?.toList ++ (← if ← oneIn 3 then pure cases[2]?.toList else pure [])).eraseDups else pure []
+  let this : Step := { name := s!"s{i}", uses, gives, conditions, fallback := if fallback then some s!"s{i}" else none }
   let free := uses.filter fun x => (earlier.filter fun s => s.replaces.contains x).all fun s =>
     this.excludes s || fallback && earlier.getLast?.any (·.name == s.name)
   let replaces := if ← oneIn 2 then free.take 1 else []
@@ -66,14 +66,14 @@ def wildStep (size i : Nat) : Gen Step := do
   let facts : List Fact := (List.range size).map fun i => s!"F{i}"
   let uses ← some? 2 facts
   let replaces ← some? 2 uses
-  let condition ← if ← oneIn 3 then pure none else pure cases[← below 3]?
+  let conditions ← if ← oneIn 3 then pure [] else pure (cases[← below 3]?.toList ++ cases[← below 6]?.toList).eraseDups
   let effect ← match ← below 6 with
     | 0 => pure .nothing
     | 1 => pure .forGood
     | _ => pure (.change (← some? 2 replaces))
   let given : Fact := s!"F{← below size}"
   let gives := if ← oneIn 6 then [] else [given]
-  return { name := s!"s{i}", uses, gives, replaces, effect, condition }
+  return { name := s!"s{i}", uses, gives, replaces, effect, conditions }
 
 /-- The first well-formed one of many. -/
 def wild (size : Nat) : Gen Process := do
@@ -82,7 +82,7 @@ def wild (size : Nat) : Gen Process := do
     for j in List.range size do
       if ← oneIn 3 then
         let k ← below size
-        p := (p.modify j fun s => { s with instead := some s!"s{k}" }).modify k fun s => { s with fallback := some s!"s{k}", condition := none }
+        p := (p.modify j fun s => { s with instead := some s!"s{k}" }).modify k fun s => { s with fallback := some s!"s{k}", conditions := [] }
     if wellFormed p then return p
   return []
 
@@ -123,8 +123,8 @@ told at the same time. As in
 def takePlace : Process := [
   { name := "queue", gives := ["Queued"], effect := .change [] },
   { name := "accept", uses := ["Queued"], gives := ["Place"], replaces := ["Queued"], effect := .change ["Queued"],
-    condition := some ⟨"A", "x"⟩ },
-  { name := "choose", gives := ["Place"], effect := .change [], condition := some ⟨"A", "y"⟩ },
+    conditions := [⟨"A", "x"⟩] },
+  { name := "choose", gives := ["Place"], effect := .change [], conditions := [⟨"A", "y"⟩] },
   { name := "confirm", uses := ["Place"], gives := ["Confirmed"], replaces := ["Place"], effect := .change [] },
   { name := "tell" }]
 

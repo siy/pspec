@@ -40,7 +40,7 @@ structure Shape (p : Process) : Prop where
 structure Wf (p : Process) : Prop extends Shape p where
   either : ∀ {i j : Nat} {s t : Step} {x : Fact}, p[i]? = some s → p[j]? = some t → i ≠ j → x ∈ s.replaces → x ∈ t.replaces →
     either p i j = true
-  free : ∀ {k : Nat} {s : Step}, p[k]? = some s → s.fallback ≠ none → s.condition = none
+  free : ∀ {k : Nat} {s : Step}, p[k]? = some s → s.fallback ≠ none → s.conditions = []
   behind : ∀ {i j : Nat} {t : Step}, p[j]? = some t → tries p i j = true → t.fallback ≠ none
   single : ∀ {i j k : Nat}, k < p.length → i ≠ j → tries p i k = true → tries p j k = true → neverWith p i j = true
 
@@ -98,7 +98,7 @@ theorem wf_of_wellFormed {p : Process} (hp : wellFormed p = true) : Wf p := by
     exact this.1.1.1.2.resolve_left hne
   · intro k s h hf
     have := one h
-    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at this
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff] at this
     exact this.2.resolve_left hf
   · intro i j t hj h
     obtain ⟨s, t', _, ht, h⟩ := both?_iff.mp h
@@ -172,23 +172,19 @@ theorem trier {p : Process} {w : World} {i k : Nat} (hi : tries p i k = true) (h
   obtain ⟨j, hj, ⟨h1, h2⟩, h3⟩ := h
   exact ⟨j, List.mem_range.mp hj, h1, h2, by unfold runs; rw [hn]; exact runs_more n j h3⟩
 
+theorem excludes_iff {s t : Step} :
+    s.excludes t = true ↔ ∃ c ∈ s.conditions, ∃ d ∈ t.conditions, c.fact = d.fact ∧ c.case ≠ d.case := by
+  simp [Step.excludes]
+
 /-- Steps that both run do not exclude each other. -/
 theorem not_excludes {w : World} {s t : Step} (hs : s.holdsIn w = true) (ht : t.holdsIn w = true) :
     s.excludes t = false := by
-  unfold Step.holdsIn at hs ht
-  unfold Step.excludes
-  cases hc : s.condition with
-  | none => rfl
-  | some c =>
-    cases hd : t.condition with
-    | none => rfl
-    | some d =>
-      simp only [hc, beq_iff_eq] at hs
-      simp only [hd, beq_iff_eq] at ht
-      by_cases h : c.fact = d.fact
-      · have : c.case = d.case := by rw [← hs, ← ht, h]
-        simp [this]
-      · simp [h]
+  rw [← Bool.not_eq_true, excludes_iff]
+  rintro ⟨c, hc, d, hd, e, ne⟩
+  have h1 := List.all_eq_true.mp hs c hc
+  have h2 := List.all_eq_true.mp ht d hd
+  rw [beq_iff_eq] at h1 h2
+  exact ne (by rw [← h1, ← h2, e])
 
 theorem no_exclusion {p : Process} {w : World} {i j : Nat} (hi : runs p w i = true) (hj : runs p w j = true) :
     both? p i j Step.excludes = false := by
@@ -298,7 +294,7 @@ theorem replaced_apart (wf : Wf p) (rn : Running p R H) {i : Nat} (hi : R i) :
         · obtain ⟨s, _, hs, _, h⟩ := both?_iff.mp h
           unfold Step.excludes at h
           rw [wf.free hs (wf.behind hs hj.1)] at h
-          cases h
+          simp at h
         · exact ih j t ((triedOnlyAfter_iff.mp h).2 j hj.1) ht (hj.2.imp beq_iff_eq.mp fun h => ⟨c, h⟩)
         · obtain ⟨t', h', _, hr⟩ := such_trier rn h ht
           exact ih m t' h' hr (.inr ⟨c + 1, by unfold isReplacedBy.go; exact hc⟩)
@@ -637,7 +633,7 @@ theorem isDone_of_isDoneBy {p : Process} {w : World} {done : List Nat} {f i : Na
   obtain ⟨_, e, r⟩ := at?_iff.mp (holds_of_runs (works_iff.mp cs.works).1)
   rw [ht] at e; cases e
   unfold Step.runsWith at hw
-  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hw
+  simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem, beq_iff_eq] at hw
   refine cs.waits h.1 (works_iff.mpr ⟨?_, ?_⟩)
   · unfold runs
     obtain ⟨n, hn⟩ : ∃ n, p.length = n + 1 := ⟨p.length - 1, by have := at?_lt' hs; omega⟩
@@ -646,9 +642,7 @@ theorem isDone_of_isDoneBy {p : Process} {w : World} {done : List Nat} {f i : Na
     refine at?_iff.mpr ⟨s, hs, ?_⟩
     simp only [hw.1.1, beq_self_eq_true, Bool.true_or, Bool.and_true]
     unfold Step.holdsIn at r ⊢
-    rcases hw.2 with hw | hw
-    · simp [hw]
-    · rw [hw]; exact r
+    exact List.all_eq_true.mpr fun c hc => List.all_eq_true.mp r c (hw.2 c hc)
   · unfold handsOver at?
     simp [hs, hw.1.2]
 

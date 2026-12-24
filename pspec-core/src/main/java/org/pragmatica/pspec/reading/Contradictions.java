@@ -223,7 +223,7 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
 
     private Stream<Refusal> both(Step step, Step other) {
         var given = shared(step.gives(), other.gives());
-        var used = shared(replaced(step), replaced(other));
+        var used = shared(Opened.usedUpBy(step), Opened.usedUpBy(other));
 
         return Stream.concat(given.stream()
                                   .map(fact -> refusal(Fault.GIVEN_TWICE,
@@ -238,12 +238,6 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                       "uses up " + fact
                                                      + ", and so does step " + other.name()
                                                      + "; both can run, and there is only one")));
-    }
-
-    private static Set<String> replaced(Step step) {
-        return step.change()
-                   .map(Call::replaces)
-                   .or(Set.of());
     }
 
     private static Set<String> shared(Set<String> one, Set<String> other) {

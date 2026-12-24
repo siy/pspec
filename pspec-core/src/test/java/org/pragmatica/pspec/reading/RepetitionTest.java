@@ -127,6 +127,15 @@ class RepetitionTest {
     }
 
     @Test
+    void read_refuses_whenAStepUsesUpTheListWhoseItemsAreUsedUp() {
+        var again = GROUP.replace("- takes: TravellerId, Seats\n", "- takes: TravellerId, Seats, SeatHolds\n- replaces: SeatHolds\n");
+        var message = "PS128 step sendTickets uses up SeatHolds, and so does step %s; both can run, and there is only one";
+
+        assertThat(check(again)).isEqualTo(message.formatted("for each SeatHold"));
+        assertThat(check(confirmingAll(again))).isEqualTo(message.formatted("confirmSeats"));
+    }
+
+    @Test
     void tree_saysWhichItemIsMeant_whenAStepForItRunsAnotherSpecification() {
         var each = GROUP.replace("### For each Passenger of Passengers, collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n\n### takePayment\n- does: take-payment\n- needs: SeatHolds\n",
                                  "### For each Passenger of Passengers, collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n\n#### takePayment\n- does: take-payment\n- needs: SeatHold\n")

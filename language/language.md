@@ -291,7 +291,8 @@ the other step runs. When it has finished and the outer process fails later, it 
 
 - a final specification that runs a draft, or one that runs itself, directly or through others;
 - `if it fails: try <step>` when the other one can fail after a change that cannot be undone: a person must finish that;
-- one that `replaces` a fact it was given on some ways through and not on others.
+- one that `replaces` a fact it was given on some ways through and not on others;
+- using up its output when it has used that up itself. It may still give it, because the number of a sold seat is worth knowing.
 
 ## 10. Versions of the language
 

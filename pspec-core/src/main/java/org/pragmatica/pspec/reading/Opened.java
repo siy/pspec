@@ -76,6 +76,33 @@ record Opened(Call call,
                    .collect(Collectors.toSet());
     }
 
+    /// What nobody can use up after `step`. A specification may give what it has used up itself: its number is still
+    /// worth knowing. A `For each` uses up its list with the items, and what it collects with the parts.
+    static Set<String> usedUpBy(Step step) {
+        return switch (step.action()) {
+            case Action.ForEach each -> usedUpIn(each.steps()).flatMap(fact -> inList(fact, each, step)).collect(Collectors.toSet());
+            case Action.Runs(Call call, Process inner) -> Stream.concat(call.replaces().stream(),
+                                                                        usedUpIn(inner.order()).filter(step.gives()::contains)).collect(Collectors.toSet());
+            case Action.Calls _, Action.Applies _ -> replacedBy(step).collect(Collectors.toSet());
+        };
+    }
+
+    private static Stream<String> usedUpIn(Order order) {
+        return order.steps()
+                    .stream()
+                    .map(Opened::usedUpBy)
+                    .flatMap(Set::stream);
+    }
+
+    private static Stream<String> inList(String fact, Action.ForEach each, Step loop) {
+        return fact.equals(each.item())
+               ? Stream.of(each.list())
+               : fact.equals(each.element())
+                 ? loop.gives()
+                       .stream()
+                 : Stream.of(fact);
+    }
+
     /// The facts that it uses up on some ways through and leaves in place on others.
     Set<String> sometimesUsedUp() {
         return used(process.order(),
