@@ -47,3 +47,6 @@ root = "Compare"
 
 [[lean_lib]]
 name = "RandomTransactions"
+
+[[lean_lib]]
+name = "RandomNested"

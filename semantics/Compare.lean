@@ -1,4 +1,5 @@
 import RandomTransactions
+import RandomNested
 
 /-!
 Is the tool the same as this? Random processes are written down as specifications. The tool reads them, and says of each whether
@@ -60,21 +61,59 @@ def shuffled (p : List Called) : Try.Gen (List Called) := do
     left := left.eraseIdx i
   return result
 
-def text (seed : Nat) (p : Calls) (steps : List Called) : String :=
+/-- What stands around the steps: `asks` goes in besides the choices, `gives` comes out, and `runner` runs `part-one`, which can
+fail with what is in `inside`. -/
+structure Around where
+  asks : List Fact := []
+  gives : List Fact := ["A"]
+  runner : Option String := none
+  inside : List String := []
+  undo : String := ""
+
+def failures (p : Calls) (around : Around) : List String :=
+  ((p.filter fun c => c.step.instead.isNone && some c.step.name != around.runner).map fun c => s!"Failed{number c.step}") ++ around.inside
+
+def section_ (title : String) (lines : List String) : String :=
+  if lines.isEmpty then "" else s!"\n## {title}\n" ++ String.join (lines.map (s!"- {·}\n"))
+
+def header (title : String) : String := s!"---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# {title}\n"
+
+def text (seed : Nat) (p : Calls) (steps : List Called) (around : Around := {}) : String :=
   let given := p.flatMap (·.step.gives)
   let used := (p.flatMap fun c => c.step.uses).eraseDups
-  let failures := (p.filter (·.step.instead.isNone)).map fun c => s!"Failed{number c.step}"
   let transactions := (p.filterMap (·.within)).eraseDups
-  s!"---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Case {seed}\n\n## Input\n- fact: A\n- fact: B\n"
-    ++ String.join ((names (used.filter (!given.contains ·))).map (s!"- fact: {·}\n"))
-    ++ "\n## Output\n- fact: A\n\n## Failures\n" ++ String.join (failures.map (s!"- {·}\n"))
-    ++ "\n## Facts\n- A: choice of x, y\n- B: choice of x, y\n"
-    ++ String.join ((names (used ++ given)).map (s!"- {·}: handle\n"))
-    ++ "\n## Contract\n### Adapter Store\n" ++ String.join (p.map (callText p seed))
+  let own := p.filter fun c => some c.step.name != around.runner
+  header s!"Case {seed}"
+    ++ section_ "Input" ((["A", "B"] ++ names (around.asks ++ used.filter (!given.contains ·))).eraseDups.map (s!"fact: {·}"))
+    ++ section_ "Output" ((names around.gives).map (s!"fact: {·}"))
+    ++ section_ "Failures" (failures p around).eraseDups
+    ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"] ++ (names (around.asks ++ used ++ given)).map (s!"{·}: handle"))
+    ++ (if own.isEmpty then "" else "\n## Contract\n### Adapter Store\n") ++ String.join (own.map (callText p seed))
     ++ String.join (transactions.map fun t => undoText seed s!"undo{t}" t (p.commit t).gives (p.commit t).restores)
     ++ String.join (transactions.map fun t =>
       s!"### Transaction {t}\n- of: {words ((p.filter (·.within == some t)).map fun c => s!"Store.do{number c.step}")}\n- inverse: Store.undo{t}\n")
-    ++ "\n## Steps\n" ++ String.join (steps.map fun c => stepText c.step)
+    ++ "\n## Steps\n" ++ String.join (steps.map fun c =>
+      let written := stepText c.step
+      if some c.step.name == around.runner then written.replace s!"Store.do{number c.step}" "part-one" else written)
+    ++ around.undo
+
+/-- The specification that undoes the runner as a whole. -/
+def undoing (seed : Nat) (r : Step) : String :=
+  let fails := if mayFail seed r.name then ["NotUndone"] else []
+  header "Undo part" ++ section_ "Input" ((names r.gives).map (s!"fact: {·}")) ++ section_ "Failures" fails
+    ++ section_ "Facts" ((names (r.gives ++ r.restores)).map (s!"{·}: handle"))
+    ++ s!"\n## Contract\n### Adapter Store\n#### back\n- takes: {words (names r.gives)}\n- can fail with: {words fails}\n- effect: changes\n"
+    ++ (if r.restores.isEmpty then "" else s!"- restores: {words (names r.restores)}\n")
+    ++ "- inverse: cannot be undone\n\n## Steps\n### back\n- does: Store.back\n\n## Undo\n- inverse: cannot be undone\n"
+
+/-- Three files: the outer specification, the one that its runner runs, and the one that undoes that. -/
+def nestedText (seed : Nat) (n : Nested) (outer inner : List Called) : String :=
+  let r := n.outer[n.runner]?.getD { name := "" }
+  let calls (p : Process) : Calls := p.map fun s => { step := s }
+  let undo := if !r.changes then "" else s!"\n## Undo\n- inverse: {if r.isForGood then "cannot be undone" else "undo-part"}\n"
+  let around : Around := { asks := r.uses, gives := r.gives, undo }
+  text seed (calls n.outer) outer { runner := some r.name, inside := failures (calls n.inner) around }
+    ++ "--- part-one\n" ++ text seed (calls n.inner) inner around ++ "--- undo-part\n" ++ undoing seed r
 
 /-! ## Reading what the tool says -/
 
@@ -93,7 +132,8 @@ deriving Repr
 
 inductive Answer where
   | refused (codes : List String)
-  | accepted (order : List String) (told : List (String × Said))
+  /-- `inner` has the steps of the specification that a step runs. What fails inside is called by both names: `s3/s0`. -/
+  | accepted (order inner : List String) (told : List (String × Said))
 deriving Repr
 
 def some? (text by_ : String) : List String := if text.isEmpty then [] else text.splitOn by_
@@ -103,11 +143,13 @@ def ways (text : String) : List (List String) := (some? text ";").map (·.splitO
 /-- One line for a verdict or an order, one for each step that can fail, and one for each part of its undo. -/
 def answer (lines : List String) : Option Answer := do
   let mut order : Option (List String) := none
+  let mut inner : List String := []
   let mut told : List (String × Said) := []
   for line in lines do
     match line.splitOn "|" with
     | ["refused", codes] => return .refused (some? codes " ")
     | ["order", steps] => order := some (some? steps ",")
+    | ["inner", steps] => inner := some? steps ","
     | ["fails", step, "recorded"] => told := (step, .recorded) :: told
     | ["fails", step, "nothing"] => told := (step, .nothing) :: told
     | ["fails", step, "undo", stops] => told := (step, .undo (some? stops ",") []) :: told
@@ -116,7 +158,7 @@ def answer (lines : List String) : Option Answer := do
         told := (step, .undo stops (parts ++ [⟨name, certain == "true", ways gone, ways back⟩])) :: rest
       | _ => none
     | _ => none
-  return .accepted (← order) told
+  return .accepted (← order) inner told
 
 /-- The names stand for positions. A name that nobody has is an error of the tool. -/
 def Said.told (position : String → Option Nat) : Said → Option Told
@@ -164,7 +206,7 @@ def compared (seed : Nat) (p : Calls) : Answer → Verdict
   | .refused codes =>
     let here := if p.any (·.within.isSome) then p.wellFormed else (sorted (p.map (·.step))).any wellFormed
     if here then .onlyToolRefuses codes else .bothRefuse
-  | .accepted order told =>
+  | .accepted order _ told =>
     let placed : Calls := order.filterMap fun name => p.find? (·.step.name == name)
     let q := placed.committed
     let position name := (List.range q.length).find? fun i => at? q i (·.name == name)
@@ -176,6 +218,41 @@ def compared (seed : Nat) (p : Calls) : Answer → Verdict
       | some told => match differs q (fun k => (q[k]?).any (mayFail seed ·.name)) told with
         | (count, none) => .same count
         | (_, some text) => .wrong text
+
+def comparedNested (seed : Nat) (n : Nested) : Answer → Verdict
+  | .refused codes => if n.wellFormed then .onlyToolRefuses codes else .bothRefuse
+  | .accepted order inner told =>
+    let placed (p : Process) (order : List String) : Process := order.filterMap fun name => p.find? (·.name == name)
+    let runner := at? n.outer n.runner fun _ => true
+    let name := if runner then (n.outer[n.runner]?.map (·.name)).getD "" else ""
+    let m : Nested := { n with outer := placed n.outer order, runner := order.idxOf name, inner := placed n.inner inner }
+    let outside step := (List.range m.outer.length).find? fun i => at? m.outer i (·.name == step)
+    -- In the outer one the runner is a step like any other. Inside, a name of the outer one has to be told from an inner one.
+    let within step := (List.range m.inner.length).find? fun i => at? m.inner i (·.name == step)
+    let across (step : String) : Option Nat :=
+      match step.splitOn " of ", outside step with
+      | [own, _], _ => (within own).map (m.runner + ·)
+      | _, some j => if j < m.runner then some j else if j > m.runner then some (j + m.inner.length - 1) else (within step).map (m.runner + ·)
+      | _, none => (within step).map (m.runner + ·)
+    let parts := told.map fun (step, said) => (step.splitOn "/", said)
+    let outer := parts.filterMap fun (step, said) => if step.length == 1 then some (step.head!, said) else none
+    let inside := parts.filterMap fun (step, said) => if step.length == 2 then some (step.getLast!, said) else none
+    let missing := (m.outer.any fun s => s.instead.isNone && s.name != name && outer.all (·.1 != s.name))
+      || m.inner.any fun s => s.instead.isNone && inside.all (·.1 != s.name)
+    if m.outer.length != n.outer.length || m.inner.length != n.inner.length then .wrong s!"not all steps have a place: {order}, {inner}"
+    else if !m.wellFormed then .wrong s!"accepted, but not well-formed: {order}, inside {inner}"
+    else if missing then .wrong "a step can fail, and nothing is said of it"
+    else
+      let ours := outer.mapM fun (step, said) => do return (← outside step, ← said.told outside)
+      let theirs := inside.mapM fun (step, said) => do return (m.runner + (← within step), ← said.told across)
+      match ours, theirs with
+      | some ours, some theirs =>
+        let can (p : Process) k := (p[k]?).any (mayFail seed ·.name)
+        match differs m.outer (can m.outer) ours, differs m.opened (can m.opened) theirs with
+        | (one, none), (two, none) => .same (one + two)
+        | (_, some text), _ => .wrong s!"outside, {text}"
+        | _, (_, some text) => .wrong s!"inside, {text}"
+      | _, _ => .wrong s!"a name that no step has: {repr told}"
 
 /-! ## The kinds of processes -/
 
@@ -204,41 +281,58 @@ def wild (size : Nat) : Try.Gen Process := do
     uses := s.uses.filter (!s.gives.contains ·)
     replaces := s.replaces.filter (!s.gives.contains ·) }
 
-def make (kind : String) (seed : Nat) : Calls × List Called :=
-  ((do
-    let p ← match kind with
-      | "likely" => plain <$> Try.process (2 + seed % 4)
-      | "wild" => plain <$> wild (2 + seed % 3)
-      | _ => TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1 -- `restores` takes one name
-    return (p, ← shuffled p) : Try.Gen _).run (mkStdGen seed)).1
+/-- The runner changes something when a step inside does. The choices go in, and mean the same inside. -/
+def fitting (n : Nested) : Option Nested := do
+  let r ← n.outer[n.runner]?
+  let changes := n.inner.any (·.changes)
+  let effect := if !changes then .nothing else if r.changes then r.effect else .change []
+  guard (n.inner.all fun s => s.replaces.length <= 1 && s.restores.length <= 1)
+  return { n with outer := n.outer.set n.runner { r with effect }, taken := n.taken ++ [("A" : Fact), ("B" : Fact)] }
+
+/-- A random case: what to write, and how to judge the answer. -/
+structure Case where
+  text : String
+  verdict : Answer → Verdict
+
+def make (kind : String) (seed : Nat) : Case :=
+  let calls (random : Try.Gen Calls) : Try.Gen Case := do
+    let p ← random
+    return { text := text seed p (← shuffled p), verdict := compared seed p }
+  let random : Try.Gen Case := match kind with
+    | "likely" => calls (plain <$> Try.process (2 + seed % 4))
+    | "wild" => calls (plain <$> wild (2 + seed % 3))
+    | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1) -- `restores` takes one name
+    | _ => do
+      let n := (← TryNested.nested (2 + seed % 3) writable fitting).getD { outer := [], runner := 0, inner := [], taken := [], given := [] }
+      let mixed (p : Process) := shuffled (p.map fun s => { step := s })
+      return { text := nestedText seed n (← mixed n.outer) (← mixed n.inner), verdict := comparedNested seed n }
+  (random.run (mkStdGen seed)).1
 
 end Compare
 
 open Compare in
 def main (args : List String) : IO UInt32 := do
-  let [act, kind, count, first] := args | IO.println "compare write|check likely|wild|transactions <count> <first>"; return 2
+  let [act, kind, count, first] := args | IO.println "compare write|check likely|wild|transactions|nested <count> <first>"; return 2
   let seeds := List.range' (first.toNat?.getD 0) (count.toNat?.getD 0)
   if act == "write" then
     for seed in seeds do
-      let (p, steps) := make kind seed
       IO.println s!"=== {seed}"
-      IO.print (text seed p steps)
+      IO.print (make kind seed).text
     return 0
   let blocks := ((← (← IO.getStdin).readToEnd).splitOn "=== ").drop 1
   let answers := blocks.map fun b => ((b.trimAscii.toString.splitOn "\n").head!, (b.trimAscii.toString.splitOn "\n").drop 1)
   let mut (same, cases, refused, only, wrong) := (0, 0, 0, 0, 0)
   for seed in seeds do
-    let (p, _) := make kind seed
     match (answers.find? (·.1 == toString seed)).bind (answer ·.2) with
     | none => IO.println s!"{seed}: no answer that can be read"; wrong := wrong + 1
-    | some a => match compared seed p a with
+    | some a => match (make kind seed).verdict a with
       | .same n => same := same + 1; cases := cases + n
       | .bothRefuse => refused := refused + 1
       | .onlyToolRefuses codes => 
         if codes == ["PS133"] then only := only + 1
         else IO.println s!"{seed}: only the tool refuses it: {codes}"; wrong := wrong + 1
       | .wrong text => IO.println s!"{seed}: {text}"; wrong := wrong + 1
-  IO.println s!"{kind}: {same} accepted by both and the same in {cases} cases, {refused} refused by both, {only} only by the tool (PS133: a fact is not always there), {wrong} wrong"
+  IO.println s!"{kind}, {count} from {first}: {same} accepted by both and the same in {cases} cases, {refused} refused by both, {only} only by the tool (PS133: a fact is not always there), {wrong} wrong"
   if same * 8 < seeds.length then
     IO.println "too few of them are accepted for this to say much"
     return 1
