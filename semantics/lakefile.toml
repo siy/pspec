@@ -1,5 +1,5 @@
 name = "semantics"
-defaultTargets = ["Right", "try"]
+defaultTargets = ["Right", "EachRight", "try", "try-each"]
 
 [[lean_lib]]
 name = "Process"
@@ -13,3 +13,13 @@ name = "Right"
 [[lean_exe]]
 name = "try"
 root = "Try"
+
+[[lean_lib]]
+name = "Each"
+
+[[lean_lib]]
+name = "EachRight"
+
+[[lean_exe]]
+name = "try-each"
+root = "TryEach"

@@ -24,12 +24,12 @@ def cases : List Condition := [⟨"A", "x"⟩, ⟨"A", "y"⟩, ⟨"B", "x"⟩]
 def worlds (p : Process) : List World :=
   [("x", "x"), ("x", "y"), ("y", "x"), ("y", "y")].flatMap fun (a, b) =>
     (subsets ((List.range p.length).filter fun i => at? p i (·.instead != none))).map fun failing =>
-      { answer := fun fact => if fact == "A" then a else b, fails := failing.contains }
+      { answer := fun fact => if fact.name == "A" then a else b, fails := failing.contains }
 
 /-- Sometimes the other way to get what the step before gives. A fact is used up once, or once in each of two ways. -/
 def step (i : Nat) (earlier : List Step) (fallback : Bool) : Gen Step := do
   let last := earlier.getLast?.filter fun s =>
-    s.condition.any (·.fact == "A") && (earlier.filter (·.gives == s.gives)).length == 1
+    s.condition.any (·.fact.name == "A") && (earlier.filter (·.gives == s.gives)).length == 1
   let (rarely, sometimes) := (← oneIn 4, ← oneIn 3)
   let other := if fallback then (if rarely then none else earlier.getLast?) else if sometimes then last else none
   let gives := (other.map (·.gives)).getD [s!"F{i}"]
@@ -41,7 +41,7 @@ def step (i : Nat) (earlier : List Step) (fallback : Bool) : Gen Step := do
   let condition ← if fallback then pure none else match other.bind (·.condition) with
     | some c => pure (some { c with case := if c.case == "x" then "y" else "x" })
     | none => if ← oneIn 3 then pure cases[← below 3]? else pure none
-  let this : Step := { name := s!"s{i}", uses, gives, condition, fallback }
+  let this : Step := { name := s!"s{i}", uses, gives, condition, fallback := if fallback then some s!"s{i}" else none }
   let free := uses.filter fun x => (earlier.filter fun s => s.replaces.contains x).all fun s =>
     this.excludes s || fallback && earlier.getLast?.any (·.name == s.name)
   let replaces := if ← oneIn 2 then free.take 1 else []
@@ -55,7 +55,7 @@ def process (size : Nat) : Gen Process :=
   (List.range size).foldlM (init := []) fun p i => do
     let fallback := i > 0 && (← oneIn 3)
     let this ← step i p fallback
-    let earlier := if fallback then p.modify (i - 1) fun s => { s with instead := some i } else p
+    let earlier := if fallback then p.modify (i - 1) fun s => { s with instead := some s!"s{i}" } else p
     return earlier ++ [this]
 
 def some? (n : Nat) (facts : List Fact) : Gen (List Fact) :=
@@ -63,7 +63,7 @@ def some? (n : Nat) (facts : List Fact) : Gen (List Fact) :=
 
 /-- Anything at all; most of it is not well-formed. -/
 def wildStep (size i : Nat) : Gen Step := do
-  let facts := (List.range size).map (s!"F{·}")
+  let facts : List Fact := (List.range size).map fun i => s!"F{i}"
   let uses ← some? 2 facts
   let replaces ← some? 2 uses
   let condition ← if ← oneIn 3 then pure none else pure cases[← below 3]?
@@ -71,7 +71,8 @@ def wildStep (size i : Nat) : Gen Step := do
     | 0 => pure .nothing
     | 1 => pure .forGood
     | _ => pure (.change (← some? 2 replaces))
-  let gives ← if ← oneIn 6 then pure [] else pure [s!"F{← below size}"]
+  let given : Fact := s!"F{← below size}"
+  let gives := if ← oneIn 6 then [] else [given]
   return { name := s!"s{i}", uses, gives, replaces, effect, condition }
 
 /-- The first well-formed one of many. -/
@@ -81,7 +82,7 @@ def wild (size : Nat) : Gen Process := do
     for j in List.range size do
       if ← oneIn 3 then
         let k ← below size
-        p := (p.modify j fun s => { s with instead := some k }).modify k fun s => { s with fallback := true, condition := none }
+        p := (p.modify j fun s => { s with instead := some s!"s{k}" }).modify k fun s => { s with fallback := some s!"s{k}", condition := none }
     if wellFormed p then return p
   return []
 
@@ -139,13 +140,13 @@ def deriveWithoutTheWay (p : Process) (f : Nat) : Told :=
 
 /-- Takes a step for done although its fallback may have run instead. -/
 def deriveTooSure (p : Process) (f : Nat) : Told :=
-  derive (p.map fun s => { s with fallback := false, instead := none }) f
+  derive (p.map fun s => { s with fallback := none, instead := none }) f
 
 /-- `save` is needed by all; `send` fails sometimes, and `post` is tried then. -/
 def sendOrPost : Process := [
   { name := "save", gives := ["Saved"], effect := .change [] },
-  { name := "send", uses := ["Saved"], gives := ["Sent"], effect := .change [], instead := some 2 },
-  { name := "post", uses := ["Saved"], gives := ["Sent"], effect := .change [], fallback := true },
+  { name := "send", uses := ["Saved"], gives := ["Sent"], effect := .change [], instead := some "post" },
+  { name := "post", uses := ["Saved"], gives := ["Sent"], effect := .change [], fallback := some "post" },
   { name := "tell", uses := ["Sent"] }]
 
 def run (make : Nat → Gen Process) (derive : Process → Nat → Told) (first processes : Nat) : IO (Nat × Bool) := do

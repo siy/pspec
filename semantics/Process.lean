@@ -4,12 +4,20 @@
 The meaning of a specification's steps: which may run when, what they leave behind, and what is undone when one fails.
 Everything here can be run. `Derive.lean` has what the tool tells a reader about undoing, and `Try.lean` compares the two.
 
-Left out so far: `For each`, steps that run another specification, transactions, and `must follow`.
+`Each.lean` adds `For each`. Left out so far: steps that run another specification, transactions, and `must follow`.
 -/
 
 namespace PS
 
-abbrev Fact := String
+/-- In a `For each` every item has its own facts. Such a fact names its `list`, and once the steps are written out for each
+item also the `item`, from 1. -/
+structure Fact where
+  name : String
+  list : Option Nat := none
+  item : Nat := 0
+deriving DecidableEq, Repr
+
+instance : Coe String Fact := ⟨fun name => { name }⟩
 
 /-- `X is c`: the only condition here. Two conditions exclude each other when they ask one fact for different cases. -/
 structure Condition where
@@ -31,10 +39,13 @@ structure Step where
   replaces : List Fact := []
   effect : Effect := .nothing
   condition : Option Condition := none
-  /-- Runs only when a step that has it as `instead` fails. -/
-  fallback : Bool := false
-  /-- The step that is tried when this one fails. Without it, the process fails. -/
-  instead : Option Nat := none
+  /-- Runs only when a step fails that has the same name as `instead`. -/
+  fallback : Option Fact := none
+  /-- The fallback that is tried when this one fails. Without it, the process fails. -/
+  instead : Option Fact := none
+  /-- What a step waits for though it uses nothing of it: that a step ends which says so in `ends`. -/
+  waits : List Fact := []
+  ends : List Fact := []
 deriving Repr
 
 /-- The steps in position. A step is named by its position. -/
@@ -71,7 +82,7 @@ def excludes (s t : Step) : Bool :=
 
 /-- Whenever `t` runs, `s` runs too and does not fail, or the process does. -/
 def runsWith (s t : Step) : Bool :=
-  !s.fallback && s.instead == none && (s.condition == none || s.condition == t.condition)
+  s.fallback == none && s.instead == none && (s.condition == none || s.condition == t.condition)
 
 end Step
 
@@ -82,7 +93,7 @@ def both? (p : Process) (i j : Nat) (f : Step → Step → Bool) : Bool :=
   (p[i]?).any fun s => (p[j]?).any (f s)
 
 /-- `i` hands over to `k` when it fails. -/
-def tries (p : Process) (i k : Nat) : Bool := at? p i (·.instead == some k)
+def tries (p : Process) (i k : Nat) : Bool := both? p i k fun s t => s.instead != none && s.instead == t.fallback
 
 /-- `i` fails, and its fallback is tried. -/
 def handsOver (p : Process) (w : World) (i : Nat) : Bool := w.fails i && at? p i (·.instead != none)
@@ -94,11 +105,11 @@ where
   go : Nat → Nat → Bool
     | 0, _ => false
     | n + 1, k => at? p k fun s =>
-        s.holdsIn w && (!s.fallback || (List.range p.length).any fun i => tries p i k && handsOver p w i && go n i)
+        s.holdsIn w && (s.fallback == none || (List.range p.length).any fun i => tries p i k && handsOver p w i && go n i)
 
-/-- `j` waits for what `i` gives, or for `i` to fail. -/
+/-- `j` waits for what `i` gives, for `i` to fail, or just for its end. -/
 def feeds (p : Process) (i j : Nat) : Bool :=
-  i != j && (both? p i j (fun s t => meet s.gives t.uses && !s.excludes t) || tries p i j)
+  i != j && (both? p i j (fun s t => meet s.gives t.uses && !s.excludes t || meet s.ends t.waits) || tries p i j)
 
 /-- `j` comes after `i`, directly or by way of others. Paths longer than the process say nothing new. -/
 def before (p : Process) (i j : Nat) : Bool := go p.length i j
