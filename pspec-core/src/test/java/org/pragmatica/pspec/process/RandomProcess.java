@@ -43,6 +43,76 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         return new RandomProcess(Order.order(steps).fold(() -> { throw new AssertionError("a random process has no cycle"); }, order -> order), Map.copyOf(calls));
     }
 
+    /// Some steps that stand side by side are made one transaction: both have the condition of the first, and one inverse
+    /// restores what both used up. Nothing can stand between them, because steps only use what comes before them.
+    static RandomProcess withTransactions(long seed, int size) {
+        var random = new Random(~seed);
+        var plain = randomProcess(seed, size, seed % 2 == 0);
+        var steps = new ArrayList<>(IntStream.range(0, size).mapToObj(i -> plain.order().find("s" + i).unwrap()).toList());
+        var calls = new HashMap<>(plain.calls());
+
+        for (int i = 1; i < size; i++) {
+            int first = Math.max(0, i - 1 - random.nextInt(3));
+            var one = steps.get(first);
+            var other = steps.get(i);
+
+            if (random.nextInt(2) == 0 && canBeOne(one, other, steps)) {
+                var restores = new HashSet<>(calls.get("undo" + first).restores());
+
+                restores.addAll(calls.get("undo" + i).restores());
+                restores.removeAll(one.gives());
+                steps.set(first, inTransaction(one, one.when(), i));
+                steps.set(i, inTransaction(other, one.when(), i));
+                if (Order.order(steps).isEmpty()) {
+                    steps.set(first, one);
+                    steps.set(i, other);
+                } else {
+                    calls.put("undoT" + i, undoing("undoT" + i, restores));
+                }
+            }
+        }
+        restoreWhatTransactionsGave(steps, calls);
+        return new RandomProcess(Order.order(steps).fold(() -> { throw new AssertionError("a random process has no cycle"); }, order -> order), Map.copyOf(calls));
+    }
+
+    /// What a transaction gave comes back when that which used it up is undone, and so on for what stands for it.
+    private static void restoreWhatTransactionsGave(List<Step> steps, Map<String, Call> calls) {
+        var kept = new HashSet<String>();
+
+        steps.stream().filter(step -> step.transaction().isPresent()).forEach(step -> kept.addAll(step.gives()));
+        steps.forEach(step -> {
+            var back = new HashSet<>(step.change().map(Call::replaces).or(Set.of()));
+
+            back.retainAll(kept);
+            step.transaction().onPresent(name -> steps.stream().filter(step::isTogetherWith).forEach(other -> back.removeAll(other.gives())));
+            if (!back.isEmpty()) {
+                var name = step.transaction().map(all -> "undo" + all).or("undo" + step.name().substring(1));
+
+                back.addAll(calls.get(name).restores());
+                calls.put(name, undoing(name, back));
+                kept.addAll(step.gives());
+            }
+        });
+    }
+
+    private static Call undoing(String name, Set<String> restores) {
+        return Call.call(name, Set.of(), Option.none(), List.of("Not" + name), true, Inverse.Absent.UNSTATED, Set.of(), Set.copyOf(restores));
+    }
+
+    /// The second one may not be the other way to get what another step gives.
+    private static boolean canBeOne(Step one, Step other, List<Step> steps) {
+        return java.util.stream.Stream.of(one, other).allMatch(step -> step.change().isPresent() && !step.isIrreversible() && isOnlyGiver(step, steps))
+               && one.transaction().isEmpty() && other.transaction().isEmpty()
+               && (one.when().map(Condition::text).equals(other.when().map(Condition::text)) || other.when().isEmpty() && steps.stream().noneMatch(step -> step.change().map(Call::replaces).or(Set.of()).equals(other.change().map(Call::replaces).or(Set.of())) && step != other && !other.change().map(Call::replaces).or(Set.of()).isEmpty()));
+    }
+
+    private static Step inTransaction(Step step, Option<Condition> when, int i) {
+        var call = step.change().unwrap();
+        var inside = Call.call(call.name(), call.takes(), call.gives(), call.failures(), true, Inverse.OfTransaction.ofTransaction("T" + i, "undoT" + i), call.replaces(), call.restores());
+
+        return Step.step(step.name(), Action.Calls.calls(inside), step.uses(), step.gives(), step.failures(), when, false, Option.none(), step.checks());
+    }
+
     /// With conditions, a step is sometimes the other way to get what the step before it gives.
     private static Step step(int i, Random random, Map<String, Call> calls, boolean conditions, List<Step> before, boolean fallback) {
         var uses = new HashSet<String>();

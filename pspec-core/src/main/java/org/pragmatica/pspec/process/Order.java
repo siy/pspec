@@ -14,7 +14,7 @@ import org.pragmatica.pspec.model.Step;
 
 
 /// Which step comes after which. A step comes after every step that gives a fact it uses, and a fallback after the step
-/// it stands in for. `steps` are in position: by facts first, then by the order of the headings.
+/// it stands in for. What a transaction gives is there only when all its calls are done. `steps` are in position: by facts first, then by the order of the headings.
 public record Order(List<Step> steps, Map<String, Set<String>> before) {
     /// Empty when steps wait for each other. The names of the steps must differ.
     public static Option<Order> order(List<Step> steps) {
@@ -64,11 +64,17 @@ public record Order(List<Step> steps, Map<String, Set<String>> before) {
 
     private static Set<String> directOf(Step step, List<Step> steps) {
         return steps.stream()
-                    .filter(other -> feeds(other, step) || other.instead()
-                                                                .filter(step.name()::equals)
-                                                                .isPresent())
+                    .filter(other -> feeds(other, step) || isTogetherWithOneThatFeeds(other, step, steps) || other.instead()
+                                                                                                                  .filter(step.name()::equals)
+                                                                                                                  .isPresent())
                     .map(Step::name)
                     .collect(Collectors.toSet());
+    }
+
+    private static boolean isTogetherWithOneThatFeeds(Step other, Step step, List<Step> steps) {
+        return ! step.isTogetherWith(other)
+               && steps.stream()
+                       .anyMatch(giver -> giver.isTogetherWith(other) && feeds(giver, step));
     }
 
     private static boolean feeds(Step giver, Step user) {

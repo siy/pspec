@@ -41,6 +41,7 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                          missingModes(),
                          tables(),
                          repeatedKeys(root),
+                         transactions(),
                          draft.invariants().stream().flatMap(this::inputRule))
                      .flatMap(refusals -> refusals)
                      .toList();
@@ -76,6 +77,51 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                                                               Declared.callName(leaf)
                                                              + " does not say `" + key
                                                              + "` (`none` is an answer)")));
+    }
+
+    /// A transaction has the calls of its own file, and no call is in two.
+    private Stream<Refusal> transactions() {
+        var declared = root.all("Leaf").map(Declared::callName).collect(Collectors.toSet());
+        var undone = root.all("Leaf")
+                         .filter(leaf -> states(leaf, "inverse"))
+                         .map(Declared::callName)
+                         .collect(Collectors.toSet());
+        var before = new HashSet<String>();
+        var twice = root.all("TransactionOf")
+                        .flatMap(of -> of.pair()
+                                         .list()
+                                         .stream()
+                                         .filter(undone::contains)
+                                         .map(call -> refusal(Fault.CALL_CONTRADICTS,
+                                                              of.line(),
+                                                              call
+                                                             + " names an `inverse` of its own, and the transaction it belongs to is undone as one; "
+                                                             + "take one of the two away")));
+
+        return Stream.concat(twice,
+                             root.all("TransactionOf")
+                                 .flatMap(of -> of.pair()
+                                                  .list()
+                                                  .stream()
+                                                  .flatMap(call -> inTransaction(of,
+                                                                                 call,
+                                                                                 declared.contains(call),
+                                                                                 before.add(call)))));
+    }
+
+    private Stream<Refusal> inTransaction(Node of, String call, boolean isDeclared, boolean isFirst) {
+        if (!isDeclared) {
+            return Stream.of(refusal(Fault.UNDECLARED,
+                                     of.line(),
+                                     "the transaction has " + call + ", which no adapter of this file has"));
+        }
+
+        return isFirst
+               ? Stream.empty()
+               : Stream.of(refusal(Fault.TRANSACTION_SPLIT,
+                                   of.line(),
+                                   call
+                                  + " is named in a transaction already; it can happen together with one group of calls only"));
     }
 
     private static boolean states(Node leaf, String key) {

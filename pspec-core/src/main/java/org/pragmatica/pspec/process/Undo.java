@@ -67,9 +67,7 @@ public sealed interface Undo {
                && !order.isBefore(failed, step)
                && !step.excludes(failed)
                && !isReplacedBy(step, failed, order)
-               && !(step.transaction()
-                        .isPresent() && step.transaction()
-                                            .equals(failed.transaction()));
+               && !step.isTogetherWith(failed);
     }
 
     /// Whether `fallback` runs only because `step` failed, directly or through other fallbacks.

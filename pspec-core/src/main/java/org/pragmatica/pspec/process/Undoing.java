@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
@@ -240,16 +242,24 @@ record Undoing(Step failed,
                      .toList();
     }
 
-    private static boolean replaces(Step later, Step step) {
-        return later.change()
-                    .filter(call -> !Collections.disjoint(call.replaces(),
-                                                          step.gives()))
-                    .isPresent();
+    /// A transaction is undone as one, so it matters to all of it when something of it is used up.
+    private boolean replaces(Step later, Step step) {
+        return ! later.isTogetherWith(step) && later.change()
+                                                    .filter(call -> !Collections.disjoint(call.replaces(),
+                                                                                          given(step)))
+                                                    .isPresent();
+    }
+
+    private Set<String> given(Step step) {
+        return together(step).stream()
+                       .flatMap(one -> one.gives()
+                                          .stream())
+                       .collect(Collectors.toSet());
     }
 
     private boolean restores(Step later, Step step) {
         return inverse(later).filter(call -> !Collections.disjoint(call.restores(),
-                                                                   step.gives()))
+                                                                   given(step)))
                       .isPresent();
     }
 

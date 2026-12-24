@@ -1,0 +1,6 @@
+Store
+├─ a  ✗ NoA
+├─ b  ✗ NoB
+├─ m  ✗ NoM
+│  └─ when it fails, undo both
+└─ result: mark

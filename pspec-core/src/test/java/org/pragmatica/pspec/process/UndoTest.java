@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -25,17 +24,38 @@ class UndoTest {
 
     @Test
     void undo_saysWhatHappens_withoutConditions() {
-        LongStream.range(0, 20_000).forEach(seed -> assertSaysWhatHappens(seed, false));
+        LongStream.range(0, 20_000).parallel().forEach(seed -> assertSaysWhatHappens(seed, false));
     }
 
     @Test
     void undo_saysWhatHappens_withConditions() {
-        LongStream.range(0, 20_000).forEach(seed -> assertSaysWhatHappens(seed, true));
+        LongStream.range(0, 20_000).parallel().forEach(seed -> assertSaysWhatHappens(seed, true));
     }
 
     @Test
     void undo_saysWhatHappens_withFallbacks() {
-        LongStream.range(0, 20_000).forEach(seed -> assertSaysWhatHappens(seed, RandomProcess.randomProcess(seed, 2 + (int) (seed % 5), true, true)));
+        LongStream.range(0, 20_000).parallel().forEach(seed -> assertSaysWhatHappens(seed, RandomProcess.randomProcess(seed, 2 + (int) (seed % 5), true, true)));
+    }
+
+    @Test
+    void undo_saysWhatHappens_withTransactions() {
+        LongStream.range(0, 20_000).parallel().forEach(seed -> assertSaysWhatHappens(seed, RandomProcess.withTransactions(seed, 2 + (int) (seed % 5))));
+    }
+
+    @Test
+    void randomProcesses_haveTransactions_thatOthersUseAndThatUseThingsUp() {
+        var all = LongStream.range(0, 2_000).mapToObj(seed -> RandomProcess.withTransactions(seed, 2 + (int) (seed % 5)).order()).toList();
+        var used = all.stream().filter(order -> pairs(order).anyMatch(pair -> order.steps().stream().anyMatch(step -> step.transaction().isEmpty() && order.isBefore(pair.getFirst(), step)))).count();
+        var usingUp = all.stream().filter(order -> pairs(order).anyMatch(pair -> pair.stream().anyMatch(step -> !step.change().map(Call::replaces).or(Set.of()).isEmpty()))).count();
+        var apart = all.stream().filter(order -> pairs(order).anyMatch(pair -> order.position(pair.getLast()) - order.position(pair.getFirst()) > 1)).count();
+
+        assertThat(List.of(used, usingUp, apart)).allMatch(count -> count > 50);
+    }
+
+    private static Stream<List<Step>> pairs(Order order) {
+        return order.steps().stream().filter(step -> step.transaction().isPresent())
+                    .collect(Collectors.groupingBy(step -> step.transaction().unwrap()))
+                    .values().stream();
     }
 
     private static void assertSaysWhatHappens(long seed, boolean conditions) {
@@ -69,6 +89,7 @@ class UndoTest {
 
         subsets(running).filter(ended -> isPossible(ended, running, failed, order))
                  .map(ended -> ended.stream().filter(step -> !over.contains(step)).toList())
+                 .map(ended -> withoutHalves(ended, order))
                  .peek(done -> assertWhenUndoingFails(seed, process, failed, said, done))
                  .forEach(done -> assertThat(told(said, done)).as("seed %d, %s fails after %s, told %s", seed, failed.name(), names(done), said)
                                                              .isEqualTo(undone(done, process)));
@@ -80,9 +101,14 @@ class UndoTest {
         if (!done.stream().allMatch(step -> step.change().map(Call::replaces).or(Set.of()).stream().allMatch(fact -> giver(fact, done, process) >= 0))) {
             return;
         }
-        done.stream().filter(step -> step.change().isPresent()).map(Step::name).map(Set::of)
+        done.stream().filter(step -> step.change().isPresent()).map(UndoTest::shown).distinct().map(Set::of)
             .forEach(fails -> assertThat(told(said, done, fails)).as("seed %d, %s fails after %s, undoing %s fails, told %s", seed, failed.name(), names(done), fails, said)
                                                                 .isEqualTo(undone(done, process, fails)));
+    }
+
+    /// The language: the calls of a transaction happen together or not at all.
+    private static List<Step> withoutHalves(List<Step> ended, Order order) {
+        return ended.stream().filter(step -> step.transaction().isEmpty() || order.steps().stream().filter(other -> other.transaction().equals(step.transaction())).allMatch(ended::contains)).toList();
     }
 
     /// A fallback runs when a step that runs fails and tries it.
@@ -104,32 +130,43 @@ class UndoTest {
         return undone(done, process, Set.of());
     }
 
+    /// A change is in place when nothing that it gave is gone. Undoing goes from the last position to the first; a change that
+    /// another one used up stands before that one, so it is looked at when the other is undone.
     private static List<String> undone(List<Step> done, RandomProcess process, Set<String> fails) {
-        var inPlace = new TreeSet<Integer>();
         var result = new ArrayList<String>();
 
         if (done.stream().anyMatch(Step::isIrreversible)) {
             return List.of();
         }
-        done.stream().filter(step -> step.change().isPresent()).forEach(step -> {
-            step.change().map(Call::replaces).or(Set.of()).forEach(fact -> inPlace.remove(giver(fact, done, process)));
-            inPlace.add(process.order().position(step));
-        });
-        while (!inPlace.isEmpty()) {
-            var step = process.order().steps().get(inPlace.pollLast());
+        var gone = done.stream().flatMap(step -> step.change().stream().flatMap(call -> call.replaces().stream())).collect(Collectors.toSet());
 
-            result.add(step.name());
-            if (fails.contains(step.name())) {
-                continue;
+        process.order().steps().reversed().stream().filter(done::contains).filter(step -> step.change().isPresent()).filter(step -> last(step, process) == process.order().position(step)).forEach(step -> {
+            var whole = done.stream().filter(other -> other == step || other.isTogetherWith(step)).toList();
+            var within = whole.stream().flatMap(other -> other.change().stream().flatMap(call -> call.replaces().stream())).collect(Collectors.toSet());
+
+            if (whole.stream().flatMap(other -> other.gives().stream()).anyMatch(fact -> gone.contains(fact) && !within.contains(fact))) {
+                return;
             }
-            Option.option(process.calls().get("undo" + step.name().substring(1))).map(Call::restores).or(Set.of()).forEach(fact -> done.stream().filter(other -> other.gives().contains(fact) && other.change().isPresent()).forEach(other -> inPlace.add(process.order().position(other))));
-        }
+            result.add(shown(step));
+            if (!fails.contains(shown(step))) {
+                gone.removeAll(process.calls().get("undo" + (step.transaction().isPresent() ? shown(step) : step.name().substring(1))).restores());
+            }
+        });
         return result;
     }
 
     /// Of steps that exclude each other, the one that ran.
     private static int giver(String fact, List<Step> done, RandomProcess process) {
-        return done.stream().filter(step -> step.gives().contains(fact)).map(process.order()::position).findFirst().orElse(-1);
+        return done.stream().filter(step -> step.gives().contains(fact)).map(step -> last(step, process)).findFirst().orElse(-1);
+    }
+
+    /// A transaction is undone as one, at the position of its last call.
+    private static int last(Step step, RandomProcess process) {
+        return process.order().steps().stream().filter(other -> other == step || step.transaction().isPresent() && other.transaction().equals(step.transaction())).mapToInt(process.order()::position).max().orElseThrow();
+    }
+
+    private static String shown(Step step) {
+        return step.transaction().or(step.name());
     }
 
     /// What a reader who knows which steps are done takes from the text.
@@ -147,6 +184,6 @@ class UndoTest {
     }
 
     private static Set<String> names(List<Step> steps) {
-        return steps.stream().map(Step::name).collect(Collectors.toSet());
+        return steps.stream().flatMap(step -> Stream.of(step.name(), shown(step))).collect(Collectors.toSet());
     }
 }
