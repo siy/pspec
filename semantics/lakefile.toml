@@ -1,11 +1,14 @@
 name = "semantics"
-defaultTargets = ["try"]
+defaultTargets = ["Right", "try"]
 
 [[lean_lib]]
 name = "Process"
 
 [[lean_lib]]
 name = "Derive"
+
+[[lean_lib]]
+name = "Right"
 
 [[lean_exe]]
 name = "try"
