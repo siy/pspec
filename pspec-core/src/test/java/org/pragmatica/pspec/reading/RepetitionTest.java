@@ -69,6 +69,9 @@ class RepetitionTest {
         ### For each SeatHold of SeatHolds, collected as Seats
         #### confirmSeat
         - does: Airline.confirm
+
+        ## Undo
+        - inverse: cannot be undone
         """;
 
     private static String confirmingAll(String text) {

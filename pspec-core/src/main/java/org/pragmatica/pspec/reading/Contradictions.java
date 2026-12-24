@@ -1,5 +1,6 @@
 package org.pragmatica.pspec.reading;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,7 @@ import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
 import org.pragmatica.pspec.model.Inverse;
+import org.pragmatica.pspec.model.Invariant;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
@@ -31,8 +33,58 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                  .flatMap(leaf -> Option.option(calls.get(Declared.callName(leaf)))
                                                         .stream()
                                                         .flatMap(call -> call(leaf, call))),
-                             process.stream().flatMap(one -> steps(one.order())))
+                             process.stream()
+                                    .flatMap(one -> Stream.of(steps(one.order()),
+                                                              notUndone(one.order()),
+                                                              neverAsked(one.order()))
+                                                          .flatMap(refusals -> refusals)))
                      .toList();
+    }
+
+    // ---- what would be left out in silence
+    /// An inverse, and the call that records what is left, need no inverse of their own. So it is asked for where a step
+    /// makes the change, once for each call.
+    private Stream<Refusal> notUndone(Order order) {
+        var asked = new HashSet<String>();
+
+        return Opened.withItems(order).flatMap(step -> step.change()
+                                                           .filter(call -> call.inverse() == Inverse.Absent.UNSTATED)
+                                                           .filter(call -> asked.add(call.name()))
+                                                           .stream()
+                                                           .map(call -> refusal(Fault.CALL_INCOMPLETE,
+                                                                                step,
+                                                                                changes(step, call)
+                                                                               + ", and nothing says how that is undone; name its `inverse`, "
+                                                                               + "or write `inverse: cannot be undone`")));
+    }
+
+    private static String changes(Step step, Call call) {
+        return step.action() instanceof Action.Runs
+               ? "runs " + call.name() + ", which changes something"
+               : "does " + call.name() + ", which has an effect";
+    }
+
+    /// An invariant that refuses does so before the steps that need it, and nowhere else.
+    private Stream<Refusal> neverAsked(Order order) {
+        var asked = Opened.withItems(order)
+                          .flatMap(step -> step.checks()
+                                               .stream())
+                          .map(Invariant::name)
+                          .collect(Collectors.toSet());
+
+        return draft.invariants()
+                    .stream()
+                    .filter(invariant -> !asked.contains(invariant.name()))
+                    .flatMap(invariant -> invariant.failure()
+                                                   .stream()
+                                                   .map(failure -> Refusal.refusal(Fault.NEVER_ASKED,
+                                                                                   file,
+                                                                                   invariant.line(),
+                                                                                   invariant.name()
+                                                                                  + " fails with " + failure
+                                                                                  + ", but no step needs it, so it never refuses anything; "
+                                                                                  + "write `- needs: " + invariant.name()
+                                                                                  + "` in every step that must not run without it")));
     }
 
     // ---- one call

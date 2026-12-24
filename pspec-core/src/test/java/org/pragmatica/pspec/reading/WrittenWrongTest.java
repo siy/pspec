@@ -52,6 +52,7 @@ class WrittenWrongTest {
                          arguments("# Rent bike\n", "", "9: PS004 the title comes first after the frontmatter: `# <what the process does>`"),
                          arguments("- RentalId: value text", "- RentalId: value ", "46: PS001 an item here is `- <Fact>: value <type>`, or `record of`, `list of`, `choice of`, `handle`, `permission`; the line ends too early"),
                          arguments("- fact: Rental\n", "", "25: PS001 `- rental: StartedRental.id` cannot come here; something is missing or wrong above it"),
+                         arguments("# Rent bike\n", "# Rent bike\n\n- one\n- two\n", "10: PS005 this line and the items after it cannot stand under `# Rent bike`. A list here would look like part of the specification; write it as sentences"),
                          arguments("# Rent bike\n", "# Rent bike\n\n- does: X\n", "10: PS005 no list item can stand under `# Rent bike`; `does` belongs to Steps (`### <name>`) or Steps (`#### <name>`)"));
     }
 

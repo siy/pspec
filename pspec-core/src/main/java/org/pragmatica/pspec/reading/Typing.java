@@ -245,6 +245,13 @@ record Typing(String file, Node root, Kinds kinds) {
             return Stream.empty();
         }
 
+        if (text.startsWith("not over ") || text.equals("not any")) {
+            return Stream.of(wrong(line,
+                                   text,
+                                   "cannot be asked; `not` takes a value, and what is not over a value is that value or less: "
+                                  + "in a first-match table, put it in a row after the one that says `over`"));
+        }
+
         if (text.startsWith("not ")) {
             return value(line,
                          column,

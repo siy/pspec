@@ -35,6 +35,7 @@ class TypingTest {
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | |;                PS122 `Deposit` has an empty cell; `any` says that the value does not matter
         | 2 | gold       | 0.00 EUR  |;       | 2 | platinum | 0.00 EUR |;   PS122 `platinum` is none of the cases basic, gold
         | 2 | gold       | 0.00 EUR  |;       | 2 | not platinum | 0.00 EUR |; PS122 `platinum` is none of the cases basic, gold
+        | 2 | gold       | 0.00 EUR  |;       | 2 | not over basic | 0.00 EUR |; PS122 `not over basic` cannot be asked; `not` takes a value
         | 2 | gold       | 0.00 EUR  |;       | 2 | over basic | 0.00 EUR |; PS122 `over basic` asks for an order, which MemberTier does not have
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | MemberId |;       PS122 `MemberId` is no amount in EUR; write it like `15.00 EUR`
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | Nobody |;         PS114 Nobody is used here and declared nowhere

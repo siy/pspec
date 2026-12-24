@@ -19,5 +19,5 @@ Buy ticket
 │       authorize payment (may fail: VoidNotConfirmed), reserve seat
 ├─ notify customer  (cannot be undone)                     ✗ NotificationNotSent
 │  └─ if that fails, instead:
-│     └─ record notification retry
+│     └─ record notification retry  (cannot be undone)
 └─ result: purchase

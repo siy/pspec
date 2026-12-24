@@ -29,7 +29,7 @@ time zone is a question to the author.
 1. **Normative lines** are headings, `- key: value` items under a heading that allows that key, and tables. Everything
    else is commentary: it is for people, and no tool reads it. What looks like a normative line and is not written as one
    (a heading that does not exist, an item without its dash or with `*`, a key without its colon) is refused, never taken
-   for commentary.
+   for commentary. So there are no lists in commentary.
 2. **A `- word:` line is always an item** and starts at the beginning of the line. Only the cases of a choice are
    explained in indented items. Any other indented line that does not continue a value is commentary.
 3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
@@ -100,8 +100,9 @@ Sections stand in this order; one with nothing to say is left out.
 
 ## 6. Failing and undoing
 
-**A call states its failures.** `can fail with: none` is a promise that it does not fail. A reported failure means its
-change is not in place.
+**A call states its failures, its effect, and how it is undone.** `can fail with: none` is a promise that it does not fail. A
+reported failure means its change is not in place. A step cannot make a change whose call names no `inverse`; `inverse: cannot be
+undone` is an answer. Only an inverse itself, and the call for the reconciliation, need none.
 
 **A step without `if it fails` fails the process** when it fails. `if it fails: try <step>` runs another step instead,
 one that has `runs when: as fallback`; the failure then goes no further.
@@ -166,7 +167,8 @@ previous `else`:
 
 In a final spec every check has one; only `text, optional` has nothing to fail. A rule across several input fields is an
 invariant with `- else: problem <Problem>`. An invariant over the request alone must have an `else`. One that uses a later
-fact cannot be a problem of the input; it says `fails with`. An invariant with no `else` never refuses a request: the rules
+fact cannot be a problem of the input; it says `fails with <Failure>`, and refuses before each step that lists it under `needs`.
+Some step must, or it would never refuse anything: every step that must not run without it, not only the first. An invariant with no `else` never refuses a request: the rules
 and calls are tested against it. An invariant is named after what must hold (`TotalsAddUp`).
 
 **Expressions** are in backticks: `count of`, `sum of`, `min of`, `max of`, `any of`, `all of`, `min(a, b)`, `max(a, b)`,

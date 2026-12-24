@@ -142,7 +142,15 @@ record Supplied(String file,
                                                                                              ? ", or say of " + call.name()
                                                                                               + " that it can do without"
                                                                                              : "")
-               : "which no step gives " + when + "; let a step give it then too, or run this one only when it is there";
+               : "which no step gives " + when
+                + "; let a step give it then too, or run this one only when it is there" + (step.action() instanceof Action.Calls(var call)
+                                                                                            ? call.takes()
+                                                                                                  .contains(fact)
+                                                                                              ? ", or say of " + call.name()
+                                                                                               + " that it can do without"
+                                                                                              : ", or let " + call.name()
+                                                                                               + " take it and say that it can do without"
+                                                                                            : "");
     }
 
     private Stream<Map.Entry<String, Refusal>> missingInOutput(List<Step> steps) {

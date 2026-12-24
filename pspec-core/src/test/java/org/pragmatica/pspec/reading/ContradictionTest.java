@@ -27,6 +27,7 @@ class ContradictionTest {
         - takes: PlaceHold|- gives: Place|; - takes: StudentId|- gives: Place|;   PS126 Courses.confirm replaces PlaceHold, which it does not take
         - runs when: PlaceSource is queue|; '';                                   PS127 step holdFreePlace gives PlaceHold, and so does step acceptOffer
         - gives: LetterId|; - gives: RequestedAt|; PS127 step sendLetter gives RequestedAt, which is there from the start
+        - inverse: cancelOrder|; '';                                            PS107 step orderBooks does Books.order, which has an effect, and nothing says how that is undone
         - inverse: cancelOrder|; - inverse: cancelOrder|- replaces: QueuePlace|;  PS128 step orderBooks uses up QueuePlace, and so does step acceptOffer
         """)
     void read_refuses(String right, String wrong, String message) throws IOException {
