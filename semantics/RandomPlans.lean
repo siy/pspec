@@ -89,7 +89,7 @@ def world (p : Process) : Gen World := do
 
 /-! ## Plans that can be written as a specification
 
-Each list is gone through once: one that comes in, one that a step gives as a whole, or what another `For each` collected. Such a list has its items one for one, so
+A list is gone through once or more: one that comes in, one that a step gives as a whole, or what another `For each` collected. Such a list has its items one for one, so
 here the last is the same list. Outside a `For each` only what it collects can be seen. -/
 
 /-- A plan, and for each `For each`, by its number, what it goes through and what it collects. -/
@@ -147,7 +147,8 @@ def written (size : Nat) : Gen Written := do
       let given := steps.flatMap (·.step.gives.filter (·.lists == lists))
       let some collected := given[← below given.length]? | continue
       all := { all with loops := all.loops ++ [(start, x, collected)] }
-      open_ := open_.filter (· != x) ++ [collected]
+      let again ← oneIn 2
+      open_ := open_.filter (· != x) ++ (if again then [x, x, x] else []) ++ [collected]
   return all
 
 /-- No transactions yet. What waits for what is worked out again behind the commits. -/

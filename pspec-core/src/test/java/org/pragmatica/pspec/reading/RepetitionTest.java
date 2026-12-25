@@ -6,6 +6,7 @@ import org.pragmatica.lang.Option;
 import org.pragmatica.lang.Result;
 import org.pragmatica.pspec.tree.Tree;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -265,6 +266,24 @@ class RepetitionTest {
 
         assertThat(check(seated)).isEmpty();
         assertThat(tree(seated)).contains("hold seats (not when confirm seat is done and undoing seat all fails)");
+    }
+
+    @Test
+    void read_refuses_whenTwoForEachUseUpTheSameItems() {
+        var twice = GROUP.replace("- Seats: list of Seat\n", "- Seats: list of Seat\n- Labels: list of Label\n- Label: handle\n")
+                         .replace("#### cancel\n", "#### label\n- takes: SeatHold\n- gives: Label\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: peel\n#### peel\n- takes: Label\n- can fail with: none\n- effect: changes\n#### cancel\n")
+                         .replace("### sendTickets\n- does", "### For each SeatHold of SeatHolds, collected as Labels\n#### labelHold\n- does: Airline.label\n\n### sendTickets\n- does");
+
+        assertThat(check(twice)).isEmpty();
+        assertThat(check(twice.replace("- inverse: peel\n", "- inverse: peel\n- replaces: SeatHold\n"))).contains("PS128").contains("uses up SeatHolds, and so does step");
+    }
+
+    @Test
+    void read_refuses_whenStepsForTheSameItemsHaveOneName() throws IOException {
+        var text = Files.readString(CORPUS.resolve("invite-guests.md"));
+
+        assertThat(check(text.replace("#### printBadge", "#### reserveRoom"))).contains("PS206 there is already a step named reserveRoom");
+        assertThat(check(text.replace("collected as Badges", "collected as Rooms"))).contains("PS206 there is already a step named for each Guest collected as Rooms");
     }
 
     @Test

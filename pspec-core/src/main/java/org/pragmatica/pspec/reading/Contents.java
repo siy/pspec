@@ -621,17 +621,17 @@ record Contents(Node root, Names names, Expressions expressions) {
     private Stream<Fields> part(Node node) {
         return switch (node.kind()) {
             case "Step" -> Stream.of(step(node.children()));
-            case "Repetition" -> Stream.of(repetition(Invariants.grouped(node.children())));
+            case "Repetition" -> Stream.of(repetition(Drafting.nameOf(node),
+                                                      Invariants.grouped(node.children())));
             default -> Stream.empty();
         };
     }
 
-    private Fields repetition(List<List<Node>> groups) {
+    private Fields repetition(String name, List<List<Node>> groups) {
         var words = groups.stream().limit(3).map(group -> group.getFirst()
                                                                .text()).toList();
 
-        return Fields.one("name",
-                          "for each " + words.get(0))
+        return Fields.one("name", name)
                      .with("each",
                            words.get(0))
                      .with("of",
