@@ -1,0 +1,11 @@
+Invite guests
+├─ for each guest collected as rooms
+│  └─ reserve room  ✗ HotelFull
+│     └─ when it fails, undo for each guest from the last (reserve room
+│          if done)
+├─ for each guest collected as badges
+│  └─ print badge   ✗ PrinterBroken
+│     └─ when it fails, undo in this order: for each guest from the last
+│          (print badge if done), for each guest from the last (reserve
+│          room)
+└─ result: badges

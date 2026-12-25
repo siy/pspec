@@ -118,7 +118,13 @@ record Resolver(String file,
     private Result<List<Part>> names() {
         return refuseAll(draft.steps(),
                          Stream.concat(Stream.of(draft.steps()),
-                                       loops().map(Each::steps))
+                                       loops().collect(Collectors.groupingBy(Each::item))
+                                            .values()
+                                            .stream()
+                                            .map(same -> same.stream()
+                                                             .flatMap(each -> each.steps()
+                                                                                  .stream())
+                                                             .toList()))
                                .flatMap(this::duplicates)
                                .toList());
     }

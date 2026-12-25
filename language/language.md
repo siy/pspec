@@ -175,6 +175,10 @@ Each item has its own facts. So inside `For each`
 - the calls of a transaction are all in the same `For each`, once for each item, or all outside;
 - no other `For each` can stand. A step can run a specification that has one.
 
+Several `For each` can go over the same list, one after another or at the same time, as in
+[invite guests](corpus/invite-guests.md). What one of them gives for an item, the other sees only as the collected list.
+Their steps have different names, and only one of them can use up the items.
+
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
 can have, is not in it.
 

@@ -73,14 +73,9 @@ record Draft(String title,
         }
     }
 
-    record Each(String item, String list, String collected, List<One> steps, int line) implements Part {
-        static Each each(String item, String list, String collected, List<One> steps, int line) {
-            return new Each(item, list, collected, steps, line);
-        }
-
-        @Override
-        public String name() {
-            return "for each " + item;
+    record Each(String name, String item, String list, String collected, List<One> steps, int line) implements Part {
+        static Each each(String name, String item, String list, String collected, List<One> steps, int line) {
+            return new Each(name, item, list, collected, steps, line);
         }
     }
 

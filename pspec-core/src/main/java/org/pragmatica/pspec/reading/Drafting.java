@@ -123,7 +123,24 @@ final class Drafting {
         var names = node.children("Name").stream().map(Node::text).toList();
         var steps = Invariants.grouped(node.children()).stream().skip(3).map(Drafting::one).toList();
 
-        return Each.each(names.get(0), names.get(1), names.get(2), steps, node.line());
+        return Each.each(nameOf(node), names.get(0), names.get(1), names.get(2), steps, node.line());
+    }
+
+    /// Several can go over one list; then each is also called after what it collects.
+    static String nameOf(Node repetition) {
+        var names = repetition.children("Name").stream().map(Node::text).toList();
+        long same = repetition.parent()
+                              .children("Repetition")
+                              .stream()
+                              .filter(other -> other.children("Name")
+                                                    .getFirst()
+                                                    .text()
+                                                    .equals(names.getFirst()))
+                              .count();
+
+        return "for each " + names.getFirst() + (same > 1
+                                                 ? " collected as " + names.get(2)
+                                                 : "");
     }
 
     private static One one(List<Node> nodes) {
