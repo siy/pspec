@@ -230,12 +230,15 @@ def wellFormedPlan (t : Plan) : Bool :=
 
 /-- Says in each step what it waits for, so that a `For each` starts when everything that some step in it needs is there, and ends
 as a whole. `through` has for some of them, by number, the fact that others give and whose list it goes through. A
-`For each` has no condition, so what one of its steps uses is waited for even when that step does not run. -/
-def withWaits (t : Plan) (through : List (Nat × Fact) := []) : Plan :=
+`For each` has no condition, so what one of its steps uses is waited for even when that step does not run. Only one that stands in
+a specification runs under the conditions of the step that runs it: `under` has them, by the position of a step in the `For each`.
+A step that excludes them never runs together with the `For each`, and is not waited for. -/
+def withWaits (t : Plan) (through : List (Nat × Fact) := []) (under : Nat → List Condition := fun _ => []) : Plan :=
   let all := List.range t.length
+  let apart k m := at? t.steps k fun r => r.conditions.any fun c => (under m).any fun d => c.fact == d.fact && c.case != d.case
   let list k m := through.any fun (number, x) => (t.loops m).any (·.number == number) && at? t.steps k (·.gives.contains x)
   let whole k m := t.loops k != t.loops m && both? t.steps k m fun r s => meet r.gives s.uses
-  let fed := all.map fun k => all.map fun m => feeds t.steps k m || list k m || whole k m
+  let fed := all.map fun k => all.map fun m => feeds t.steps k m || (list k m || whole k m) && !apart k m
   let feeds k m := ((fed[k]?.getD [])[m]?).getD false
   -- all that end or start as one, where `i` and `j` are not in the same `For each` any more
   let group i j := all.filter fun k => k == i || t.sharedBy i j < t.sharedBy i k
