@@ -66,6 +66,57 @@ class CommandTest {
         assertThat(outcome.out()).contains("draft, open questions: 1\n").contains("PS202");
     }
 
+    private static String repeating(String title, String list, String item, String result, String does, String contract) {
+        return """
+            ---
+            ps: 1.0-pre.1
+            kind: use case
+            state: final
+            origin: authored
+            ---
+            # %s
+
+            ## Input
+            - fact: %ss
+
+            ## Output
+            - fact: %ss
+
+            ## Failures
+            - NotOpened
+
+            ## Facts
+            - %ss: list of %s
+            - %s: %s
+            - %ss: list of %s
+            %s
+            ## Steps
+            ### For each %s of %ss, collected as %ss
+            #### open
+            - does: %s
+            """.formatted(title, item, result, item, item, item, list, result, result, contract, item, item, result, does);
+    }
+
+    @Test
+    void run_saysWhatIsNotProved(@TempDir Path folder) throws IOException {
+        var contract = """
+            - Opened: handle
+
+            ## Contract
+            ### Adapter Town
+            #### open
+            - takes: Shop
+            - gives: Opened
+            - can fail with: NotOpened
+            - effect: none
+            """;
+        var street = Files.writeString(folder.resolve("open-street.md"), repeating("Open street", "value text", "Shop", "Opened", "Town.open", contract));
+        var town = Files.writeString(folder.resolve("open-town.md"), repeating("Open town", "list of Shop", "Shops", "Openeds", "open-street", "- Shop: value text\n- Opened: handle\n"));
+
+        assertThat(COMMAND.run(List.of("check", street.toString())).out()).isEqualTo(street + ": valid\n");
+        assertThat(COMMAND.run(List.of("check", town.toString()))).isEqualTo(Command.Outcome.outcome(0, town + ": valid\n  not proved: step open runs for each item a specification that has a `For each` itself, directly or further inside; check by hand what is undone when it fails\n", ""));
+    }
+
     @Test
     void run_saysThatAFileIsMissing() {
         assertThat(COMMAND.run(List.of("tree", "nowhere.md"))).isEqualTo(Command.Outcome.outcome(1, "", "nowhere.md: there is no such file\n"));

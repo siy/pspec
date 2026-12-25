@@ -240,6 +240,20 @@ class OtherSpecificationTest {
         assertThat(check(outer, INNER.replace("- inverse: release\n", "- inverse: cannot be undone\n"))).contains("PS116 step pay runs pay-order, which can fail after a change that cannot be undone");
     }
 
+    /// `owe` goes on as if `pay` had never run, so the order must be there again.
+    @Test
+    void read_refuses_whenSomethingIsTriedAfterAFactWasUsedUp() {
+        var outer = OUTER.replace("- needs: Saved\n", "- needs: Saved\n- if it fails: try owe\n### owe\n- runs when: as fallback\n- does: Shop.owe\n")
+                         .replace("#### send\n", "#### owe\n- takes: Order\n- gives: Paid\n- can fail with: NotPaid\n- effect: none\n#### send\n");
+        var usesUp = INNER.replace("- inverse: release\n", "- inverse: release\n- replaces: Order\n");
+        var restores = usesUp.replace("- takes: Held\n- can fail with: none\n- effect: changes\n", "- takes: Held\n- can fail with: none\n- effect: changes\n- restores: Order\n");
+        var message = "PS116 step pay runs pay-order, which can fail after it used up Order, and undoing that may not bring it back";
+
+        assertThat(check(outer, usesUp)).contains(message);
+        assertThat(check(outer, restores)).isEmpty();
+        assertThat(check(outer, restores.replace("#### release\n- takes: Held\n- can fail with: none\n", "#### release\n- takes: Held\n- can fail with: NotReleased\n"))).contains(message);
+    }
+
     @Test
     void read_refuses_whenAFactIsUsedUpOnlySometimes() {
         var inner = INNER.replace("- inverse: release\n", "- inverse: release\n- replaces: Order\n");

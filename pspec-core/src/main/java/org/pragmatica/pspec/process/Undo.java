@@ -63,7 +63,7 @@ public sealed interface Undo {
                : Undoing.undoing(failed, order, calls, repeats, possible).undo();
     }
 
-    private static boolean mayBeInPlace(Step step, Step failed, Order order) {
+    static boolean mayBeInPlace(Step step, Step failed, Order order) {
         return step.change()
                    .isPresent()
                && step != failed

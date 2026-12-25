@@ -1552,10 +1552,11 @@ theorem plan_is_right : PlanIsRight := by
 /-! ## No item stays behind -/
 
 /-- When whatever uses up a change gives it back, and so on, it is undone. -/
-theorem comes_back {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {done : List Nat} {T : Nat → Bool}
-    (follows : Follows (writtenOut t count) done (fun _ => false) T) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false) :
+theorem comes_back {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {done : List Nat} {fails T : Nat → Bool}
+    {sure : Nat → Bool} (never : ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → sure n.1 = true → fails k = false)
+    (follows : Follows (writtenOut t count) done fails T) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false) :
     ∀ d k n, t.length ≤ d + n.1 → (nodes t count)[k]? = some n → k ∈ done → at? t.steps n.1 (·.changes) = true →
-      comesBack t.steps (fun _ => true) d n.1 = true → T k = true := by
+      comesBack t.steps (fun _ => true) sure d n.1 = true → T k = true := by
   intro d
   induction d with
   | zero =>
@@ -1573,11 +1574,59 @@ theorem comes_back {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {done : List
     have good : at? t.steps m.1 (·.isForGood) = false := by rw [← at?_out nm forGood_forItem]; exact hn g hg
     have := List.all_eq_true.mp hb m.1 (List.mem_range.mpr (both?_lt h1).1)
     simp only [h1, good, Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true] at this
-    refine ⟨(givesBack_out wf hm hk).mpr ⟨this.1, h2⟩, ih g m ?_ hm hg ?_ this.2, rfl⟩
+    refine ⟨(givesBack_out wf hm hk).mpr ⟨this.1.1, h2⟩, ih g m ?_ hm hg ?_ this.2, never hm this.1.2⟩
     · have := lt_of_usesUp wf.steps.toShape h1
       omega
     · obtain ⟨s, _, x, hs, _, hx, _⟩ := usesUp_iff.mp h1
       exact at?_iff.mpr ⟨s, hs, wf.steps.changes hs hx⟩
+
+/-- The undo as a whole follows what `Follows` says. -/
+theorem undone_follows {t : Plan} {count : Nat → Nat} {w : World} {ended : List Nat} {f : Nat} {fails : Nat → Bool}
+    (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
+    (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
+    {failing : Node → Bool} (same : ∀ {k : Nat} {m : Node}, (nodes t count)[k]? = some m → failing m = fails k)
+    (hn : ∀ k ∈ succeeded (writtenOut t count) w ended, at? (writtenOut t count) k (·.isForGood) = false) :
+    ∃ T, Follows (writtenOut t count) (succeeded (writtenOut t count) w ended) fails T ∧
+      ∃ u, ending (writtenOut t count) (succeeded (writtenOut t count) w ended) fails = .undone u ∧
+        ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → T k = true → fails k = false → k ∈ u.order := by
+  have wf := wfPlan_of ht
+  have cs := canStart hf (by
+    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
+    unfold handsOver at?
+    simp [hs, beq_iff_eq.mp h])
+  have was := history_done hh
+  have place := mem_inPlace (shape_out wf) hh
+  generalize succeeded (writtenOut t count) w ended = done at cs was place hn ⊢
+  have lf := written_length (t := t) (count := count) ▸ at?_lt (holds_of_runs (works_iff.mp cs.works).1)
+  have follows := follows_out wf was cs (List.getElem?_eq_getElem lf) hn same
+  refine ⟨_, follows, undo (writtenOut t count) done fails (writtenOut t count).length (inPlace (writtenOut t count) done) [], ?_, ?_⟩
+  · unfold ending
+    rw [ite_eq_right (by simpa using hn)]
+  · intro k n hk hT hs
+    rw [(undo_follows (shape_out wf) follows (writtenOut t count).length (inPlace (writtenOut t count) done) []
+      (fun i _ => place_start (place i)) (nothing_back fun {j} h => by
+        rw [show (writtenOut t count).length = (nodes t count).length from written_length]
+        cases hj : (nodes t count)[j]? with
+        | none => rw [hj] at h; cases h
+        | some _ => exact (List.getElem?_eq_some_iff.mp hj).1)).1]
+    refine List.mem_filter.mpr ⟨List.mem_reverse.mpr (List.mem_range.mpr (written_length ▸ (List.getElem?_eq_some_iff.mp hk).1)), ?_⟩
+    rw [hT, hs]; rfl
+
+/-- What a step used up is there again after the process failed: when undoing it cannot fail, and whatever uses up what it gave
+gives that back, for sure too, and so on. So a specification that keeps to this for all that it was given leaves nothing of it
+missing when it fails, and something else can be tried. -/
+theorem failed_gives_back {t : Plan} {count : Nat → Nat} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
+    {fails : Nat → Bool} {failing : Node → Bool} {sure : Nat → Bool}
+    (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
+    (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
+    (same : ∀ {k : Nat} {m : Node}, (nodes t count)[k]? = some m → failing m = fails k)
+    (never : ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → sure n.1 = true → fails k = false)
+    (hk : (nodes t count)[k]? = some n) (hd : k ∈ succeeded (writtenOut t count) w ended) (hc : at? t.steps n.1 (·.changes) = true)
+    (back : sure n.1 = true) (all : comesBack t.steps (fun _ => true) sure t.length n.1 = true)
+    (hn : ∀ k ∈ succeeded (writtenOut t count) w ended, at? (writtenOut t count) k (·.isForGood) = false) :
+    ∃ u, ending (writtenOut t count) (succeeded (writtenOut t count) w ended) fails = .undone u ∧ k ∈ u.order := by
+  obtain ⟨T, follows, u, he, hu⟩ := undone_follows ht hh hf hi same hn
+  exact ⟨u, he, hu hk (comes_back (wfPlan_of ht) never follows hn _ k n (by omega) hk hd hc all) (never hk back)⟩
 
 /-- One change gave a whole list, and only steps in a `For each` used up items of it, in whatever number. Then the change is undone,
 unless something was done that cannot be, or undoing something fails: so no item stays behind. -/
@@ -1592,40 +1641,20 @@ theorem no_item_stays_behind {t : Plan} {count : Nat → Nat} {w : World} {ended
     | .undone u => k ∈ u.order
     | .recorded _ => True := by
   have wf := wfPlan_of ht
-  have cs := canStart hf (by
-    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
-    unfold handsOver at?
-    simp [hs, beq_iff_eq.mp h])
-  have was := history_done hh
-  have place := mem_inPlace (shape_out wf) hh
-  generalize succeeded (writtenOut t count) w ended = done at cs was place hd only ⊢
-  have lf := written_length (t := t) (count := count) ▸ at?_lt (holds_of_runs (works_iff.mp cs.works).1)
-  have hfn := List.getElem?_eq_getElem lf
-  by_cases hg : done.any (fun k => at? (writtenOut t count) k (·.isForGood)) = true
+  by_cases hg : (succeeded (writtenOut t count) w ended).any (fun k => at? (writtenOut t count) k (·.isForGood)) = true
   · unfold ending
     rw [ite_eq_left hg]
     trivial
-  · unfold ending
-    rw [ite_eq_right hg]
-    have hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false := by simpa using hg
-    have follows := follows_out (fails := fun _ => false) (failing := fun _ => false) wf was cs hfn hn (fun _ => rfl)
-    have undone := undo_follows (shape_out wf) follows (writtenOut t count).length (inPlace (writtenOut t count) done) []
-      (fun i _ => place_start (place i)) (nothing_back fun {j} h => by
-        rw [show (writtenOut t count).length = (nodes t count).length from written_length]
-        cases hj : (nodes t count)[j]? with
-        | none => rw [hj] at h; cases h
-        | some _ => exact (List.getElem?_eq_some_iff.mp hj).1)
-    show k ∈ (undo _ _ _ _ _ _).order
-    rw [undone.1]
-    have lk := (List.getElem?_eq_some_iff.mp hk).1
-    refine List.mem_filter.mpr ⟨List.mem_reverse.mpr (List.mem_range.mpr (written_length ▸ lk)), ?_⟩
-    rw [Bool.not_false, Bool.and_true]
+  · have hn : ∀ k ∈ succeeded (writtenOut t count) w ended, at? (writtenOut t count) k (·.isForGood) = false := by simpa using hg
+    obtain ⟨T, follows, u, he, hu⟩ := undone_follows (fails := fun _ => false) (failing := fun _ => false) ht hh hf hi (fun _ => rfl) hn
+    rw [he]
+    refine hu hk ?_ rfl
     obtain ⟨_, nk⟩ := nodeAt hk
     refine (follows k).mpr ⟨hd, by rw [at?_out nk changes_forItem]; exact hc, fun g hg hu => ?_⟩
     obtain ⟨m, hm, inside⟩ := only g hg hu
     obtain ⟨_, nm⟩ := nodeAt hm
     have ⟨h1, h2⟩ := (usesUp_out wf hm hk).mp hu
-    have notGood : ∀ {g : Nat} {m : Node}, g ∈ done → (nodes t count)[g]? = some m → at? t.steps m.1 (·.isForGood) = false := by
+    have notGood : ∀ {g : Nat} {m : Node}, g ∈ succeeded (writtenOut t count) w ended → (nodes t count)[g]? = some m → at? t.steps m.1 (·.isForGood) = false := by
       intro g m hg hm
       obtain ⟨_, nm⟩ := nodeAt hm
       rw [← at?_out nm forGood_forItem]; exact hn g hg
@@ -1633,7 +1662,7 @@ theorem no_item_stays_behind {t : Plan} {count : Nat → Nat} {w : World} {ended
     rw [steps_length] at lm ln
     have := List.all_eq_true.mp (List.all_eq_true.mp whole n.1 (List.mem_range.mpr ln)) m.1 (List.mem_range.mpr lm)
     simp only [h1, outside, inside, hc, notGood hg hm, notGood hd hk, Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true] at this
-    refine ⟨(givesBack_out wf hm hk).mpr ⟨this.1, h2⟩, comes_back wf follows hn _ g m (by omega) hm hg ?_ this.2, rfl⟩
+    refine ⟨(givesBack_out wf hm hk).mpr ⟨this.1, h2⟩, comes_back wf (sure := fun _ => true) (fun _ _ => rfl) follows hn _ g m (by omega) hm hg ?_ this.2, rfl⟩
     obtain ⟨s, _, x, hs, _, hx, _⟩ := usesUp_iff.mp h1
     exact at?_iff.mpr ⟨s, hs, wf.steps.changes hs hx⟩
 

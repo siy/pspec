@@ -105,10 +105,15 @@ reported failure means its change is not in place. A step cannot make a change w
 undone` is an answer. Only an inverse itself, and the call for the reconciliation, need none.
 
 **A step without `if it fails` fails the process** when it fails. `if it fails: try <step>` runs another step instead,
-one that has `runs when: as fallback`; the failure then goes no further.
+one that has `runs when: as fallback`; the failure then goes no further. What is tried goes on as if the step had never run.
+So when that step runs another specification, a failure in there must leave nothing behind: no change that cannot be undone,
+and nothing used up that its undo does not surely bring back.
 
 **A fallback stands in for one step.** Some step must try it, or it never runs. Two steps can share a fallback only when never
 both run: otherwise both could fail, and it would have to run twice.
+
+**What a rule works out from something that a change gave can be used up only if it surely comes back**: the inverse `restores`
+it and cannot fail. A rule may leave out some of a list, or make one of two, so otherwise nobody knows what is left of the change.
 
 **When the process fails, the changes in place are undone**, by position in the step order, latest first, each by its
 `inverse`. Position is by facts first, then by the order of the headings, so parallel work is undone in a fixed order
@@ -167,7 +172,8 @@ Each item has its own facts. So inside `For each`
   item, because then everything is left to a person;
 - the list may not come from a step that itself used up what another `For each` gave;
 - the calls of a transaction are all in the same `For each`, once for each item, or all outside;
-- no other `For each` can stand. A step can run a specification that has one.
+- no other `For each` can stand. A step can run a specification that has one. That the undo shown for this is right has not
+  been proved, and `pspec check` says so.
 
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
 can have, is not in it.

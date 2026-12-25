@@ -109,7 +109,7 @@ public record Scope(Order order,
         };
     }
 
-    private Option<Step> find(Step step) {
+    Option<Step> find(Step step) {
         return order.find(level.names().apply(step.name()));
     }
 

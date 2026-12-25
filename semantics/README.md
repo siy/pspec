@@ -34,6 +34,9 @@ as definitions that a computer can run and prove things about.
   given item by item or by one call, and either way be used up item by item.
 - `no_item_stays_behind`: when one call gave the whole list and items were used up one by one, the call is undone after all,
   unless something was done that cannot be undone, or undoing something fails.
+- `failed_gives_back`: what a step used up is there again after the process failed, when undoing it cannot fail and whatever uses
+  up what it gave surely gives that back too. `pspec` asks this of a specification that has a fallback (PS116). So a fallback
+  can go on as if it had never run.
 - `transactions_are_right`: the same for processes with transactions. One change may give several facts, and different steps
   may use them up and give them back; it is whole again only when all of them are back.
 - `half_is_nothing`: as long as one call of a transaction has not ended, nothing of the transaction is in place, undone, or
@@ -52,7 +55,8 @@ as definitions that a computer can run and prove things about.
 - `running_may_end`: when a step fails while others run, letting them end is the same as if they had ended before. So
   everything said about undoing holds for them too.
 
-**Left out so far**: a step in a `For each` that runs a specification which has a `For each` itself, `must follow`, and values.
+**Left out so far**: a step in a `For each` that runs a specification which has a `For each` itself (`pspec check` says so when
+it meets one), `must follow`, and what rules work out.
 
 **Compared but not proved**: `nested_is_right` takes for granted that the steps of both specifications are well-formed
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.

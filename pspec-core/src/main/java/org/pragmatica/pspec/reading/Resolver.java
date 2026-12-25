@@ -21,6 +21,7 @@ import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Invariant;
 import org.pragmatica.pspec.model.Rule;
 import org.pragmatica.pspec.model.Step;
+import org.pragmatica.pspec.process.Leftover;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Process;
 import org.pragmatica.pspec.process.Scope;
@@ -451,6 +452,13 @@ record Resolver(String file,
                                  one.line(),
                                  runs
                                 + ", which can fail after a change that cannot be undone; a person must finish that, so nothing can be tried instead"));
+        } else if (one.instead().isPresent()) {
+            Leftover.missing(other.process()).forEach(fact -> refusals.add(refusal(Fault.CANNOT_TRY,
+                                                                                   one.line(),
+                                                                                   runs
+                                                                                  + ", which can fail after it used up " + fact
+                                                                                  + ", and undoing that may not bring it back; what is tried instead goes on as if it had never run, so let the inverse restore " + fact
+                                                                                  + " and never fail")));
         }
 
         other.sometimesUsedUp()
