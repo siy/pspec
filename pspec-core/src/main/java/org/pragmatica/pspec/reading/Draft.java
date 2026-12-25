@@ -32,15 +32,16 @@ record Draft(String title,
         }
     }
 
-    record Named(String name, int line) {
-        static Named named(String name, int line) {
-            return new Named(name, line);
+    /// A fact that the output uses. `optional` says that it may be missing there.
+    record Named(String name, boolean optional, int line) {
+        static Named named(String name, boolean optional, int line) {
+            return new Named(name, optional, line);
         }
     }
 
-    record Result(Option<String> fact, List<Named> uses) {
-        static Result result(Option<String> fact, List<Named> uses) {
-            return new Result(fact, uses);
+    record Result(Option<String> fact, List<Named> uses, int line) {
+        static Result result(Option<String> fact, List<Named> uses, int line) {
+            return new Result(fact, uses, line);
         }
     }
 

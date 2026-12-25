@@ -27,7 +27,8 @@ FieldType    <- (!Comma !KwElse !LineStart InlineTok)+
 Presence     <- KwRequired / KwOptional
 Constraint   <- (!KwBecomes !KwElse !Comma !LineStart InlineTok)+
 OnInvalid    <- SecOnInvalidInput Para* OnInvalidKey+
-Output       <- SecOutput Para* OutputFact (Item0 Name Colon Path Para*)*
+Output       <- SecOutput Para* OutputFact (Item0 Name Colon Path MayMiss? Para*)*
+MayMiss      <- Comma KwOptional
 Failures     <- SecFailures Para* (Item0 Name (Colon KwCarries Text)? Para*)+
 Facts        <- SecFacts Para* (FactDecl Para* CaseItem*)+
 FactDecl     <- Item0 Name Colon FactType
@@ -156,6 +157,7 @@ LineStart    <- NL0 / NL1
 %parser CmpOp
 %parser Path
 %parser Presence
+%parser MayMiss
 %parser Rounding
 %parser FailureMode
 

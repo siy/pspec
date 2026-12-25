@@ -115,7 +115,7 @@ place	Trigger	##	TriggerKey	-	-
 place	Input	##	InputFact	x: text, optional becomes X	`- <field>: <type>, required else <Problem> becomes <Fact>`
 place	Input	### Each_	-	x: text, optional becomes X	`- <field>: <type>, required else <Problem> becomes <Fact>`
 place	On invalid input	##	OnInvalidKey	-	-
-place	Output	##	OutputFact	x: X	`- <field>: <Fact or Fact.field>`
+place	Output	##	OutputFact	x: X	`- <field>: <Fact or Fact.field>`, with `, optional` at the end when it may be missing
 place	Failures	##	-	X	`- <Failure>` or `- <Failure>: carries <what>`
 place	Facts	##	-	X: handle	`- <Fact>: value <type>`, or `record of`, `list of`, `choice of`, `handle`, `permission`
 place	Named values	##	-	X: 1	`- <Name>: <value>`

@@ -245,7 +245,10 @@ record Contents(Node root, Names names, Expressions expressions) {
                                               .mapToObj(i -> Fields.one("name",
                                                                         fields.get(i).text())
                                                                    .with("from",
-                                                                         sources.get(i).text()))
+                                                                         sources.get(i).text())
+                                                                   .withFlag("optional",
+                                                                             Drafting.mayMiss(section,
+                                                                                              sources.get(i))))
                                               .toList());
     }
 

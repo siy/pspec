@@ -7,7 +7,8 @@ confirmed-by: nobody, design example
 ---
 # Send a parcel
 
-The sender may add a note for the driver. The label is printed either way; a card is printed only for a note.
+The sender may add a note for the driver. The label is printed either way; a card is printed only for a note. So the
+output has a note and a card only then.
 
 ## Trigger
 - gives: RequestedAt
@@ -23,6 +24,8 @@ The sender may add a note for the driver. The label is printed either way; a car
 ## Output
 - fact: SentParcel
 - label: Label
+- note: DriverNote, optional
+- card: NoteCard, optional
 
 ## Failures
 - InvalidInput: carries problems

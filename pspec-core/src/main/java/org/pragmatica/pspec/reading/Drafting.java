@@ -76,13 +76,24 @@ final class Drafting {
     static Draft.Result result(Node root) {
         var uses = root.all("Output")
                        .flatMap(output -> output.children("Path")
-                                                .stream())
-                       .map(path -> Named.named(Node.rootOf(path.text()),
-                                                path.line()))
+                                                .stream()
+                                                .map(path -> Named.named(Node.rootOf(path.text()),
+                                                                         mayMiss(output, path),
+                                                                         path.line())))
                        .toList();
 
         return Draft.Result.result(Option.from(values(root, "OutputFact", "fact").findFirst()),
-                                   uses);
+                                   uses,
+                                   root.first("OutputFact").map(Node::line).or(1));
+    }
+
+    static boolean mayMiss(Node output, Node path) {
+        var all = output.children();
+        int next = all.indexOf(path) + 1;
+
+        return next < all.size() && all.get(next)
+                                       .kind()
+                                       .equals("MayMiss");
     }
 
     static Listed failures(Node root) {

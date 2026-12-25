@@ -23,6 +23,8 @@ The sender may add a note for the driver. The label is printed either way; a car
 ## Output
 - fact: SentParcel
 - label: Label
+- note: DriverNote, optional
+- card: NoteCard, optional
 
 ## Failures
 - InvalidInput: carries problems

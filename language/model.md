@@ -31,7 +31,7 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `trigger` | `startedBy`, `gives`, `aspects` |
 | `input` | `facts`; `fields`; `each` with the fields of list items |
 | `onInvalidInput` | `failsWith`, `problemsReported` |
-| `output` | `fact`; `fields`, each `from` a fact or a field of one |
+| `output` | `fact`; `fields`, each `from` a fact or a field of one, and `optional` when it may be missing |
 | `failures` | `name`, `carries` |
 | `facts` | `name`; `is`: `value` (`type`), `record` (`fields`), `list` (`of`), `choice` (`cases`), `handle`, `permission` |
 | `namedValues` | `value`; or `type` with `value`, `smallestAmount` or `configured` |
@@ -91,7 +91,7 @@ A rule has one `version` for each span of dates; a missing `validFrom` or `valid
 versions in its text has one with neither. A row says what it asks (`when`) and what it answers (`then`), by column. In a
 `first-match table` the order of the rows decides; in an `exclusive table` it says nothing.
 
-A cell is a value, or `{"any": true}`, `{"not": value}`, `{"over": value}`, `{"granted": true}`, `{"failsWith": …}`, or
+A cell is a value, or `{"any": true}`, `{"not": value}`, `{"over": value}`, `{"atLeast": value}`, `{"granted": true}`, `{"failsWith": …}`, or
 `{"list": […]}`. An item of a list that is a record is `{"record": […]}`: the values of its fields, in the order in which
 the fact declares them.
 
