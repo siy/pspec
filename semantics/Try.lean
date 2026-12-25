@@ -54,11 +54,15 @@ def step (i : Nat) (earlier : List Step) (fallback : Bool) : Gen Step := do
   let this : Step := { name := s!"s{i}", uses, gives, conditions, fallback := if fallback then some s!"s{i}" else none }
   let free := uses.filter fun x => (earlier.filter fun s => s.replaces.contains x).all fun s =>
     this.excludes s || fallback && earlier.getLast?.any (·.name == s.name)
-  let replaces := if ← oneIn 2 then free.take 1 else []
+  let many := 1 + (← below 2)
+  let replaces := if ← oneIn 2 then free.take many else []
   match ← below 8 with
   | 0 | 1 => return this
   | 2 => return { this with effect := .forGood, replaces }
-  | _ => return { this with effect := .change (if ← oneIn 3 then [] else replaces), replaces }
+  | _ => return { this with effect := .change (← match ← below 3 with
+      | 0 => pure []
+      | 1 => pure (replaces.take 1)
+      | _ => pure replaces), replaces }
 
 /-- Sometimes a step is tried when the one before it fails; then it mostly gives the same. -/
 def process (size : Nat) : Gen Process :=

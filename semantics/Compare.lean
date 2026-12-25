@@ -434,13 +434,11 @@ def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
 
 /-! ## The kinds of processes -/
 
-/-- A call can be written that uses up one fact. -/
+/-- An inverse restores only what the call used up. -/
 def writable (p : Process) : Process := p.map fun s =>
-  let replaces := s.replaces.take 1
   { s with
-    replaces
     effect := match s.effect with
-      | .change facts => .change (facts.filter replaces.contains)
+      | .change facts => .change (facts.filter s.replaces.contains)
       | other => other }
 
 def plain (p : Process) : Calls := (writable p).map fun s => { step := s }
@@ -463,7 +461,6 @@ def fitting (n : Nested) : Option Nested := do
   let r ← n.outer[n.runner]?
   let changes := n.inner.any (·.changes)
   let effect := if !changes then .nothing else if r.changes then r.effect else .change []
-  guard (n.inner.all fun s => s.replaces.length <= 1 && s.restores.length <= 1)
   return { n with outer := n.outer.set n.runner { r with effect }, taken := n.taken ++ [("A" : Fact), ("B" : Fact)] }
 
 /-- A random case: what to write, and how to judge the answer. -/
@@ -478,7 +475,7 @@ def make (kind : String) (seed : Nat) : Case :=
   let random : Try.Gen Case := match kind with
     | "likely" => calls (plain <$> Try.process (2 + seed % 4))
     | "wild" => calls (plain <$> wild (2 + seed % 3))
-    | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1) -- `restores` takes one name
+    | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun _ => true)
     | "each" => do
       let plain := do
         let t ← if seed % 6 == 2 then TryEach.writtenPlan (4 + seed % 3) false (chain := true) else TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)

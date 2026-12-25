@@ -489,10 +489,10 @@ record Contents(Node root, Names names, Expressions expressions) {
                      .with("inverse",
                            keys.text("inverse").map(text -> inverse(Declared.statedInverse(leaf.parent().name(),
                                                                                            text))))
-                     .withText("replaces",
-                               keys.text("replaces"))
-                     .withText("restores",
-                               keys.text("restores"))
+                     .withTexts("replaces",
+                                keys.list("replaces"))
+                     .withTexts("restores",
+                                keys.list("restores"))
                      .withTexts("atMostOncePer",
                                 keys.list("at most once per"))
                      .withText("driver",

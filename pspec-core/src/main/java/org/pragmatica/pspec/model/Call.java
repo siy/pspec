@@ -7,7 +7,7 @@ import org.pragmatica.lang.Option;
 
 
 /// One operation of an adapter or a company rule, `Payments.hold`, or a whole specification seen from outside,
-/// `cancel-reservation`. Only a specification replaces or restores more than one fact.
+/// `cancel-reservation`.
 public record Call(String name,
                    Set<String> takes,
                    Option<String> gives,

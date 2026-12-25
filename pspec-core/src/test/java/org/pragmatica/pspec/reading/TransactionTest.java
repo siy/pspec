@@ -38,6 +38,16 @@ class TransactionTest {
         assertThat(messages(text.replaceFirst(Pattern.quote(lines(right)), Matcher.quoteReplacement(lines(wrong))))).contains(message);
     }
 
+    @Test
+    void read_refuses_whenOnlyOneOfTheFactsComesBack() throws IOException {
+        var text = Files.readString(FILE.resolveSibling("transaction-used-up.md"));
+
+        assertThat(messages(text)).isEmpty();
+        assertThat(messages(text.replace("- restores: A, B\n", "- restores: A\n"))).contains("PS120 step seal uses up B, and the transaction Both can only be undone as a whole; let the inverse restore B")
+                                                                                 .doesNotContain("uses up A");
+        assertThat(messages(text.replace("- restores: A, B\n", "- restores: A, B, Id\n"))).contains("PS126").contains("which restores Id; but it was never used up");
+    }
+
     /// `m` uses only what `a` gives, and still waits for `b`.
     @Test
     void tree_waitsForAllOfATransaction() throws IOException {

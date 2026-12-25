@@ -1,0 +1,6 @@
+Seal
+├─ a     ✗ NoA
+├─ b     ✗ NoB
+├─ seal  ✗ NotSealed
+│  └─ when it fails, undo both
+└─ result: seal

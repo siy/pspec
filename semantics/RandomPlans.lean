@@ -32,7 +32,8 @@ def planned (i : Nat) (loops : List Loop) (earlier : Plan) (inner : List Nat := 
   for x in (earlier.flatMap (·.step.gives)).eraseDups do
     if !gives.contains x && (← below 4) <= density then uses := uses ++ [x]
   let likely ← some? 2 (uses.filter (lists.isPrefixOf ·.lists))
-  let replaces := if ← oneIn 3 then [] else likely.take 1
+  let many := 1 + (← below 2)
+  let replaces := if ← oneIn 3 then [] else likely.take many
   let restores ← some? 2 replaces
   let near := 1 + (← below 2)
   let asked : Fact := if ← oneIn 2 then "A" else { name := "K", lists := lists.take near }
@@ -179,8 +180,7 @@ def writtenCalls (size : Nat) : Gen (Written × PlannedCalls) := do
   for _ in List.range 2000 do
     let t ← written size
     let p ← paired t.plan
-    if p.any (·.call.within.isSome) && t.loops.any (fun _ => true) && p.wellFormed (t.loops.map fun (number, x, _) => (number, x))
-      && (p.calls.commit "T").restores.length <= 1 then return (t, p)
+    if p.any (·.call.within.isSome) && t.loops.any (fun _ => true) && p.wellFormed (t.loops.map fun (number, x, _) => (number, x)) then return (t, p)
   return ({}, [])
 
 /-- One change gives a list, its items are used up one by one, and what comes of them as a whole; then another step can fail. -/

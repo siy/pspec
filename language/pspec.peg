@@ -87,7 +87,7 @@ OutputFact   <- (KFact Name) Para*
 RuleKey      <- (KKind Text / KGives Name / KChosenBy Path / KDriver Name / KFrom Text) Para*
 ContractKey  <- (KReconciliation Path / KReliesOn NameList) Para*
 LeafKey      <- (KTakes PathList / KCanDoWithout NameList / KGives Name / KCanFailWith (KwNone / NameList)
-              / KEffect (KwNone / KwChanges) / KInverse Inverse / KReplaces Name / KRestores Name
+              / KEffect (KwNone / KwChanges) / KInverse Inverse / KReplaces NameList / KRestores NameList
               / KAtMostOncePer PathList / KDriver Name) Para*
 TransactionOf <- (KOf PathList) Para*
 TransactionInverse <- (KInverse Path) Para*
