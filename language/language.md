@@ -252,7 +252,10 @@ the day of the example, or the one that the formula works out to. Formulas are w
 say so. An example that leaves out something the rule needs is not checked. Neither is a formula with a configured value, one
 that rounds a rate or a duration, or one that adds months or years to a point in time.
 
-**Of an empty list**, `sum of` is zero, `any of` is `no` and `all of` is `yes`. It has no `min of` and no `max of`.
+**Of an empty list**, `sum of` is zero, `any of` is `no` and `all of` is `yes`. It has no `min of` and no `max of`. So
+these two are refused unless the list has an item for certain: it comes in with `at least one`, an invariant says
+`count of Bids > 0`, the step that uses it `runs when` that is so, or it is collected from such a list by a step that always
+runs. Of a list of records they need the field: `max of Bids.price`.
 
 **Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
 `X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,

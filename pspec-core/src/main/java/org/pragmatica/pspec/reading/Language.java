@@ -281,6 +281,12 @@ public record Language(Vocabulary vocabulary) {
                                                                     kinds.names(),
                                                                     others)
                                                           .refusals(resolved.process()),
+                                                  resolved.process()
+                                                          .map(process -> MayBeEmpty.mayBeEmpty(file,
+                                                                                                root,
+                                                                                                draft,
+                                                                                                process).refusals())
+                                                          .or(List.of()),
                                                   reconciled.refusals(),
                                                   resolved.refusals())
                                               .flatMap(List::stream)

@@ -26,6 +26,7 @@ invariant-never-needed.refuse.md	PS135
 key-in-wrong-section.refuse.md	PS005
 key-said-twice.refuse.md	PS113
 leaf-without-effect.refuse.md	PS107
+lowest-of-none.refuse.md	PS139 PS139
 must-follow-final.refuse.md	PS202 PS202 PS104
 no-origin.refuse.md	PS003
 no-steps.refuse.md	PS136

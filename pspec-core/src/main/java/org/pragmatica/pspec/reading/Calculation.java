@@ -24,6 +24,7 @@ record Calculation(Kinds kinds, Map<String, Option<String>> formulas) {
     private static final Set<String> WORDS = Set.of("text", "currency", "zone");
     private static final Set<String> SAME = Set.of("=", "!=");
     private static final Set<String> ORDER = Set.of("<", ">", "<=", ">=");
+    private static final Set<String> ADVISED = Set.of("min of", "max of", "sum of", "any of", "all of");
     private static final Set<String> CLOCK_UNITS = Set.of("hours", "minutes", "seconds");
 
     /// `type` is empty when it cannot be known, or when something is wrong already.
@@ -104,8 +105,42 @@ record Calculation(Kinds kinds, Map<String, Option<String>> formulas) {
             case "where" -> where(value, typed);
             default -> SAME.contains(operator) || ORDER.contains(operator)
                        ? two(typed, operator, (left, right) -> compared(operator, left, right))
-                       : one(typed, operator);
+                       : advised(one(typed, operator), operator, operands, typed);
         };
+    }
+
+    /// `max of Bids` says too little when each of them has a price and a name.
+    private Typed advised(Typed result, String operator, List<Fields> operands, List<Typed> typed) {
+        if (result.faults().isEmpty() || !ADVISED.contains(operator)) {
+            return result;
+        }
+
+        var list = operands.getFirst().text("fact").or("");
+        var fault = String.join("; ", result.faults());
+
+        return field(operator, typed).filter(_ -> !list.isEmpty())
+                    .map(field -> Typed.wrong(fault
+                                             + "; name the field, such as `" + operator
+                                             + " " + list
+                                             + "." + field
+                                             + "`"))
+                    .or(result);
+    }
+
+    private Option<String> field(String operator, List<Typed> typed) {
+        return typed.getFirst()
+                    .type()
+                    .filter(type -> type.startsWith(Kinds.LIST_OF))
+                    .flatMap(type -> kinds.plain(Kinds.item(type)))
+                    .flatMap(item -> Option.from(Kinds.fields(item)
+                                                      .stream()
+                                                      .map(field -> field.split(" ") [0])
+                                                      .filter(name -> Kinds.field(item, name)
+                                                                           .flatMap(kinds::plain)
+                                                                           .filter(type -> one(operator, type, type).faults()
+                                                                                              .isEmpty())
+                                                                           .isPresent())
+                                                      .findFirst()));
     }
 
     private static boolean isTimeOnDate(List<Typed> typed, List<Fields> operands) {
