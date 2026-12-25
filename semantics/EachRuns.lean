@@ -79,7 +79,9 @@ def outsideStep (n : NestedPlan) (j : Nat) (c : Planned) : Planned :=
 
 /-- `through` is that of `withWaits`, for both. -/
 def opened (n : NestedPlan) (through : List (Nat × Fact) := []) : Plan :=
-  withWaits (through := through) <| n.outer.zipIdx.flatMap fun (c, j) =>
+  let first := n.runner + if n.loops.isEmpty then 0 else 1
+  let under m := if first ≤ m && m < first + n.inner.length then ((n.outer[n.runner]?).map (·.step.conditions)).getD [] else []
+  withWaits (through := through) (under := under) <| n.outer.zipIdx.flatMap fun (c, j) =>
     if j == n.runner then
       (if n.loops.isEmpty then [] else [{ c with step := { c.step with conditions := n.opening "whole" ++ c.step.conditions, waits := [], ends := [] } }])
         ++ n.inner.zipIdx.map fun (s, i) => n.insideStep c.step i s

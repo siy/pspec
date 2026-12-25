@@ -171,8 +171,8 @@ lend-book.ps.md: draft, open questions: 9
 ## 5. Where facts come from
 
 The title and the member come in with the request, and the time of the request comes with the trigger. Then each fact
-gets a type. A `reference` stands for something that nobody
-looks inside; having it is what counts, and a few words say what it is.
+gets a type. What is known about the loan are fields. A `reference` stands for something that nobody looks inside; having
+it is what counts, and a few words say what it is.
 
 ```
 ## Trigger
@@ -188,7 +188,17 @@ looks inside; having it is what counts, and a few words say what it is.
 - Title: value text
 - CopyHold: reference, one copy, set aside for this loan
 - Deposit: reference, the deposit that was taken for this loan
-- Loan: reference, the record of who has the copy
+- Loan: record of id LoanId, lentOn date, dueOn date
+- LoanId: value text
+```
+
+A book is due after two weeks. That holds for every loan, so it is an invariant:
+
+```
+## Invariants
+
+### TwoWeeks
+- must hold: `Loan.dueOn = Loan.lentOn + 14 days`
 ```
 
 ```

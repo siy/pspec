@@ -27,7 +27,7 @@ class GuideTest {
     private static final Command COMMAND = Command.command(Language.language().unwrap(), Solver.installed("no-such-solver"));
     private static final Pattern BLOCK = Pattern.compile("(?ms)^```\\n(.*?)^```$");
     private static final Pattern PART = Pattern.compile("(?m)^(?=### )");
-    private static final List<String> ORDER = List.of("Trigger", "Input", "On invalid input", "Output", "Failures", "Steps", "Facts", "Rules", "Contract");
+    private static final List<String> ORDER = List.of("Trigger", "Input", "On invalid input", "Output", "Failures", "Steps", "Facts", "Rules", "Contract", "Invariants");
 
     @ParameterizedTest
     @CsvSource({"first-specification.md, lend-book.ps.md, 9", "lists-and-totals.md, lend-class-set.ps.md, 8"})

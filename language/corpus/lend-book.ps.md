@@ -45,7 +45,8 @@ A member borrows a book at the desk. The library sets one copy aside, takes the 
 - Title: value text
 - CopyHold: reference, one copy, set aside for this loan
 - Deposit: reference, the deposit that was taken for this loan
-- Loan: reference, the record of who has the copy
+- Loan: record of id LoanId, lentOn date, dueOn date
+- LoanId: value text
 
 ## Contract
 
@@ -83,3 +84,8 @@ A member borrows a book at the desk. The library sets one copy aside, takes the 
 - effect: changes the list of loans
 - inverse: cannot be undone
 - at most once per: MemberId, Title, RequestedAt
+
+## Invariants
+
+### TwoWeeks
+- must hold: `Loan.dueOn = Loan.lentOn + 14 days`
