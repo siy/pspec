@@ -42,6 +42,6 @@ jobs:
           (cd target/native && sha256sum pspec-linux-x64 > pspec-linux-x64.sha256)
           export PSPEC_FROM="file://$PWD/target/native" PSPEC_DIR="$RUNNER_TEMP/bin"
           sh install.sh
-          env -i "$RUNNER_TEMP/bin/pspec" check language/corpus/buy-ticket.md
+          env -i "$RUNNER_TEMP/bin/pspec" check language/corpus/buy-ticket.ps.md
           echo damaged >> target/native/pspec-linux-x64
           if sh install.sh; then echo "a damaged file was installed"; exit 1; fi

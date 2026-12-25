@@ -40,7 +40,7 @@ class NothingLostTest {
 
     static Stream<Path> accepted() throws IOException {
         try (var files = Files.list(CORPUS)) {
-            return files.filter(path -> path.toString().endsWith(".md") && !path.toString().endsWith(".refuse.md")).sorted().toList().stream();
+            return files.filter(path -> path.toString().endsWith(".ps.md") && !path.toString().endsWith(".refuse.ps.md")).sorted().toList().stream();
         }
     }
 

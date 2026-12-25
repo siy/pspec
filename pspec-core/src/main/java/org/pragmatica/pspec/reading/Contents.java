@@ -293,7 +293,7 @@ record Contents(Node root, Names names, Expressions expressions) {
     private Fields fact(Node node, List<Node.Pair> meanings) {
         var type = node.children("FactType").getFirst();
         var text = node.pair().value();
-        var kind = text.split(" ", 2) [0];
+        var kind = text.split("[ ,]", 2) [0];
         var fact = Fields.one("name", node.name()).with("is", kind);
 
         return switch (kind) {
@@ -305,6 +305,8 @@ record Contents(Node root, Names names, Expressions expressions) {
             case "choice" -> fact.withItems("cases",
                                             type.children("ChoiceCase").stream().map(Node::text).map(name -> choiceCase(name,
                                                                                                                         meanings)).toList());
+            case Kinds.REFERENCE -> fact.with("meaning",
+                                              type.children("Text").getFirst().text());
             default -> fact;
         };
     }
@@ -488,7 +490,11 @@ record Contents(Node root, Names names, Expressions expressions) {
                      .with("canFailWith",
                            keys.node("can fail with").map(_ -> Value.Items.texts(keys.list("can fail with"))))
                      .withText("effect",
-                               keys.text("effect"))
+                               keys.text("effect").map(text -> text.split(" ", 2) [0]))
+                     .withText("changes",
+                               keys.text("effect")
+                                   .filter(text -> text.startsWith(Declared.CHANGES))
+                                   .map(text -> text.substring(Declared.CHANGES.length())))
                      .with("inverse",
                            keys.text("inverse").map(text -> inverse(Declared.statedInverse(leaf.parent().name(),
                                                                                            text))))

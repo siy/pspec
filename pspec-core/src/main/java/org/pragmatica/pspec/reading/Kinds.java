@@ -19,6 +19,7 @@ record Kinds(Names names, Map<String, String> named) {
                             + "`date and time in <zone>`, `time of day`, `duration`, `zone`, `currency`, `exchange rate to <currency>`, "
                             + "or a declared fact";
 
+    static final String REFERENCE = "reference";
     static final String CHOICE_OF = "choice of ";
     static final String LIST_OF = "list of ";
     static final String RECORD_OF = "record of ";
@@ -65,7 +66,7 @@ record Kinds(Names names, Map<String, String> named) {
 
     /// A type that is refused by itself says nothing about the values.
     private static boolean isKnown(String type) {
-        return isType(type) || type.equals("handle") || type.equals("permission") || type.startsWith(CHOICE_OF) || type.startsWith(RECORD_OF);
+        return isType(type) || type.equals(REFERENCE) || type.equals("permission") || type.startsWith(CHOICE_OF) || type.startsWith(RECORD_OF);
     }
 
     private static boolean follows(String type, String start, Pattern rest) {
@@ -184,7 +185,7 @@ record Kinds(Names names, Map<String, String> named) {
                         .isEmpty();
         }
 
-        return plain(input).filter(type -> !fact.equals("handle")
+        return plain(input).filter(type -> !fact.equals(REFERENCE)
                                            && !isSame(type, fact)
                                            && !fact.startsWith(type + " of "))
                     .isEmpty();
@@ -284,7 +285,7 @@ record Kinds(Names names, Map<String, String> named) {
 
     /// A whole number is a decimal number too, and two clocks show the same points in time.
     private static boolean isSame(String one, String type) {
-        return one.equals(type) || one.equals("whole number") && type.equals("decimal number") || one.startsWith(CLOCK_IN) && type.startsWith(CLOCK_IN) || type.equals("handle");
+        return one.equals(type) || one.equals("whole number") && type.equals("decimal number") || one.startsWith(CLOCK_IN) && type.startsWith(CLOCK_IN) || type.equals(REFERENCE);
     }
 
     private boolean isWritten(Fields value, String type) {
@@ -292,7 +293,7 @@ record Kinds(Names names, Map<String, String> named) {
         var unit = value.text("unit").or("");
 
         return switch (type) {
-            case "text", "zone", "currency", "handle" -> value.text("text").isPresent();
+            case "text", "zone", "currency", REFERENCE -> value.text("text").isPresent();
             case "whole number" -> WHOLE.matcher(number).matches() && unit.isEmpty();
             case "decimal number" -> ! number.isEmpty() && unit.isEmpty();
             case "rate" -> unit.equals("%");
@@ -325,7 +326,7 @@ record Kinds(Names names, Map<String, String> named) {
 
     private static String example(String type) {
         return switch (type) {
-            case "text", "handle" -> "`\"...\"`, in quotes";
+            case "text", REFERENCE -> "`\"...\"`, in quotes";
             case "zone" -> "`\"Europe/Madrid\"`";
             case "currency" -> "`\"EUR\"`";
             case "whole number" -> "`15`";

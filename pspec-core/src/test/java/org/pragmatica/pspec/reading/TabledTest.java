@@ -108,7 +108,7 @@ class TabledTest {
         | business  | invalid         | 15 000.00 RUR       | granted                          |; | business  | invalid         | 15000 RUR | granted |; ''
         """)
     void read_comparesExamples_withTheTable(String right, String wrong, String message) throws java.io.IOException {
-        var text = java.nio.file.Files.readString(java.nio.file.Path.of("..", "language", "corpus", "issue-invoice.md"));
+        var text = java.nio.file.Files.readString(java.nio.file.Path.of("..", "language", "corpus", "issue-invoice.ps.md"));
 
         assertThat(text).contains(right);
         assertThat(messages(text.replace(right, wrong)).replaceAll("(?m)^(?!.*PS132).*\\R?", "")).contains(message);
@@ -196,7 +196,7 @@ class TabledTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("probe.md", text, _ -> Option.none())
-                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS136 ")).map(message -> message.replaceFirst("^probe.md:\\d+: ", "")).map(message -> message.replaceAll("; in an exclusive.*", "")).collect(Collectors.joining("\n")));
+        return LANGUAGE.read("probe.ps.md", text, _ -> Option.none())
+                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS136 ")).map(message -> message.replaceFirst("^probe.ps.md:\\d+: ", "")).map(message -> message.replaceAll("; in an exclusive.*", "")).collect(Collectors.joining("\n")));
     }
 }

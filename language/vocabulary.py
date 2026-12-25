@@ -7,7 +7,7 @@ import pathlib, re, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 GRAMMAR, NOTE = HERE / "pspec.peg", HERE / "language.md"
-PROSE = HERE / "corpus/prose-hazards.md"
+PROSE = HERE / "corpus/prose-hazards.ps.md"
 # Rule name in the grammar -> section row(s) of language.md that must show its keys.
 NOTE_ROW = {"TriggerKey": "Trigger", "InputFact": "Input", "OnInvalidKey": "On invalid input", "OutputFact": "Output",
             "RuleKey": "Rules", "ContractKey": "Contract", "LeafKey": "Contract", "TransactionOf": "Contract",

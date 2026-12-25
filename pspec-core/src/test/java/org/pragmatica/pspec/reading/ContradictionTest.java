@@ -12,18 +12,18 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Every case is one change of `take-place.md`; `|` stands for a line break.
+/// Every case is one change of `take-place.ps.md`; `|` stands for a line break.
 class ContradictionTest {
-    private static final Path PLACE = Path.of("..", "language", "corpus", "take-place.md");
+    private static final Path PLACE = Path.of("..", "language", "corpus", "take-place.ps.md");
     private static final Language LANGUAGE = Language.language().unwrap();
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', textBlock = """
-        - can fail with: NoPlaceOffered|- effect: changes|- inverse: returnOffer; - can fail with: NoPlaceOffered|- effect: none; PS126 Courses.acceptOffer uses up QueuePlace, and has no effect
+        - can fail with: NoPlaceOffered|- effect: changes who has a place, and the queue|- inverse: returnOffer; - can fail with: NoPlaceOffered|- effect: none; PS126 Courses.acceptOffer uses up QueuePlace, and has no effect
         - gives: PlaceSource|; - gives: PlaceSource|- inverse: leaveQueue|;       PS126 Courses.source says how it is undone, and has no effect
-        - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: changes|- restores; - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: none|- restores; PS126 Courses.returnOffer restores QueuePlace, and has no effect
-        - takes: BookOrder|- can fail with: none|- effect: changes; - takes: BookOrder|- can fail with: none|- effect: none; PS126 Books.order is undone by Books.cancelOrder, which has no effect
-        - takes: Place|- can fail with: none|- effect: changes; - takes: Place|- can fail with: none|- effect: changes|- restores: QueuePlace; PS126 Courses.confirm is undone by Courses.cancel, which restores QueuePlace; but it was never used up
+        - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: changes which places are held, and the queue|- restores; - takes: PlaceHold|- can fail with: OfferNotReturned|- effect: none|- restores; PS126 Courses.returnOffer restores QueuePlace, and has no effect
+        - takes: BookOrder|- can fail with: none|- effect: changes which books are ordered; - takes: BookOrder|- can fail with: none|- effect: none; PS126 Books.order is undone by Books.cancelOrder, which has no effect
+        - takes: Place|- can fail with: none|- effect: changes who has a place in the course; - takes: Place|- can fail with: none|- effect: changes who has a place in the course|- restores: QueuePlace; PS126 Courses.confirm is undone by Courses.cancel, which restores QueuePlace; but it was never used up
         - takes: PlaceHold|- gives: Place|; - takes: StudentId|- gives: Place|;   PS126 Courses.confirm replaces PlaceHold, which it does not take
         - runs when: PlaceSource is queue|; '';                                   PS127 step holdFreePlace gives PlaceHold, and so does step acceptOffer
         - gives: LetterId|; - gives: RequestedAt|; PS127 step sendLetter gives RequestedAt, which is there from the start
@@ -47,7 +47,7 @@ class ContradictionTest {
         a / c;                                               PS134 step c runs as fallback, but no step says `if it fails: try c`
         """)
     void read_wantsOneStepBehindAFallback(String steps, String message) throws IOException {
-        var said = messages(Files.readString(PLACE) + fallbacks(steps));
+        var said = messages(with(Files.readString(PLACE), fallbacks(steps)));
 
         if (message.isEmpty()) {
             assertThat(said).doesNotContain("PS134", "PS2");
@@ -76,8 +76,8 @@ class ContradictionTest {
             """;
         var text = Files.readString(PLACE);
 
-        assertThat(messages(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n") + steps)).contains("PS127");
-        assertThat(messages(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n") + steps.replace("- does: Courses.leaveQueue\n- if it fails: try c\n### c", "- does: Courses.leaveQueue\n### c"))).doesNotContain("PS127");
+        assertThat(messages(with(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n"), steps))).contains("PS127");
+        assertThat(messages(with(text.replace("### sendLetter\n", "### sendLetter\n- runs when: PlaceSource is open\n"), steps.replace("- does: Courses.leaveQueue\n- if it fails: try c\n### c", "- does: Courses.leaveQueue\n### c")))).doesNotContain("PS127");
     }
 
     /// `c` is always a fallback.
@@ -99,11 +99,15 @@ class ContradictionTest {
                                  .replace("- runs when: PlaceSource is open\n", "- runs when: as fallback\n"))).doesNotContain("PS127", "PS128");
     }
 
+    private static String with(String text, String steps) {
+        return text.replace("\n## Facts\n", steps + "\n## Facts\n");
+    }
+
     private static String lines(String text) {
         return text.replace('|', '\n');
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("take-place.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("take-place.ps.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 }

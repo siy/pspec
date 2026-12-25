@@ -24,6 +24,8 @@ import org.pragmatica.pspec.refusal.Refused;
 
 /// Reads specifications: text in, a checked `Spec` or every reason against it out.
 public record Language(Vocabulary vocabulary) {
+    /// What the name of a specification file ends in. It is Markdown, and still seen to be a specification.
+    public static final String ENDING = ".ps.md";
     private static final Pattern SHARED = Pattern.compile("(?m)^guarantees: (\\S+)$");
     private static final Pattern FINAL = Pattern.compile("\\A---\\n(?:(?!---\\n)[^\\n]*\\n)*?state: final\\n");
 
@@ -55,7 +57,8 @@ public record Language(Vocabulary vocabulary) {
                          plain(text),
                          name -> sibling.apply(name)
                                         .map(Language::plain),
-                         List.of(file.replaceFirst("^.*[/\\\\]", "").replaceFirst("\\.md$", ""))).map(Checked::spec);
+                         List.of(file.replaceFirst("^.*[/\\\\]", "").replaceFirst("(?:\\.ps)?\\.md$",
+                                                                                  ""))).map(Checked::spec);
     }
 
     /// A specification with what another one needs of it.
@@ -127,7 +130,10 @@ public record Language(Vocabulary vocabulary) {
     }
 
     private static Option<String> guarantees(String text) {
-        return Option.from(SHARED.matcher(text).results().map(match -> match.group(1) + ".guarantees.md").findFirst());
+        return Option.from(SHARED.matcher(text)
+                                 .results()
+                                 .map(match -> match.group(1) + ".guarantees" + ENDING)
+                                 .findFirst());
     }
 
     // ---- other specifications
@@ -136,9 +142,9 @@ public record Language(Vocabulary vocabulary) {
             return Causes.cause("that specification runs itself: " + String.join(" runs ", open) + " runs " + name).result();
         }
 
-        return sibling.apply(name + ".md")
-                      .toResult(Causes.cause("there is no file " + name + ".md beside this one"))
-                      .flatMap(text -> readPlain(name + ".md",
+        return sibling.apply(name + ENDING)
+                      .toResult(Causes.cause("there is no file " + name + ENDING + " beside this one"))
+                      .flatMap(text -> readPlain(name + ENDING,
                                                  text,
                                                  sibling,
                                                  Stream.concat(open.stream(),
@@ -168,7 +174,7 @@ public record Language(Vocabulary vocabulary) {
     }
 
     private static Option<Others.Outline> outline(String name, Fn1<Option<String>, String> sibling) {
-        return sibling.apply(name + ".md")
+        return sibling.apply(name + ENDING)
                       .flatMap(text -> parse(text).root()
                                             .map(root -> outline(root, text, sibling)));
     }
@@ -191,8 +197,7 @@ public record Language(Vocabulary vocabulary) {
                      .flatMap(node -> node.all("FactDecl"))
                      .map(Node::pair)
                      .collect(Collectors.toMap(Node.Pair::key,
-                                               pair -> pair.value()
-                                                           .replaceAll("\\s+", " "),
+                                               Declared::declaredType,
                                                (_, own) -> own));
     }
 

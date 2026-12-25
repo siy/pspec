@@ -15,9 +15,9 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Every case is one change of `transaction.md`; `|` stands for a line break.
+/// Every case is one change of `transaction.ps.md`; `|` stands for a line break.
 class TransactionTest {
-    private static final Path FILE = Path.of("..", "language", "corpus", "transaction.md");
+    private static final Path FILE = Path.of("..", "language", "corpus", "transaction.ps.md");
     private static final Language LANGUAGE = Language.language().unwrap();
 
     @ParameterizedTest
@@ -40,7 +40,7 @@ class TransactionTest {
 
     @Test
     void read_refuses_whenOnlyOneOfTheFactsComesBack() throws IOException {
-        var text = Files.readString(FILE.resolveSibling("transaction-used-up.md"));
+        var text = Files.readString(FILE.resolveSibling("transaction-used-up.ps.md"));
 
         assertThat(messages(text)).isEmpty();
         assertThat(messages(text.replace("- restores: A, B\n", "- restores: A\n"))).contains("PS120 step seal uses up B, and the transaction Both can only be undone as a whole; let the inverse restore B")
@@ -53,7 +53,7 @@ class TransactionTest {
     void tree_waitsForAllOfATransaction() throws IOException {
         var text = Files.readString(FILE).replace("- needs: B\n", "").replace("### b\n- does: Store.putB\n- needs: A\n", "### b\n- does: Store.putB\n");
 
-        assertThat(LANGUAGE.read("transaction.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).isEqualTo("""
+        assertThat(LANGUAGE.read("transaction.ps.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).isEqualTo("""
             Store
             ├─ at the same time:
             │  ├─ a ─┐  ✗ NoA
@@ -72,9 +72,9 @@ class TransactionTest {
                         .replace("#### putB\n- takes: Id\n", "#### look\n- takes: Id\n- gives: X\n- can fail with: NoX\n- effect: none\n#### putB\n- takes: Id, X\n")
                         .replace("### b\n", "### x\n- does: Store.look\n### b\n")
                         .replace("- NoA\n", "- NoA\n- NoX\n")
-                        .replace("- A: handle\n", "- A: handle\n- X: handle\n");
+                        .replace("- A: reference, the first half is in the store\n", "- A: reference, the first half is in the store\n- X: reference, what it is\n");
 
-        assertThat(LANGUAGE.read("transaction.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).contains("✗ NoX")
+        assertThat(LANGUAGE.read("transaction.ps.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).contains("✗ NoX")
                                                                                                                                     .containsOnlyOnce("undo both");
     }
 
@@ -83,6 +83,6 @@ class TransactionTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("transaction.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("transaction.ps.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 }

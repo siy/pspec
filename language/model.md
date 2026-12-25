@@ -5,7 +5,7 @@ Model version 0.1. It may still change; the first key, `model`, says which versi
 `pspec model <file>` writes everything a specification says as one JSON document. It is meant for tools that build
 something from a specification (code, tests, diagrams) and for tools that read a specification back from code. Such a
 tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-bike.json), made from
-[this text](corpus/rent-bike.md).
+[this text](corpus/rent-bike.ps.md).
 
 ## 1. What to expect
 
@@ -18,7 +18,7 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 - **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included. Another
   specification that a step runs has a model of its own; only its steps are here too, under `derived`.
 - **Commentary is not included.** Five things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
-  a rule), the `meaning` of a case, and `declaredIn`, the guarantees file an item comes from. `source` is the text an expression was read from.
+  a rule), the `meaning` of a case or a reference, what a call `changes`, and `declaredIn`, the guarantees file an item comes from. `source` is the text an expression was read from.
 - **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
 - **`unread` marks a value that the tool did not understand** and passes on as it stands. It is found only in drafts: a
   final specification with such a value is refused. A tool that meets one should stop and ask.
@@ -33,11 +33,11 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `onInvalidInput` | `failsWith`, `problemsReported` |
 | `output` | `fact`; `fields`, each `from` a fact or a field of one, and `optional` when it may be missing |
 | `failures` | `name`, `carries` |
-| `facts` | `name`; `is`: `value` (`type`), `record` (`fields`), `list` (`of`), `choice` (`cases`), `handle`, `permission` |
+| `facts` | `name`; `is`: `value` (`type`), `record` (`fields`), `list` (`of`), `choice` (`cases`), `reference` (`meaning`), `permission` |
 | `namedValues` | `value`; or `type` with `value`, `smallestAmount` or `configured` |
 | `rules` | `kind`, `gives`, `chosenBy`, `formulas`, `versions`, `examples` |
 | `contract` | `reconciliation`, `reliesOn` |
-| `calls` | `name` (`Payments.hold`), `of` (`adapter` or `company rule`), `takes`, `canDoWithout`, `gives`, `canFailWith`, `effect`, `inverse`, `replaces`, `restores`, `atMostOncePer`, `examples` |
+| `calls` | `name` (`Payments.hold`), `of` (`adapter` or `company rule`), `takes`, `canDoWithout`, `gives`, `canFailWith`, `effect` (`none` or `changes`), `changes` (what), `inverse`, `replaces`, `restores`, `atMostOncePer`, `examples` |
 | `transactions` | `of`, `inverse` |
 | `adapterGuarantees` | `after`, `calling`, `withTheSame`, `must` |
 | `invariants` | `for`, `when`, `mustHold`, `else` |

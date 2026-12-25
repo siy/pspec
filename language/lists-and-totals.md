@@ -55,8 +55,8 @@ deposit for all of them and records the loan.
 - BookRequest: record of title text, kind BookKind
 - BookKind: choice of ordinary, rare
 - CopyHolds: list of CopyHold
-- CopyHold: handle
-- ClassLoan: handle
+- CopyHold: reference, one copy, set aside for this loan
+- ClassLoan: reference, the record of what the class has borrowed
 
 ## Contract
 
@@ -65,20 +65,20 @@ deposit for all of them and records the loan.
 - takes: BookRequest
 - gives: CopyHold
 - can fail with: NoCopyLeft
-- effect: changes
+- effect: changes the copies on the shelf
 - inverse: release
 - at most once per: TeacherId, BookRequest.title, RequestedAt
 #### release
 - takes: CopyHold
 - can fail with: none
-- effect: changes
+- effect: changes the copies on the shelf
 
 ### Adapter Loans
 #### record
 - takes: TeacherId, CopyHolds
 - gives: ClassLoan
 - can fail with: LoanNotRecorded
-- effect: changes
+- effect: changes the list of loans
 - inverse: cannot be undone
 - at most once per: TeacherId, RequestedAt
 ```
@@ -98,7 +98,7 @@ list `CopyHolds`:
 ```
 
 ```
-$ pspec tree lend-class-set.md
+$ pspec tree lend-class-set.ps.md
 Lend a class set  (draft)
 ├─ check the input: teacher, books  ✗ InvalidInput
 │  └─ each book request: title, kind
@@ -126,24 +126,6 @@ Rare books travel in a box. That is one more step for each book, with a conditio
 - NoBoxLeft
 - LoanNotRecorded
 
-## Facts
-...
-- Box: handle
-
-## Contract
-...
-### Adapter Desk
-#### pack
-- takes: CopyHold
-- gives: Box
-- can fail with: NoBoxLeft
-- effect: changes
-- inverse: unpack
-#### unpack
-- takes: Box
-- can fail with: none
-- effect: changes
-
 ## Steps
 
 ### For each BookRequest of BookRequests, collected as CopyHolds
@@ -155,10 +137,28 @@ Rare books travel in a box. That is one more step for each book, with a conditio
 
 ### recordLoan
 - does: Loans.record
+
+## Facts
+...
+- Box: reference, the box with one rare copy
+
+## Contract
+...
+### Adapter Desk
+#### pack
+- takes: CopyHold
+- gives: Box
+- can fail with: NoBoxLeft
+- effect: changes which copies are in a box
+- inverse: unpack
+#### unpack
+- takes: Box
+- can fail with: none
+- effect: changes which copies are in a box
 ```
 
 ```
-$ pspec tree lend-class-set.md
+$ pspec tree lend-class-set.ps.md
 Lend a class set  (draft)
 ├─ check the input: teacher, books               ✗ InvalidInput
 │  └─ each book request: title, kind
@@ -182,21 +182,6 @@ Lend a class set  (draft)
 The deposit depends on the kind of the book. Only a rare one needs a deposit, so write down what the library told you:
 
 ```
-## Facts
-...
-- BookDeposits: list of BookDeposit
-- BookDeposit: record of amount amount in EUR
-
-## Rules
-
-### DepositPerBook
-- kind: exclusive table
-- gives: BookDeposit
-
-| # | BookRequest.kind | amount    |
-|---|------------------|-----------|
-| 1 | rare             | 25.00 EUR |
-
 ## Steps
 
 ### For each BookRequest of BookRequests, collected as CopyHolds
@@ -212,12 +197,27 @@ The deposit depends on the kind of the book. Only a rare one needs a deposit, so
 
 ### recordLoan
 - does: Loans.record
+
+## Facts
+...
+- BookDeposits: list of BookDeposit
+- BookDeposit: record of amount amount in EUR
+
+## Rules
+
+### DepositPerBook
+- kind: exclusive table
+- gives: BookDeposit
+
+| # | BookRequest.kind | amount    |
+|---|------------------|-----------|
+| 1 | rare             | 25.00 EUR |
 ```
 
 ```
-$ pspec check lend-class-set.md
-lend-class-set.md: draft, open questions: 1
-  lend-class-set.md:56: PS129 no row of DepositPerBook fits when BookRequest.kind is ordinary
+$ pspec check lend-class-set.ps.md
+lend-class-set.ps.md: draft, open questions: 1
+  lend-class-set.ps.md:72: PS129 no row of DepositPerBook fits when BookRequest.kind is ordinary
 ```
 
 What was only in somebody's head has to be written: an ordinary book costs nothing. If the library adds a third kind of
@@ -262,35 +262,6 @@ One deposit is taken for all books, when all copies are there, and only if there
 - DepositDeclined
 - LoanNotRecorded
 
-## Facts
-...
-- DepositTotal: record of amount amount in EUR
-- Deposit: handle
-
-## Contract
-...
-### Adapter Payments
-#### take
-- takes: TeacherId, DepositTotal
-- gives: Deposit
-- can fail with: DepositDeclined
-- effect: changes
-- inverse: return
-- at most once per: TeacherId, RequestedAt
-#### return
-- takes: Deposit
-- can fail with: DepositNotReturned
-- effect: changes
-
-### Adapter Loans
-#### record
-- takes: TeacherId, CopyHolds, Deposit
-- gives: ClassLoan
-- can fail with: LoanNotRecorded
-- effect: changes
-- inverse: cannot be undone
-- at most once per: TeacherId, RequestedAt
-
 ## Steps
 
 ### For each BookRequest of BookRequests, collected as CopyHolds
@@ -314,12 +285,41 @@ One deposit is taken for all books, when all copies are there, and only if there
 
 ### recordLoan
 - does: Loans.record
+
+## Facts
+...
+- DepositTotal: record of amount amount in EUR
+- Deposit: reference, the deposit that was taken for this loan
+
+## Contract
+...
+### Adapter Payments
+#### take
+- takes: TeacherId, DepositTotal
+- gives: Deposit
+- can fail with: DepositDeclined
+- effect: changes who has the deposit
+- inverse: return
+- at most once per: TeacherId, RequestedAt
+#### return
+- takes: Deposit
+- can fail with: DepositNotReturned
+- effect: changes who has the deposit
+
+### Adapter Loans
+#### record
+- takes: TeacherId, CopyHolds, Deposit
+- gives: ClassLoan
+- can fail with: LoanNotRecorded
+- effect: changes the list of loans
+- inverse: cannot be undone
+- at most once per: TeacherId, RequestedAt
 ```
 
 ```
-$ pspec check lend-class-set.md
-lend-class-set.md: draft, open questions: 1
-  lend-class-set.md:145: PS133 step recordLoan uses Deposit, which no step gives when `DepositTotal.amount > 0.00 EUR` does not hold; let a step give it then too, or run this one only when it is there, or say of Loans.record that it can do without
+$ pspec check lend-class-set.ps.md
+lend-class-set.ps.md: draft, open questions: 1
+  lend-class-set.ps.md:59: PS133 step recordLoan uses Deposit, which no step gives when `DepositTotal.amount > 0.00 EUR` does not hold; let a step give it then too, or run this one only when it is there, or say of Loans.record that it can do without
 ```
 
 If all books are ordinary, there is no `Deposit`, and the loan is recorded all the same. The call says that it can do without:
@@ -333,7 +333,7 @@ If all books are ordinary, there is no `Deposit`, and the loan is recorded all t
 - can do without: Deposit
 - gives: ClassLoan
 - can fail with: LoanNotRecorded
-- effect: changes
+- effect: changes the list of loans
 - inverse: cannot be undone
 - at most once per: TeacherId, RequestedAt
 ```
@@ -341,9 +341,9 @@ If all books are ordinary, there is no `Deposit`, and the loan is recorded all t
 ## 5. When undoing fails
 
 ```
-$ pspec check lend-class-set.md
-lend-class-set.md: draft, open questions: 1
-  lend-class-set.md:146: PS138 when step recordLoan fails, undoing takeDeposit may fail, and nobody is told; begin `## Contract` with `- reconciliation: <Adapter.call>`, a call that takes `Unfinished` and records it for a person
+$ pspec check lend-class-set.ps.md
+lend-class-set.ps.md: draft, open questions: 1
+  lend-class-set.ps.md:59: PS138 when step recordLoan fails, undoing takeDeposit may fail, and nobody is told; begin `## Contract` with `- reconciliation: <Adapter.call>`, a call that takes `Unfinished` and records it for a person
 ```
 
 A deposit was taken, the loan cannot be recorded, and giving the deposit back fails too: `DepositNotReturned`. No tool can
@@ -358,18 +358,18 @@ still in place:
 #### report
 - takes: Unfinished
 - can fail with: none
-- effect: changes
+- effect: changes the list of what a person has to finish
 ```
 
 ```
-$ pspec check lend-class-set.md
-lend-class-set.md: draft, open questions: 0
+$ pspec check lend-class-set.ps.md
+lend-class-set.ps.md: draft, open questions: 0
 ```
 
 ## 6. Read it once more
 
 ```
-$ pspec tree lend-class-set.md
+$ pspec tree lend-class-set.ps.md
 Lend a class set  (draft)
 ├─ check the input: teacher, books                                      ✗ InvalidInput
 │  └─ each book request: title, kind
@@ -404,14 +404,14 @@ state: final
 ```
 
 ```
-$ pspec check lend-class-set.md
-lend-class-set.md: valid
+$ pspec check lend-class-set.ps.md
+lend-class-set.ps.md: valid
 ```
 
-The finished file is [lend a class set](corpus/lend-class-set.md).
+The finished file is [lend a class set](corpus/lend-class-set.ps.md).
 
 ## What next
 
-- What is done for each item can be used up for each item: [book a group](corpus/book-group.md).
-- Tables with several questions, versions and rounding: [issue an invoice](corpus/issue-invoice.md).
+- What is done for each item can be used up for each item: [book a group](corpus/book-group.ps.md).
+- Tables with several questions, versions and rounding: [issue an invoice](corpus/issue-invoice.ps.md).
 - Everything else is in [the language](language.md).

@@ -67,7 +67,7 @@ record Names(Set<String> named, Map<String, String> types) {
         types.put(fact.key(),
                   fact.value().startsWith(VALUE)
                   ? fact.value().substring(VALUE.length())
-                  : fact.value());
+                  : Declared.declaredType(fact));
         if (fact.value().startsWith(RECORD_OF)) {
             Stream.of(fact.value().substring(RECORD_OF.length()).split(","))
                   .map(field -> FIELD.matcher(field.strip()))

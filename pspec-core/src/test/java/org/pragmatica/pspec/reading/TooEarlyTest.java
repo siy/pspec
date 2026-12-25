@@ -67,7 +67,7 @@ class TooEarlyTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("case.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("case.ps.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 
     private record Part(String name, boolean fails, String needs, String when) {
@@ -90,7 +90,7 @@ class TooEarlyTest {
         String call(String item) {
             var changes = !line().endsWith(",");
 
-            return "#### %s\n- takes: %s\n- gives: %s\n- can fail with: %s\n- effect: %s\n".formatted(name, item, gives(), fails ? "No" + gives() : "none", changes ? "changes" : "none")
+            return "#### %s\n- takes: %s\n- gives: %s\n- can fail with: %s\n- effect: %s\n".formatted(name, item, gives(), fails ? "No" + gives() : "none", changes ? "changes the store" : "none")
                    + (changes ? "- inverse: " + line().split(", ")[1] + "\n" : "");
         }
 
@@ -106,7 +106,7 @@ class TooEarlyTest {
     }
 
     private static String file(String steps) {
-        return head(steps, "- Kind: choice of x, y\n", "- fact: Kind\n", "Kind") + parts(steps).map(part -> part.step("###")).collect(Collectors.joining());
+        return head(steps, "- Kind: choice of x, y\n", "- fact: Kind\n", "Kind", parts(steps).map(part -> part.step("###")).collect(Collectors.joining()));
     }
 
     private static String eachFile(String steps) {
@@ -116,17 +116,17 @@ class TooEarlyTest {
             return "### For each Item of Items, collected as " + given.getFirst() + "s\n" + parts(loop).map(part -> part.step("####")).collect(Collectors.joining());
         }).collect(Collectors.joining());
 
-        return head(steps, "- Items: list of Item\n- Item: handle\n- Holds: list of Hold\n- Sents: list of Sent\n", "- fact: Items\n", "Item") + loops;
+        return head(steps, "- Items: list of Item\n- Item: reference, what it is\n- Holds: list of Hold\n- Sents: list of Sent\n", "- fact: Items\n", "Item", loops);
     }
 
-    private static String head(String steps, String facts, String input, String item) {
+    private static String head(String steps, String facts, String input, String item, String written) {
         var fails = parts(steps).filter(Part::fails).map(part -> "- No" + part.gives() + "\n").collect(Collectors.joining());
 
         return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Case\n\n## Input\n" + input
                + (fails.isEmpty() ? "" : "\n## Failures\n" + fails)
-               + "\n## Facts\n" + facts + parts(steps).map(part -> "- " + part.gives() + ": handle\n").collect(Collectors.joining())
-               + "\n## Contract\n- reconciliation: Log.record\n### Adapter Log\n#### record\n- takes: Unfinished\n- can fail with: none\n- effect: changes\n### Adapter Store\n" + parts(steps).map(part -> part.call(item)).collect(Collectors.joining())
-               + (steps.contains("hold") ? "#### back\n- takes: Hold\n- can fail with: none\n- effect: changes\n" : "")
-               + "\n## Steps\n";
+               + "\n## Steps\n" + written
+               + "\n## Facts\n" + facts + parts(steps).map(part -> "- " + part.gives() + ": reference, what it is\n").collect(Collectors.joining())
+               + "\n## Contract\n- reconciliation: Log.record\n### Adapter Log\n#### record\n- takes: Unfinished\n- can fail with: none\n- effect: changes something\n### Adapter Store\n" + parts(steps).map(part -> part.call(item)).collect(Collectors.joining())
+               + (steps.contains("hold") ? "#### back\n- takes: Hold\n- can fail with: none\n- effect: changes something\n" : "");
     }
 }

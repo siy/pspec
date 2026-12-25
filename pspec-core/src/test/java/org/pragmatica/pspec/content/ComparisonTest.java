@@ -22,12 +22,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ComparisonTest {
     private static final Path CORPUS = Path.of("..", "language", "corpus");
     private static final Language LANGUAGE = Language.language().unwrap();
-    private static final String INVOICE = text("issue-invoice.md");
-    private static final String BIKE = text("rent-bike.md");
-    private static final String TICKET = text("buy-ticket.md");
+    private static final String INVOICE = text("issue-invoice.ps.md");
+    private static final String BIKE = text("rent-bike.ps.md");
+    private static final String TICKET = text("buy-ticket.ps.md");
 
     @ParameterizedTest
-    @ValueSource(strings = {"buy-ticket.md", "issue-invoice.md", "reimburse-expense-claim.md", "rent-bike.md", "chrono.md", "Shop.guarantees.md"})
+    @ValueSource(strings = {"buy-ticket.ps.md", "issue-invoice.ps.md", "reimburse-expense-claim.ps.md", "rent-bike.ps.md", "chrono.ps.md", "Shop.guarantees.ps.md"})
     void comparison_isEmpty_whenBlocksStandInAnotherOrder(String file) {
         var original = text(file);
         var reordered = reordered(original);
@@ -108,20 +108,20 @@ class ComparisonTest {
 
     @Test
     void comparison_isEmpty_whenSharedDeclarationsAreCopiedIntoTheSpecification() {
-        var shared = "---\nps: 1.0-pre.1\nkind: guarantees\nstate: final\norigin: authored\n---\n# S\n\n## Facts\n- Id: value text\n- Unused: handle\n\n## Contract\n### Adapter Store\n#### find\n- takes: Id\n- can fail with: none\n- effect: none\n";
-        var head = "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n%s---\n# P\n\n## Trigger\n- started by: request\n- gives: Id\n\n%s## Steps\n### find\n- does: Store.find\n";
+        var shared = "---\nps: 1.0-pre.1\nkind: guarantees\nstate: final\norigin: authored\n---\n# S\n\n## Facts\n- Id: value text\n- Unused: reference, what it is\n\n## Contract\n### Adapter Store\n#### find\n- takes: Id\n- can fail with: none\n- effect: none\n";
+        var head = "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n%s---\n# P\n\n## Trigger\n- started by: request\n- gives: Id\n\n## Steps\n### find\n- does: Store.find\n%s";
         var apart = read(head.formatted("guarantees: S\n", ""), _ -> Option.some(shared));
-        var together = read(head.formatted("", "## Facts\n- Id: value text\n\n" + shared.substring(shared.indexOf("## Contract")) + "\n"), _ -> Option.none());
+        var together = read(head.formatted("", "\n## Facts\n- Id: value text\n\n" + shared.substring(shared.indexOf("## Contract")) + "\n"), _ -> Option.none());
 
         assertThat(Comparison.comparison(apart, together)).isEmpty();
     }
 
     private static String twoHolds(String first, String second) {
-        var call = "#### %s\n- takes: Id\n- gives: %s\n- can fail with: none\n- effect: changes\n- inverse: %s\n#### %s\n- takes: %s\n- can fail with: none\n- effect: changes\n";
+        var call = "#### %s\n- takes: Id\n- gives: %s\n- can fail with: none\n- effect: changes something\n- inverse: %s\n#### %s\n- takes: %s\n- can fail with: none\n- effect: changes something\n";
 
-        return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Trip\n\n## Trigger\n- started by: request\n- gives: Id\n\n## Failures\n- NotPaid\n\n## Facts\n- Id: value text\n- Room: handle\n- Car: handle\n\n## Contract\n### Adapter A\n"
+        return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Trip\n\n## Trigger\n- started by: request\n- gives: Id\n\n## Failures\n- NotPaid\n\n## Steps\n### %1$s\n- does: A.%1$s\n### %2$s\n- does: A.%2$s\n### pay\n- does: A.pay\n\n## Facts\n- Id: value text\n- Room: reference, what it is\n- Car: reference, what it is\n\n## Contract\n### Adapter A\n".formatted(first, second)
                + call.formatted("holdRoom", "Room", "freeRoom", "freeRoom", "Room") + call.formatted("holdCar", "Car", "freeCar", "freeCar", "Car")
-               + "#### pay\n- takes: Room, Car\n- can fail with: NotPaid\n- effect: none\n\n## Steps\n### %1$s\n- does: A.%1$s\n### %2$s\n- does: A.%2$s\n### pay\n- does: A.pay\n".formatted(first, second);
+               + "#### pay\n- takes: Room, Car\n- can fail with: NotPaid\n- effect: none\n";
     }
 
     private static List<String> differences(String first, String second) {
@@ -129,7 +129,7 @@ class ComparisonTest {
     }
 
     private static Spec read(String text, org.pragmatica.lang.Functions.Fn1<Option<String>, String> sibling) {
-        return LANGUAGE.read("test.md", text, sibling).unwrap();
+        return LANGUAGE.read("test.ps.md", text, sibling).unwrap();
     }
 
     private static Option<String> beside(String name) {

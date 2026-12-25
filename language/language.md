@@ -6,13 +6,15 @@ A Process Specification (PS) is a Markdown file that says what a business proces
 has to guess: what starts it, what it needs, which steps it takes, how each can fail, and what is undone when one does.
 A person reads it as a document. A tool reads the same file, checks it, and works out what follows from it.
 
+The name of the file ends in `.ps.md`: it is Markdown wherever Markdown is shown, and in a list of files anybody sees what it is.
+
 What a tool reads out of such a file is described in [the model](model.md).
 
 To write one step by step, start with [your first specification](first-specification.md).
 
-Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corpus/issue-invoice.md),
-[reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md), and
-[book a trip](corpus/book-trip.md) runs another specification.
+Complete examples: [buy a ticket](corpus/buy-ticket.ps.md), [issue an invoice](corpus/issue-invoice.ps.md),
+[reimburse an expense claim](corpus/reimburse-expense-claim.ps.md). The smallest one is [rent a bike](corpus/rent-bike.ps.md), and
+[book a trip](corpus/book-trip.ps.md) runs another specification.
 
 ## 1. Three ideas
 
@@ -42,7 +44,7 @@ time zone is a question to the author.
    lines.
 6. **A fact is declared before it counts**: every fact that is used stands under `## Facts`, here or in the guarantees file.
    Only an output's own name needs no declaration, neither in its specification nor in one that runs it.
-7. **A field may not be named like a key** (`from`, `for`, `when`, ...). Facts, rules, calls and steps may have any name.
+7. **A field may not be named `fact`.** Any other name will do, for a field as for facts, rules, calls and steps.
 
 ## 3. Frontmatter
 
@@ -60,6 +62,9 @@ unknown or misplaced section or key, a missing frontmatter key. Anything else is
 
 ## 4. Sections and keys
 
+A specification is read from the top: what comes in, what goes out, what can go wrong, and what is done. What the facts are, how
+the rules work and what each call promises stands below, to be looked up.
+
 Sections stand in this order; one with nothing to say is left out. A use case always has steps, and a request that can have a
 problem always has `## On invalid input` with both of its keys.
 
@@ -73,14 +78,14 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | On invalid input | attributes | `fails with`, `problems reported` |
 | Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>`, or `- field: <Fact>, optional` when it may be missing |
 | Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
-| Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `handle`, `permission` |
+| Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
+| Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
+| Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `reference, <what it is>`, `permission` |
 | Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
 | Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
 | Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
 | Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
-| Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
-| Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
 
 **Defaults:** `runs when: always`, `if it fails: the process fails`, `needs` nothing, `for: the process`, `when: always`,
 `driver:` the one in the frontmatter.
@@ -90,13 +95,13 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Word | Means |
 |---|---|
 | fact | something the process knows: given by the request, by a rule, or by a call |
-| handle | a fact nobody looks inside; having it is what counts (`EligibleCustomer`) |
+| reference | stands for something that nobody looks inside; having it is what counts. A few words say what it is: `- CopyHold: reference, one copy, set aside for this loan` |
 | permission | a fact that a rule grants, or refuses with a failure |
 | adapter | a system outside the process that the company provides; its calls are listed under it |
 | company rule | a decision the company makes in its own way; the spec fixes only its results for the examples |
 | call | one operation of an adapter or a company rule |
 | can do without | what a call takes when it is there, and works without when it is not |
-| effect | whether a call changes something outside the process: `none` or `changes` |
+| effect | whether a call changes something outside the process: `none`, or `changes` and what it changes: `changes the copies on the shelf` |
 | inverse | the call that undoes a change |
 | replaces, restores | this call uses up facts that were in place; this inverse puts them back |
 | at most once per | repeating the call with the same facts has no second effect; these facts must be there before the call |
@@ -142,7 +147,7 @@ fails, or the process fails before all of them are done, none of them is in plac
 undone like everything else, or counts as a change that cannot be undone. The process fails only when nothing runs any more.
 
 **Undoing goes on when an inverse fails.** A person is told of the change it was for. What that inverse would have restored
-stays gone, so it is not undone either: in [take a place](corpus/take-place.md), when an offer cannot be returned, there is no place
+stays gone, so it is not undone either: in [take a place](corpus/take-place.ps.md), when an offer cannot be returned, there is no place
 in the queue to give up.
 
 **Whatever may stay in place, somebody is told.** That is so when an inverse can fail, or when something fails after a change
@@ -150,7 +155,7 @@ that cannot be undone. Then the contract begins with `reconciliation`, the call 
 `Unfinished` and cannot fail: otherwise nobody would hear of it. A guarantees file can name it once for several processes.
 
 **A change that was used up is not in place**, until the inverse of the step that used it up `restores` it. In
-[take a place](corpus/take-place.md) the place in the queue is gone only when the offer was accepted and also confirmed:
+[take a place](corpus/take-place.ps.md) the place in the queue is gone only when the offer was accepted and also confirmed:
 a confirmed place is cancelled as a whole, while returning an offer gives the place in the queue back.
 
 **A call says one thing of itself.** One without an effect uses up nothing, restores nothing and has no inverse. A call takes
@@ -181,7 +186,7 @@ itself is always there.
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
 **So a step that cannot be undone waits for every step that can still fail.** Otherwise the bike is gone when the deposit is
-declined, only because nobody said which comes first; [this](corpus/too-early.refuse.md) is refused. The step says `needs`
+declined, only because nobody said which comes first; [this](corpus/too-early.refuse.ps.md) is refused. The step says `needs`
 and names what the other one gives. If that is given only under a condition, its call takes it and says `can do without`. Inside
 `For each`, one item is done when another one fails, so what cannot be undone stands in a `For each` of its own, after the
 first. It is not refused where waiting does not help: when the other step needs what this one gives, or when both can fail and
@@ -190,7 +195,7 @@ neither can be undone.
 **`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.
 When a step fails for one item, the process fails, and what was done for every other item is undone too. One change that
 cannot be undone, for any item, and nothing more is undone. A step that uses up the item takes only that item out of place:
-in [book a group](corpus/book-group.md) a seat that was confirmed is cancelled, and one that was only held is released.
+in [book a group](corpus/book-group.ps.md) a seat that was confirmed is cancelled, and one that was only held is released.
 
 A step inside it can run for some items only, by its `runs when`; then the collected list has fewer items.
 
@@ -207,7 +212,7 @@ Each item has its own facts. So inside `For each`
 - no other `For each` can stand. A step can run a specification that has one.
 
 Several `For each` can go over the same list, one after another or at the same time, as in
-[invite guests](corpus/invite-guests.md). What one of them gives for an item, the other sees only as the collected list.
+[invite guests](corpus/invite-guests.ps.md). What one of them gives for an item, the other sees only as the collected list.
 Their steps have different names, and only one of them can use up the items.
 
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
@@ -303,9 +308,9 @@ type and never a value.
 
 ## 8. Guarantees files
 
-Calls and facts that several processes share are declared once, in `<Name>.guarantees.md`. A spec names the file in its
+Calls and facts that several processes share are declared once, in `<Name>.guarantees.ps.md`. A spec names the file in its
 frontmatter (`guarantees: Shop`), uses what it declares, and never declares it again. Example:
-[Shop](corpus/Shop.guarantees.md).
+[Shop](corpus/Shop.guarantees.ps.md).
 
 `## Entries` holds the promises of the shared systems. Each `### <Entry>` has `- operations:`, `- guarantee:` and
 `- mechanism:`, its invariants as `####` headings, and `#### Under failure` with a line for each of eight cases:
@@ -315,10 +320,10 @@ frontmatter (`guarantees: Shop`), uses what it declares, and never declares it a
 
 ## 9. Running another specification
 
-A step may run a whole specification: `- does: take-payment` runs the one in `take-payment.md`, in the same folder. Such a
+A step may run a whole specification: `- does: take-payment` runs the one in `take-payment.ps.md`, in the same folder. Such a
 file has a name of at least two words joined by hyphens; that is how it is told from a call or a rule. Example:
-[book a trip](corpus/book-trip.md) runs [take payment](corpus/take-payment.md), which is undone by
-[refund payment](corpus/refund-payment.md).
+[book a trip](corpus/book-trip.ps.md) runs [take payment](corpus/take-payment.ps.md), which is undone by
+[refund payment](corpus/refund-payment.ps.md).
 
 **From outside it is like a call.** Everything the outer one needs to know stands in the other file:
 
@@ -331,7 +336,7 @@ file has a name of at least two words joined by hyphens; that is how it is told 
 | inverse | `inverse` under its `## Undo`: another specification, or `cannot be undone` |
 
 **Facts are matched by name.** Whoever runs it must have every fact it takes. A fact that goes in or out must be declared the
-same in both, and so must the facts in its type; a shared guarantees file is the easy way. All other names are its own:
+same in both, and so must the facts in its type (the words after `reference` may differ); a shared guarantees file is the easy way. All other names are its own:
 two specifications may each have a `SeatHold`, or a step `hold`, and mean different things.
 
 **When it fails inside, everything is undone.** Its own changes come first and then the outer ones, exactly as if its steps

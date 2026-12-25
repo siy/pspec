@@ -258,8 +258,8 @@ record Resolver(String file,
                          one.line(),
                          call.name()
                         + " is undone by " + inverse + (Others.isSpecification(inverse)
-                                                        ? ", and there is no readable file " + inverse
-                                                         + ".md beside this one"
+                                                        ? ", and there is no readable file " + inverse + Language.ENDING
+                                                         + " beside this one"
                                                         : ", which is not declared")).result()
                : Result.success(action);
     }

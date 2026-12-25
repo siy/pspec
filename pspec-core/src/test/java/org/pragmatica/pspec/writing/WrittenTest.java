@@ -29,7 +29,7 @@ class WrittenTest {
 
     static Stream<Path> accepted() throws IOException {
         try (var files = Files.list(CORPUS)) {
-            return files.filter(path -> path.toString().endsWith(".md") && !path.toString().endsWith(".refuse.md")).sorted().toList().stream();
+            return files.filter(path -> path.toString().endsWith(".ps.md") && !path.toString().endsWith(".refuse.ps.md")).sorted().toList().stream();
         }
     }
 
@@ -56,18 +56,18 @@ class WrittenTest {
     @ValueSource(strings = {"Deposit - (Deposit - 1.00 EUR) - Deposit >= 0.00 EUR", "(Deposit + 1.00 EUR) * 2 / (2 * 3) > Deposit", "min(Deposit + 1.00 EUR, max(Deposit, 2.00 EUR)) != Deposit",
             "Deposit * (2 / 3) = Deposit", "(Deposit = Deposit) = (Deposit < Deposit)", "day of RentalRequestedAt in UTC + 7 days > 2026-03-01", "days between day of RentalRequestedAt in \"Europe/Madrid\" and RentalRequestedAt <= 1 day"})
     void written_keepsTheMeaning_ofExpressions(String expression) throws IOException {
-        var text = Files.readString(CORPUS.resolve("rent-bike.md")).replace("Deposit >= 0.00 EUR", expression).replace("state: final", "state: draft");
+        var text = Files.readString(CORPUS.resolve("rent-bike.ps.md")).replace("Deposit >= 0.00 EUR", expression).replace("state: final", "state: draft");
 
-        assertThat(written(CORPUS.resolve("rent-bike.md"), model(text))).contains("- must hold: `" + expression + "`\n");
+        assertThat(written(CORPUS.resolve("rent-bike.ps.md"), model(text))).contains("- must hold: `" + expression + "`\n");
     }
 
     @Test
     void written_needsNoDefaults_andNoSource() throws IOException {
         var model = Files.readString(CORPUS.resolve("rent-bike.json"));
-        var bare = model.replaceAll(SOURCE, "").replaceAll("x\\.md:\\d+", "").replaceAll(",\\s*\"ifItFails\": \\{\"process\": \"fails\"}", "").replaceAll("\"for\": \\{\"the\": \"process\"},\\s*", "").replaceAll("(?s),\\s*\"derived\".*", "}");
+        var bare = model.replaceAll(SOURCE, "").replaceAll("x\\.ps\\.md:\\d+", "").replaceAll(",\\s*\"ifItFails\": \\{\"process\": \"fails\"}", "").replaceAll("\"for\": \\{\"the\": \"process\"},\\s*", "").replaceAll("(?s),\\s*\"derived\".*", "}");
 
         assertThat(bare).doesNotContain("source", "ifItFails", "\"for\"", "derived");
-        assertThat(oneLine(model(written(CORPUS.resolve("rent-bike.md"), bare)))).isEqualTo(oneLine(model));
+        assertThat(oneLine(model(written(CORPUS.resolve("rent-bike.ps.md"), bare)))).isEqualTo(oneLine(model));
     }
 
     @ParameterizedTest
@@ -103,14 +103,14 @@ class WrittenTest {
     @Test
     void written_givesTheTextAndTheReasons_whenItIsRefused() throws IOException {
         var model = Files.readString(CORPUS.resolve("rent-bike.json")).replace("{\"name\": \"NoBikeAvailable\"}", "{\"name\": \"NoBikeAvailable\"}, {\"name\": \"Never\"}");
-        var written = Written.written(LANGUAGE, "rent-bike.md", model, _ -> Option.none()).unwrap();
+        var written = Written.written(LANGUAGE, "rent-bike.ps.md", model, _ -> Option.none()).unwrap();
 
         assertThat(written.text()).contains("- Never\n");
         assertThat(written.read().fold(Cause::message, _ -> "")).contains("PS110 Failures lists Never");
     }
 
     private static String message(String json) {
-        return Written.written(LANGUAGE, "x.md", json, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return Written.written(LANGUAGE, "x.ps.md", json, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 
     private static String written(Path file, String model) {
@@ -118,12 +118,12 @@ class WrittenTest {
     }
 
     private static String model(String text) {
-        return LANGUAGE.read("x.md", text, WrittenTest::sibling).map(Model::model).map(Json::json).fold(cause -> { throw new AssertionError(cause.message()); }, json -> json);
+        return LANGUAGE.read("x.ps.md", text, WrittenTest::sibling).map(Model::model).map(Json::json).fold(cause -> { throw new AssertionError(cause.message()); }, json -> json);
     }
 
     /// Without the text that an expression was read from, and without line numbers.
     private static String oneLine(String model) {
-        return model.replaceAll(SOURCE, "").replaceAll("x\\.md:\\d+", "").replaceAll("\\s+", " ").replaceAll("([\\[{]) | (?=[]}])", "$1");
+        return model.replaceAll(SOURCE, "").replaceAll("x\\.ps\\.md:\\d+", "").replaceAll("\\s+", " ").replaceAll("([\\[{]) | (?=[]}])", "$1");
     }
 
     private static Option<String> sibling(String name) {

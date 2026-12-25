@@ -126,7 +126,7 @@ record Command(Language language, Solver solver) {
         var path = Path.of(file);
 
         return text(path).flatMap(json -> Written.written(language,
-                                                          file.replaceFirst("\\.json$", "") + ".md",
+                                                          file.replaceFirst("\\.json$", "") + Language.ENDING,
                                                           json,
                                                           name -> text(path.resolveSibling(name)).option())
                                                  .mapError(cause -> Causes.cause(file + ": " + cause.message())))
