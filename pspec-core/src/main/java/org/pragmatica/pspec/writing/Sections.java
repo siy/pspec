@@ -372,8 +372,8 @@ record Sections(Fields model) {
                                            canFailWith(call),
                                            key("effect", text(call, "effect")),
                                            inverse(fields(call, "inverse"), name[0] + "."),
-                                           key("replaces", text(call, "replaces")),
-                                           key("restores", text(call, "restores")),
+                                           key("replaces", texts(call, "replaces")),
+                                           key("restores", texts(call, "restores")),
                                            key("at most once per", texts(call, "atMostOncePer")),
                                            driver(call),
                                            examples("#####", call))));

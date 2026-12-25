@@ -36,9 +36,13 @@ record Changes(List<Step> steps, Map<String, Call> calls) {
                     .filter(other -> replaces(other, step));
     }
 
+    /// Whether undoing `later` gives back all that it used up of what `step` gave.
     boolean restores(Step later, Step step) {
-        return inverse(later).filter(call -> !Collections.disjoint(call.restores(),
-                                                                   given(step)))
+        var usedUp = later.change().map(Call::replaces).or(Set.of());
+
+        return inverse(later).filter(call -> given(step).stream()
+                                                  .filter(usedUp::contains)
+                                                  .allMatch(call.restores()::contains))
                       .isPresent();
     }
 

@@ -131,7 +131,7 @@ def runs (size : Nat) (kind : Kind) (simple : Process → Process) : Gen (Option
   for i in List.range 3000 do
     -- there may be no such process of this size
     let some r ← once size kind (link && i < 2600) simple | continue
-    if r.plan.wellFormed r.through && r.plan.inner.all (fun s => s.step.replaces.length <= 1 && s.step.restores.length <= 1) then return some r
+    if r.plan.wellFormed r.through then return some r
   return none
 
 end TryRuns

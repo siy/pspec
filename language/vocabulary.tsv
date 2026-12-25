@@ -61,8 +61,8 @@ key	LeafKey	gives	Name
 key	LeafKey	can fail with	(KwNone / NameList)
 key	LeafKey	effect	(KwNone / KwChanges)
 key	LeafKey	inverse	Inverse
-key	LeafKey	replaces	Name
-key	LeafKey	restores	Name
+key	LeafKey	replaces	NameList
+key	LeafKey	restores	NameList
 key	LeafKey	at most once per	PathList
 key	LeafKey	driver	Name
 key	TransactionOf	of	PathList
