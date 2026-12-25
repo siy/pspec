@@ -63,6 +63,9 @@ unknown or misplaced section or key, a missing frontmatter key. Anything else is
 Sections stand in this order; one with nothing to say is left out. A use case always has steps, and a request that can have a
 problem always has `## On invalid input` with both of its keys.
 
+What comes in with the request stands under `## Input`: every field with its type, and whether it is required. A specification
+has one form of request, whoever sends it. `started by` is for people; no tool reads it.
+
 | `##` section | Items | Keys and forms |
 |---|---|---|
 | Trigger | attributes | `started by`, `gives`, `aspect: <Name> gives <Name>` |

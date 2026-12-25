@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -59,6 +60,17 @@ class CorpusTest {
     @MethodSource("refused")
     void read_refusesWithItsCodes_everyRefuseFile(Path file) throws IOException {
         assertThat(codes(read(file))).isEqualTo(expectedCodes(file));
+    }
+
+    /// Every tree in `examples.md` is the one of the specification that is linked below it.
+    @Test
+    void examples_showTheTreesAsTheyAre() throws IOException {
+        var shown = Pattern.compile("(?ms)^```\\n(.*?)^```\\n\\n\\[The specification]\\(corpus/(.*?)\\.md\\)").matcher(Files.readString(CORPUS.resolveSibling("examples.md"))).results().toList();
+
+        assertThat(shown).hasSize(4);
+        for (var tree : shown) {
+            assertThat(tree.group(1)).isEqualTo(Files.readString(CORPUS.resolve(tree.group(2) + ".tree")));
+        }
     }
 
     @ParameterizedTest

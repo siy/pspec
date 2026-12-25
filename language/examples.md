@@ -1,0 +1,112 @@
+# Examples
+
+A specification is written once and read many times. To read one, start with its tree, which `pspec tree` draws: what
+happens in which order, what can fail (✗), and what is undone then. Nobody writes that; it follows from what each call takes,
+gives and changes. The specification itself is where you look up a detail, or change one.
+
+## Start here
+
+### Lend a book
+
+Three steps, one after another. The guide [your first specification](first-specification.md) writes this one.
+
+```
+Lend a book
+├─ check the input: member, title  ✗ InvalidInput
+├─ hold copy                       ✗ NoCopyLeft
+├─ take deposit                    ✗ DepositDeclined
+│  └─ when it fails, undo hold copy
+├─ record loan  (cannot be undone)
+└─ result: loan
+```
+
+[The specification](corpus/lend-book.md)
+
+### Send a parcel
+
+Two steps at the same time, and one of them only when the sender left a note.
+
+```
+Send a parcel
+├─ check the input: address, note                 ✗ InvalidInput
+├─ at the same time:
+│  ├─ print label ─────────────────────────────┐  ✗ PrinterBroken
+│  └─ print card  (if driver note is present) ─┤  ✗ PrinterBroken
+│                                              └─ gives label, note card
+├─ call driver  (cannot be undone)                ✗ NoDriver
+└─ result: sent parcel
+```
+
+[The specification](corpus/send-parcel.md)
+
+### Rent a bike
+
+A price from a table, a deposit that is held first, and a step that cannot be undone.
+
+```
+Rent bike
+├─ check the input: member, dock    ✗ InvalidInput
+├─ find tier                        ✗ UnknownMember
+├─ price deposit  (basic: 50.00 EUR, gold: 0.00 EUR)
+├─ hold deposit                     ✗ DepositDeclined
+├─ unlock bike  (cannot be undone)  ✗ NoBikeAvailable
+│  └─ when it fails, undo hold deposit
+└─ result: rental
+```
+
+[The specification](corpus/rent-bike.md)
+
+### Buy a ticket
+
+A whole process: checks, a payment, an undo that can fail, and something else to try when a message cannot be sent.
+
+```
+Buy ticket
+├─ check the input: customer, event, section, row, number  ✗ InvalidInput
+├─ at the same time:
+│  ├─ check event selling ────────┐                        ✗ EventNotSelling
+│  └─ check customer eligibility ─┤                        ✗ CustomerIneligible
+│                                 └─ gives selling event, eligible customer
+├─ reserve seat                                            ✗ SeatUnavailable, SeatOutsideVenue
+│  └─ only if: event not started                           ✗ EventAlreadyStarted
+├─ authorize payment                                       ✗ PaymentDeclined, PaymentProviderUnavailable
+│  └─ when it fails, undo reserve seat
+├─ confirm seat                                            ✗ ConcurrentBooking
+│  └─ when it fails, undo in this order: authorize payment (may fail:
+│       VoidNotConfirmed), reserve seat
+├─ award loyalty                                           ✗ LoyaltyUnavailable
+│  └─ when it fails, undo in this order: confirm seat, authorize payment
+│       (may fail: VoidNotConfirmed), reserve seat
+├─ issue ticket  (cannot be undone)                        ✗ TicketNotIssued
+│  └─ when it fails, undo in this order: award loyalty, confirm seat,
+│       authorize payment (may fail: VoidNotConfirmed), reserve seat
+├─ notify customer  (cannot be undone)                     ✗ NotificationNotSent
+│  └─ if that fails, instead:
+│     └─ record notification retry  (cannot be undone)
+└─ result: purchase
+```
+
+[The specification](corpus/buy-ticket.md)
+
+## One thing at a time
+
+- [Lend a class set](corpus/lend-class-set.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
+- [Book a group](corpus/book-group.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
+- [Invite guests](corpus/invite-guests.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.
+- [Book a trip](corpus/book-trip.md) ([tree](corpus/book-trip.tree)): one step runs another specification, [take payment](corpus/take-payment.md), which [refund payment](corpus/refund-payment.md) undoes.
+- [Take a place](corpus/take-place.md) ([tree](corpus/take-place.tree)): a queue, two ways to a place, and an offer that may not be returned.
+- [Issue an invoice](corpus/issue-invoice.md) ([tree](corpus/issue-invoice.tree)): tax rules that change on a date, formulas, rounding and totals.
+- [Price a parcel](corpus/price-parcel.md) ([tree](corpus/price-parcel.tree)): a table with limits, where the limit itself counts.
+- [Transaction](corpus/transaction.md) ([tree](corpus/transaction.tree)): two calls that happen together or not at all.
+- [Order for pickup](corpus/chrono.md): dates, times, time zones and cut-offs.
+- [Charge a late fee](corpus/late-fee.md): days between two dates, and every way of rounding.
+
+## A large one
+
+[Reimburse an expense claim](corpus/reimburse-expense-claim.md) ([tree](corpus/reimburse-expense-claim.tree)) has currencies,
+limits, a manager's approval and a payout.
+
+## What is refused
+
+Each file `corpus/<name>.refuse.md` has one mistake. [refusals.tsv](corpus/refusals.tsv) says with which code `pspec check`
+answers. The other files test one form of the language each.
