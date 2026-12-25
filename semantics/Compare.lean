@@ -119,7 +119,7 @@ def nestedText (seed : Nat) (n : Nested) (outer inner : List Called) : String :=
 /-! ### For each -/
 
 /-- The step in the words of the text. -/
-def worded (c : PlannedCall) : Called := { c.call with step := TryRuns.withFacts (TryRuns.seenAs c.loop) c.call.step }
+def worded (c : PlannedCall) : Called := { c.call with step := TryRuns.withFacts (TryRuns.seenAs c.loops) c.call.step }
 
 /-- `blocks` has the steps of each `For each` together, in any order. -/
 def eachText (seed : Nat) (loops : List (Nat × Fact × Fact)) (p blocks : PlannedCalls) (around : Around := {}) : String :=
@@ -131,12 +131,12 @@ def eachText (seed : Nat) (loops : List (Nat × Fact × Fact)) (p blocks : Plann
   let items := loops.map fun (_, x, _) => x.name
   let asked := names around.asks ++ lists.filter (·.startsWith "P") ++ used.filter fun x => !(given ++ lists ++ items).contains x
   let headings := blocks.zipIdx.map fun (c, i) =>
-    let first := i == 0 || blocks[i - 1]?.map (·.loop) != some c.loop
-    let heading := match c.loop.bind fun l => loops.find? (·.1 == l.number) with
+    let first := i == 0 || blocks[i - 1]?.map (·.loops) != some c.loops
+    let heading := match c.loops.getLast?.bind fun l => loops.find? (·.1 == l.number) with
       | some (_, x, collected) => if first then s!"### For each {x.name} of {x.name}s, collected as {collected.name}s\n" else ""
       | none => ""
     let step := stepText (worded c).step
-    heading ++ (if c.loop.isSome then "#" else "")
+    heading ++ (if c.loops.isEmpty then "" else "#")
       ++ if some c.call.step.name == around.runner then step.replace s!"Store.do{number c.call.step}" "part-one" else step
   header s!"Case {seed}"
     ++ section_ "Input" ((["A", "B"] ++ asked).eraseDups.map (s!"fact: {·}"))
@@ -305,11 +305,10 @@ def differsEach (seed : Nat) (t : Plan) (told : List (Nat × Told)) : Try.Gen (N
   let mut checked := 0
   let can (n : Node) := (t[n.1]?).any (mayFail seed ·.step.name)
   for _ in List.range 6 do
-    let (one, two) := (← Try.below 4, ← Try.below 4)
-    let count := fun l => if l == 0 then one else two
+    let count ← TryEach.lengths
     let all := nodes t count
     let p := writtenOut t count
-    let node i := all[i]?.getD (0, 0)
+    let node i := all[i]?.getD (0, [])
     let w ← TryEach.world p
     for ended in ← TryEach.walk p w [] do
       let done := succeeded p w ended
@@ -322,7 +321,7 @@ def differsEach (seed : Nat) (t : Plan) (told : List (Nat × Told)) : Try.Gen (N
               let read := said.readEach t count (done.map node) (fun n => fails.any (node · == n))
               let right := (ending p done fails.contains).read.map fun (a, b) => (a.map node, b.map node)
               if read != right then
-                return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {one} and {two} items: told {repr said}, right is {repr right}")
+                return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {repr all}: told {repr said}, right is {repr right}")
   return (checked, none)
 
 /-- What `withWaits` wants to know. -/
@@ -356,8 +355,8 @@ structure Own where
   told : Told
   own : List Nat
 
-/-- As `Told.readEach`, for a step that fails for item `a`. -/
-def Own.readEach (o : Own) (a : Nat) (t : Plan) (count : Nat → Nat) (done : List Node) (fails : Node → Bool) : Option (List Node × List Node) :=
+/-- As `Told.readEach`, for a step that fails for item `a` of the runner. -/
+def Own.readEach (o : Own) (a : Items) (t : Plan) (count : Count) (done : List Node) (fails : Node → Bool) : Option (List Node × List Node) :=
   match o.told with
   | .recorded => none
   | .undo parts stops =>
@@ -365,22 +364,21 @@ def Own.readEach (o : Own) (a : Nat) (t : Plan) (count : Nat → Nat) (done : Li
     else
       let items := itemsOf t count
       let tried := (nodes t count).reverse.filter fun n =>
-        (!o.own.contains n.1 || n.2 == a) && parts.any fun r => r.step == n.1 && (t.views items n).all (r.holds t done fails ·)
+        (!o.own.contains n.1 || n.2.take a.length == a) && parts.any fun r => r.step == n.1 && (views items n).all (r.holds t done fails ·)
       some (tried.filter (!fails ·), tried.filter fails)
 
 /-- Opened for at most one item, and only failures of the steps in `inner`. -/
-def differsRuns (seed : Nat) (t : Plan) (list : Option Nat) (told : List (Nat × Own)) : Try.Gen (Nat × Option String) := do
+def differsRuns (seed : Nat) (t : Plan) (list : List Nat) (told : List (Nat × Own)) : Try.Gen (Nat × Option String) := do
   let mut checked := 0
   let can (n : Node) := (t[n.1]?).any (mayFail seed ·.step.name)
   for _ in List.range 8 do
-    let (one, two) := (← Try.below 4, ← Try.below 4)
-    let count := fun l => if l == 0 then one else two
+    let count ← TryEach.lengths
     let all := nodes t count
     let p := writtenOut t count
-    let node i := all[i]?.getD (0, 0)
-    let item := 1 + (← Try.below (max 1 ((list.map count).getD 1)))
+    let node i := all[i]?.getD (0, [])
+    let item ← list.mapM fun l => return 1 + (← Try.below (max 1 (count [] l)))
     let any ← TryEach.world p
-    let w : World := { any with answer := fun x => if x.name == "runner" then (if x.item == item then "opened" else "whole") else any.answer x }
+    let w : World := { any with answer := fun x => if x.name == "runner" then (if x.items == item then "opened" else "whole") else any.answer x }
     for ended in ← TryEach.walk p w [] do
       let done := succeeded p w ended
       let open_ := done.filter fun k => can (node k)
@@ -389,10 +387,10 @@ def differsRuns (seed : Nat) (t : Plan) (list : Option Nat) (told : List (Nat ×
           if let some (_, said) := told.find? (·.1 == (node k).1) then
             for fails in [[], ← TryEach.some? 2 open_, open_] do
               checked := checked + 1
-              let read := said.readEach (node k).2 t count (done.map node) (fun n => fails.any (node · == n))
+              let read := said.readEach ((node k).2.take list.length) t count (done.map node) (fun n => fails.any (node · == n))
               let right := (ending p done fails.contains).read.map fun (a, b) => (a.map node, b.map node)
               if read != right then
-                return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {one} and {two} items: told {repr said.told}, own {said.own}, right is {repr right}")
+                return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {repr all}: told {repr said.told}, own {said.own}, right is {repr right}")
   return (checked, none)
 
 def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
@@ -405,7 +403,7 @@ def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
     let outer := placed n.outer order (TryRuns.outerThrough r)
     let m : NestedPlan := { n with outer, runner := order.idxOf name, inner := placed n.inner inner (TryRuns.innerThrough r) }
     let opened := m.opened r.through
-    let whole := if m.loop.isSome then 1 else 0
+    let whole := if m.loops.isEmpty then 0 else 1
     let outside step := (List.range outer.length).find? fun i => at? outer.steps i (·.name == step)
     let within step := ((List.range m.inner.length).find? fun i => at? m.inner.steps i (·.name == step)).map (m.runner + whole + ·)
     let across (step : String) : Option Nat :=
@@ -428,7 +426,7 @@ def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
     else match ours, theirs with
       | some ours, some theirs =>
         if ours.any (!inOrder ·.2) || theirs.any (!inOrder ·.2.told) then .wrong s!"the undo is not told from the last step: {repr told}"
-        else match ((differsEach seed outer ours).run (mkStdGen seed)).1, ((differsRuns seed opened (Option.map Loop.list m.loop) theirs).run (mkStdGen seed)).1 with
+        else match ((differsEach seed outer ours).run (mkStdGen seed)).1, ((differsRuns seed opened m.lists theirs).run (mkStdGen seed)).1 with
           | (one, none), (two, none) => .same (one + two)
           | (_, some text), _ => .wrong s!"outside, {text}"
           | _, (_, some text) => .wrong s!"inside, {text}"
@@ -483,17 +481,17 @@ def make (kind : String) (seed : Nat) : Case :=
     | "transactions" => calls (TryTransactions.calls (3 + seed % 3) writable fun p => (p.commit "T").restores.length <= 1) -- `restores` takes one name
     | "each" => do
       let plain := do
-        let t ← TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)
+        let t ← if seed % 6 == 2 then TryEach.writtenPlan (4 + seed % 3) false (chain := true) else TryEach.writtenPlan (2 + seed % 5) (seed % 3 == 0)
         pure (t, TryEach.single t.plan)
       let (t, p) ← if seed % 3 == 1 then TryEach.writtenCalls (3 + seed % 4) else plain
-      let blocks := (p.map (·.loop)).eraseDups.flatMap fun l => if l.isSome then [p.filter (·.loop == l)] else (p.filter (·.loop.isNone)).map ([·])
+      let blocks := (p.map (·.loops)).eraseDups.flatMap fun l => if l.isEmpty then (p.filter (·.loops.isEmpty)).map ([·]) else [p.filter (·.loops == l)]
       let mixed ← (← Try.shuffle blocks).mapM Try.shuffle
       return { text := eachText seed t.loops p mixed.flatten, verdict := comparedEach seed p t.loops }
     | "runs" => do
-      let some r ← TryRuns.runs (2 + seed % 4) (seed % 2 == 0) writable | return { text := "", verdict := fun _ => .wrong "nothing to compare" }
+      let some r ← TryRuns.runs (2 + seed % 4) (if seed % 3 == 0 then .inLoop else if seed % 3 == 1 then .hasLoop else .both) writable | return { text := "", verdict := fun _ => .wrong "nothing to compare" }
       let mixed (p : Plan) : Try.Gen PlannedCalls := do
         let p := TryEach.single p
-        let blocks := (p.map (·.loop)).eraseDups.flatMap fun l => if l.isSome then [p.filter (·.loop == l)] else (p.filter (·.loop.isNone)).map ([·])
+        let blocks := (p.map (·.loops)).eraseDups.flatMap fun l => if l.isEmpty then (p.filter (·.loops.isEmpty)).map ([·]) else [p.filter (·.loops == l)]
         return (← (← Try.shuffle blocks).mapM Try.shuffle).flatten
       return { text := runsText seed r (← mixed r.plan.outer) (← mixed r.plan.inner), verdict := comparedRuns seed r }
     | "nested" => do

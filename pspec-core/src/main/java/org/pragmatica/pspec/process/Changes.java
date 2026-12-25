@@ -20,9 +20,10 @@ record Changes(List<Step> steps, Map<String, Call> calls) {
         return new Changes(steps, calls);
     }
 
-    /// When never both run, `later` uses up what another step gave.
+    /// When never both run, `later` uses up what another step gave. What a step gives itself comes too late for it to use up.
     boolean replaces(Step later, Step step) {
-        return ! later.isTogetherWith(step)
+        return later != step
+               && !later.isTogetherWith(step)
                && !later.excludes(step)
                && later.change()
                        .filter(call -> !Collections.disjoint(call.replaces(),

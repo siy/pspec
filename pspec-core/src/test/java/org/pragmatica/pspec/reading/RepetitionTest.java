@@ -74,6 +74,9 @@ class RepetitionTest {
         - inverse: cannot be undone
         """;
 
+    /// Every hold comes back when its seat is cancelled.
+    private static final String CONFIRM_ALL_RESTORING = CONFIRM_ALL.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n");
+
     /// Confirms one seat and prints its tag. The hold comes back when the confirmation is cancelled, which may fail.
     private static final String CONFIRM_ONE = CONFIRM_ALL.replace("# Confirm all", "# Confirm one")
                                                          .replace("- fact: SeatHolds\n", "- fact: SeatHold\n")
@@ -176,6 +179,113 @@ class RepetitionTest {
         assertThat(check(confirmingAll(HELD_AT_ONCE))).contains("PS120 step confirmSeats uses up the items of SeatHolds one after another");
     }
 
+    /// Each group holds its seats at once, and confirms them one by one in a specification of its own.
+    private static final String GROUPS = """
+        ---
+        ps: 1.0-pre.1
+        kind: use case
+        state: final
+        origin: authored
+        ---
+        # Book groups
+
+        ## Input
+        - fact: Groups
+
+        ## Output
+        - fact: Trips
+
+        ## Failures
+        - FlightFull
+        - SeatNotConfirmed
+        - NotPrinted
+
+        ## Facts
+        - Groups: list of Group
+        - Group: value text
+        - SeatHolds: list of SeatHold
+        - SeatHold: handle
+        - Seats: list of Seat
+        - Seat: record of number SeatNumber
+        - SeatNumber: value text
+        - Trips: list of Trip
+        - Trip: handle
+
+        ## Contract
+        ### Adapter Airline
+        #### holdAll
+        - takes: Group
+        - gives: SeatHolds
+        - can fail with: FlightFull
+        - effect: changes
+        - inverse: releaseAll
+        #### releaseAll
+        - takes: SeatHolds
+        - can fail with: none
+        - effect: changes
+        #### print
+        - takes: Seats
+        - gives: Trip
+        - can fail with: NotPrinted
+        - effect: none
+
+        ## Steps
+        ### For each Group of Groups, collected as Trips
+        #### holdSeats
+        - does: Airline.holdAll
+        #### confirmSeats
+        - does: confirm-all
+        #### printTrip
+        - does: Airline.print
+        """;
+
+    @Test
+    void read_refuses_whenEachItemHasAListWhoseItemsDoNotComeBack() {
+        assertThat(check(GROUPS)).contains("PS120 step confirmSeats uses up the items of SeatHolds one after another");
+        assertThat(check(GROUPS.replace("confirm-all", "confirm-all-restoring"))).isEmpty();
+    }
+
+    /// Of the group whose seat fails, the seats confirmed so far are cancelled one by one. Confirming all cannot be undone once it is
+    /// done, so for any other group that has come so far everything is left to a person.
+    @Test
+    void tree_undoesItemsOfItems() {
+        assertThat(tree(GROUPS.replace("confirm-all", "confirm-all-restoring")))
+            .contains("if confirm seats is already done, nothing is undone; otherwise undo for each group from the last (for each seat hold from the last (confirm seat of this group if done), hold seats if done)");
+    }
+
+    /// Without passengers no hold is used up, and then it does not matter that a seat cannot be given back.
+    @Test
+    void tree_saysThatItemsWereUsedUp_becauseAListMayBeEmpty() {
+        var seated = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
+                                          "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### seat\n- takes: Seats\n- gives: Plan\n- can fail with: SeatNotConfirmed\n- effect: changes\n- replaces: Seats\n- inverse: unseat\n"
+                                          + "#### unseat\n- takes: Plan\n- can fail with: PlanKept\n- effect: changes\n- restores: Seats\n")
+                                 .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Plan: handle\n")
+                                 .replace("### sendTickets\n- does", "### seatAll\n- does: Airline.seat\n\n### sendTickets\n- does")
+                                 .replace("- takes: TravellerId, Seats\n", "- takes: TravellerId, Plan\n");
+
+        assertThat(check(seated)).isEmpty();
+        assertThat(tree(seated)).contains("hold seats (not when confirm seat is done and undoing seat all fails)");
+    }
+
+    @Test
+    void read_refuses_whenAStepGivesWhatItUsesUp() {
+        assertThat(check(GROUP.replace("- takes: TravellerId, Seats\n- gives: TicketsSent\n", "- takes: TravellerId, SeatHolds\n- gives: SeatHolds\n- replaces: SeatHolds\n"))).contains("PS127").contains("gives SeatHolds, and so does");
+    }
+
+    /// The seats are held at once only for a flight that is not confirmed here.
+    @Test
+    void read_accepts_whenTheOneChangeAndTheItemsNeverMeet() {
+        var given = GROUP.replace("- FlightId: value text\n", "- FlightId: value text\n- Time: choice of now, later\n")
+                         .replace("## Input\n", "## Input\n- fact: Time\n")
+                         .replace("#### release\n", "#### holdAll\n- takes: FlightId, Passengers\n- gives: SeatHolds\n- can fail with: FlightFull\n- effect: changes\n- inverse: releaseAll\n#### releaseAll\n- takes: SeatHolds\n- can fail with: none\n- effect: changes\n"
+                                                     + "#### find\n- takes: FlightId, Passengers\n- gives: SeatHolds\n- can fail with: FlightFull\n- effect: none\n#### release\n")
+                         .replace("### For each Passenger of Passengers, collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n",
+                                  "### holdAll\n- does: Airline.holdAll\n- runs when: Time is later\n### findHolds\n- does: Airline.find\n- runs when: Time is now\n");
+        var confirmed = confirmingAll(given.replace("- needs: Payment\n", "")).replace("- does: confirm-all\n", "- does: confirm-all\n- runs when: Time is now\n");
+
+        assertThat(check(confirmed)).doesNotContain("PS120").contains("PS133");
+    }
+
     @Test
     void read_refuses_whenAStepUsesUpTheListWhoseItemsAreUsedUp() {
         var again = GROUP.replace("- takes: TravellerId, Seats\n", "- takes: TravellerId, Seats, SeatHolds\n- replaces: SeatHolds\n");
@@ -258,7 +368,7 @@ class RepetitionTest {
     }
 
     private static Option<String> sibling(String name) {
-        return Option.option(Map.of("confirm-all.md", CONFIRM_ALL, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
+        return Option.option(Map.of("confirm-all.md", CONFIRM_ALL, "confirm-all-restoring.md", CONFIRM_ALL_RESTORING, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
     }
 
     /// Without the name of the file and the line.

@@ -98,7 +98,7 @@ class CommandTest {
     }
 
     @Test
-    void run_saysWhatIsNotProved(@TempDir Path folder) throws IOException {
+    void run_accepts_whenAnItemRunsASpecificationWithItems(@TempDir Path folder) throws IOException {
         var contract = """
             - Opened: handle
 
@@ -114,7 +114,7 @@ class CommandTest {
         var town = Files.writeString(folder.resolve("open-town.md"), repeating("Open town", "list of Shop", "Shops", "Openeds", "open-street", "- Shop: value text\n- Opened: handle\n"));
 
         assertThat(COMMAND.run(List.of("check", street.toString())).out()).isEqualTo(street + ": valid\n");
-        assertThat(COMMAND.run(List.of("check", town.toString()))).isEqualTo(Command.Outcome.outcome(0, town + ": valid\n  not proved: step open runs for each item a specification that has a `For each` itself, directly or further inside; check by hand what is undone when it fails\n", ""));
+        assertThat(COMMAND.run(List.of("check", town.toString()))).isEqualTo(Command.Outcome.outcome(0, town + ": valid\n", ""));
     }
 
     @Test

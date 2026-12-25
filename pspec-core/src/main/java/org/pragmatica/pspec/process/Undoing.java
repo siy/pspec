@@ -62,7 +62,7 @@ record Undoing(Step failed,
 
     /// The same, and not only for each item: a list may have none.
     private boolean isDoneForSure(Step step, Step later) {
-        return isDoneBy(step, later) && repeatsOf(later).containsAll(repeatsOf(step));
+        return isDoneBy(step, later) && isForItemsOf(step, later);
     }
 
     private List<Repeat> repeatsOf(Step step) {
@@ -172,7 +172,9 @@ record Undoing(Step failed,
     private List<String> ofThis(List<Step> steps) {
         return steps.stream()
                     .filter(one -> steps.stream()
-                                        .noneMatch(other -> other != one && isDoneBy(one, other)))
+                                        .noneMatch(other -> other != one
+                                                            && isDoneBy(one, other)
+                                                            && isKnown(one, other, steps)))
                     .map(Undoing::whole)
                     .distinct()
                     .toList();
@@ -194,7 +196,8 @@ record Undoing(Step failed,
     /// Certainly replaced for good.
     private boolean isGone(Step step) {
         return removals(step).anyMatch(steps -> steps.stream()
-                                                     .allMatch(one -> hasRun(one, step)));
+                                                     .allMatch(one -> hasRun(one,
+                                                                             with(step, steps))));
     }
 
     /// What is certain, or follows from another step of the same removal, need not be said. Nor need a removal of which
@@ -209,20 +212,49 @@ record Undoing(Step failed,
     }
 
     private List<String> open(List<Step> steps, Step removed) {
+        var chain = with(removed, steps);
+
         return steps.stream()
-                    .filter(one -> !hasRun(one, removed)
+                    .filter(one -> !hasRun(one, chain)
                                    && steps.stream()
-                                           .noneMatch(other -> other != one && isDoneBy(one, other)))
+                                           .noneMatch(other -> other != one && goesWithoutSaying(one, other, chain)))
                     .map(Undoing::whole)
                     .distinct()
                     .toList();
     }
 
-    /// For the item that fails this may be certain, and still not for the others.
-    private boolean hasRun(Step one, Step removed) {
-        return isDoneBy(one, failed) && repeatsOf(one).stream()
-                                                 .filter(Repeat::own)
-                                                 .allMatch(repeatsOf(removed)::contains);
+    /// `chain` starts with the change in question, and each of the others uses up what the one before it gave. For the item that
+    /// fails `one` may be certain, and still not for the others.
+    private boolean hasRun(Step one, List<Step> chain) {
+        return isDoneBy(one, failed) && isKnown(one, chain.getFirst(), chain);
+    }
+
+    /// Whoever hears that `other` is done, when asking for the first of `chain`, knows that `one` is.
+    private boolean goesWithoutSaying(Step one, Step other, List<Step> chain) {
+        return (isDoneBy(one, failed) || isDoneBy(one, other)) && (isKnown(one, other, chain) || isKnown(one,
+                                                                                                         chain.getFirst(),
+                                                                                                         chain));
+    }
+
+    /// Whether there is an item for `one` whenever there is one for `other`. When a step between them takes or gives the list
+    /// as a whole, the list may have none.
+    private boolean isKnown(Step one, Step other, List<Step> chain) {
+        return isForItemsOf(one, other) || isOneByOne(one, other, chain);
+    }
+
+    private boolean isOneByOne(Step one, Step other, List<Step> chain) {
+        int first = Math.min(chain.indexOf(one), chain.indexOf(other));
+        int last = Math.max(chain.indexOf(one), chain.indexOf(other));
+
+        return repeatsOf(one).stream()
+                        .filter(Repeat::own)
+                        .allMatch(repeatsOf(other)::contains) && chain.subList(first, last + 1)
+                                                                      .stream()
+                                                                      .allMatch(step -> repeatsOf(step).size() >= repeatsOf(one).size());
+    }
+
+    private boolean isForItemsOf(Step one, Step other) {
+        return repeatsOf(other).containsAll(repeatsOf(one));
     }
 
     /// The ways in which this change goes out of place for good, each with the steps that must all have run: one that
@@ -242,20 +274,19 @@ record Undoing(Step failed,
         var gone = unlessDone(step);
 
         return returning(step).filter(steps -> mayFail(steps.getLast()))
-                        .map(this::way)
+                        .map(steps -> way(steps, step))
                         .filter(way -> gone.stream()
                                            .noneMatch(way::containsAll))
                         .distinct()
                         .toList();
     }
 
-    private List<String> way(List<Step> steps) {
+    private List<String> way(List<Step> steps, Step removed) {
         var last = steps.getLast();
+        var chain = with(removed, steps);
 
         return Stream.concat(steps.stream()
-                                  .filter(step -> step != last
-                                                  && !hasRun(step, last)
-                                                  && !isDoneBy(step, last))
+                                  .filter(step -> step != last && !goesWithoutSaying(step, last, chain))
                                   .map(Undoing::whole),
                              Stream.of(whole(last)))
                      .distinct()
