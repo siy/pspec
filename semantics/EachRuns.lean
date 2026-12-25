@@ -17,14 +17,14 @@ A step in a `For each` that runs a specification with a `For each` would need it
 
 namespace PS
 
-/-- `taken` has what goes in: the name that `inner` has for it, and the fact of `outer`. `given` has what comes out. A `For each` in
+/-- `taken` has what goes in: the name that `inner` has for it, and the fact of `outer`. `given` has what comes out, in the same way. A `For each` in
 `inner` that goes through a list of `outer` has the same number for the list. -/
 structure NestedPlan where
   outer : Plan
   runner : Nat
   inner : Plan
   taken : List (String × Fact)
-  given : List Fact
+  given : List (String × Fact)
 deriving Repr
 
 namespace NestedPlan
@@ -60,7 +60,7 @@ def insideStep (n : NestedPlan) (runner : Step) (i : Nat) (c : Planned) : Planne
       { name := s.name
         uses := s.uses.map n.named ++ n.feeders.map n.started
           ++ ((List.range n.inner.length).filter (before n.inner.steps · i)).map n.endOf
-        gives := s.gives.map n.named ++ n.given.filter (fun x => s.gives.any (·.name == x.name)) ++ [n.endOf i]
+        gives := s.gives.map n.named ++ (n.given.filter fun (name, _) => s.gives.any (·.name == name)).map (·.2) ++ [n.endOf i]
         replaces := s.replaces.map n.named
         effect := match s.effect with
           | .change facts => .change (facts.map n.named)
@@ -87,12 +87,17 @@ def opened (n : NestedPlan) (through : List (Nat × Fact) := []) : Plan :=
 
 def usedUpOnce (n : NestedPlan) : Bool :=
   (List.range n.outer.length).all fun j => j == n.runner || either n.outer.steps n.runner j
-    || !at? n.outer.steps j fun s => s.replaces.any fun x => n.given.contains x && n.inner.any (·.step.replaces.any (·.name == x.name))
+    || !at? n.outer.steps j fun s => s.replaces.any fun x => n.given.any fun (name, y) => y == x && n.inner.any (·.step.replaces.any (·.name == name))
 
 def wellFormed (n : NestedPlan) (through : List (Nat × Fact) := []) : Bool :=
   wellFormedPlan n.outer && wellFormedPlan n.inner && wellFormedPlan (n.opened through)
     && at? n.outer.steps n.runner (fun s => s.instead == none && s.fallback == none) && n.usedUpOnce
     && (n.loop.isNone || n.inner.all (·.loop.isNone))
+
+/-- As `Plan.losesNoItem`, also when a step inside fails: then only the steps inside can have used up some of the items. -/
+def losesNoItem (n : NestedPlan) (through : List (Nat × Fact) := []) : Bool :=
+  let first := n.runner + if n.loop.isSome then 1 else 0
+  n.outer.losesNoItem && n.inner.losesNoItem && (n.opened through).losesNoItem fun i => first ≤ i && i < first + n.inner.length
 
 end NestedPlan
 

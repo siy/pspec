@@ -422,9 +422,6 @@ theorem usesUp_iff {p : Process} {k i : Nat} :
   · rintro ⟨s, t, x, hs, ht, h1, h2, h3⟩
     exact ⟨s, t, hs, ht, by simp [meet_iff.mpr ⟨x, h1, h2⟩, h3]⟩
 
-/-- `k` gives the change of `i` back when it is undone. -/
-def givesBack (p : Process) (k i : Nat) : Bool := usesUp p k i && both? p k i fun s t => meet s.restores t.gives
-
 theorem usesUp_of_givesBack {p : Process} {k i : Nat} (h : givesBack p k i = true) : usesUp p k i = true := by
   unfold givesBack at h
   exact ((Bool.and_eq_true _ _).mp h).1

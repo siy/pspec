@@ -161,8 +161,11 @@ Each item has its own facts. So inside `For each`
 
 - `replaces` can only name the item, or what was given for it. A fact from outside belongs to all items, and the first one
   would leave nothing for the second;
-- the item can be used up only if the items were given one by one too, by another `For each`, or if the inverse `restores`
-  it. When one call gave the whole list, its change can only be undone as a whole;
+- the item can be used up only if the items were given one by one too, by another `For each`, or if it comes back: the inverse
+  `restores` it, and so does the inverse of whatever uses up what was given for it. When one call gave the whole list, its
+  change can only be undone as a whole, and the other items would stay behind. A step that cannot be undone may use up the
+  item, because then everything is left to a person;
+- the list may not come from a step that itself used up what another `For each` gave;
 - the calls of a transaction are all in the same `For each`, once for each item, or all outside;
 - no other `For each` can stand. A step can run a specification that has one.
 

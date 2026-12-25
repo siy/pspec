@@ -21,22 +21,12 @@ import org.pragmatica.pspec.process.Process;
 
 
 /// Another specification that a step runs. `call` is what it looks like from outside: it takes the facts it is given,
-/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares, and
-/// `oneByOne` the lists it is given whose items it uses up one after another. It can do without what is `optional`.
-record Opened(Call call,
-              Process process,
-              boolean draft,
-              Map<String, String> types,
-              Set<String> oneByOne,
-              Set<String> optional) {
+/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares. It can do
+/// without what is `optional`.
+record Opened(Call call, Process process, boolean draft, Map<String, String> types, Set<String> optional) {
     private static final Pattern FACT = Pattern.compile("\\b[A-Z]\\w*");
 
-    static Opened opened(String name,
-                         Draft draft,
-                         Process process,
-                         boolean isDraft,
-                         Map<String, String> types,
-                         Set<String> oneByOne) {
+    static Opened opened(String name, Draft draft, Process process, boolean isDraft, Map<String, String> types) {
         var steps = withItems(process.order()).toList();
         var changes = steps.stream().anyMatch(step -> step.change()
                                                           .isPresent());
@@ -54,7 +44,6 @@ record Opened(Call call,
                           process,
                           isDraft,
                           types,
-                          oneByOne,
                           draft.known().optional());
     }
 

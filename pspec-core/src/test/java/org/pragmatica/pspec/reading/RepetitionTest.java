@@ -107,6 +107,40 @@ class RepetitionTest {
         assertThat(tree(restoring)).contains("undo in this order: for each seat hold from the last (confirm seat if done), take payment (may fail: RefundRejected), hold seats");
     }
 
+    /// What is done for one item cannot be undone, so once it is done, everything is left to a person.
+    @Test
+    void read_allows_whenTheStepThatUsesUpTheItemCannotBeUndone() {
+        var forGood = HELD_AT_ONCE.replace("- inverse: cancel\n", "- inverse: cannot be undone\n").replace("#### cancel\n- takes: Seat\n- can fail with: none\n- effect: changes\n", "");
+
+        assertThat(check(forGood)).isEmpty();
+        assertThat(tree(forGood)).contains("when it fails, if confirm seat is already done, nothing is undone; otherwise undo in this order: take payment (may fail: RefundRejected), hold seats");
+    }
+
+    /// Printing takes the seat, so the first passenger's hold cannot come back when printing fails for the second one, and the
+    /// holds can only be released together.
+    private static final String PRINTED = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
+                                                               "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes\n")
+                                                      .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Tag: handle\n")
+                                                      .replace("- does: Airline.confirm\n- needs: Payment\n", "- does: Airline.confirm\n- needs: Payment\n\n#### printTag\n- does: Airline.print\n");
+
+    @Test
+    void read_refuses_whenALaterStepTakesAwayWhatWouldBringTheItemBack() {
+        assertThat(check(PRINTED)).isEqualTo("PS120 step confirmSeat uses up the items of SeatHolds one after another, and the change that gave them can only be undone as a whole; "
+                                             + "but step printTag uses up what it gives in turn, and then the item cannot come back; let the inverse of that restore it");
+        assertThat(check(PRINTED.replace("- takes: Tag\n- can fail with: none\n- effect: changes\n", "- takes: Tag\n- can fail with: none\n- effect: changes\n- restores: Seat\n"))).isEmpty();
+    }
+
+    @Test
+    void read_refuses_whenItemsBecameThoseOfAnotherListOnTheWay() {
+        var merged = GROUP.replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Places: list of Place\n- Place: handle\n")
+                          .replace("#### confirm\n- takes: SeatHold\n", "#### merge\n- takes: SeatHolds\n- gives: Places\n- can fail with: FlightFull\n- effect: changes\n- inverse: split\n- replaces: SeatHolds\n#### split\n- takes: Places\n- can fail with: none\n- effect: changes\n- restores: SeatHolds\n#### confirm\n- takes: Place\n")
+                          .replace("- inverse: cancel\n- replaces: SeatHold\n", "- inverse: cancel\n- replaces: Place\n")
+                          .replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: Place\n")
+                          .replace("### For each SeatHold of SeatHolds", "### mergeHolds\n- does: Airline.merge\n\n### For each Place of Places");
+
+        assertThat(check(merged)).startsWith("PS120 step mergeHolds uses up what a `For each` gave, and step confirmSeat uses up the items of what it gives one after another");
+    }
+
     @Test
     void read_refuses_whenARuleMayHaveLeftOutSomeItems() {
         var chosen = GROUP.replace("- Seats: list of Seat\n", "- Seats: list of Seat\n- GoodHolds: list of SeatHold\n")

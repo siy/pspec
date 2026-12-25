@@ -1,16 +1,12 @@
 package org.pragmatica.pspec.process;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Call;
-import org.pragmatica.pspec.model.Inverse;
 import org.pragmatica.pspec.model.Step;
 
 
@@ -136,16 +132,6 @@ record Undoing(Step failed,
     private boolean isLastOfTransaction(Step step) {
         return step.transaction()
                    .isEmpty() || together(step).getLast() == step;
-    }
-
-    private List<Step> together(Step step) {
-        return step.transaction()
-                   .isEmpty()
-               ? List.of(step)
-               : possible.stream()
-                         .filter(other -> other.transaction()
-                                               .equals(step.transaction()))
-                         .toList();
     }
 
     private Undo.Reversal reversal(Step step) {
@@ -291,41 +277,23 @@ record Undoing(Step failed,
                      .toList();
     }
 
-    /// A transaction is undone as one, so it matters to all of it when something of it is used up. When never both run,
-    /// `later` uses up what another step gave.
-    private boolean replaces(Step later, Step step) {
-        return ! later.isTogetherWith(step)
-               && !later.excludes(step)
-               && later.change()
-                       .filter(call -> !Collections.disjoint(call.replaces(),
-                                                             given(step)))
-                       .isPresent();
+    private Changes changes() {
+        return Changes.changes(possible, calls);
     }
 
-    private Set<String> given(Step step) {
-        return together(step).stream()
-                       .flatMap(one -> one.gives()
-                                          .stream())
-                       .collect(Collectors.toSet());
+    private boolean replaces(Step later, Step step) {
+        return changes().replaces(later, step);
     }
 
     private boolean restores(Step later, Step step) {
-        return inverse(later).filter(call -> !Collections.disjoint(call.restores(),
-                                                                   given(step)))
-                      .isPresent();
+        return changes().restores(later, step);
     }
 
     private Option<Call> inverse(Step step) {
-        return step.call()
-                   .flatMap(call -> inverseName(call.inverse()))
-                   .flatMap(name -> Option.option(calls.get(name)));
+        return changes().inverse(step);
     }
 
-    private static Option<String> inverseName(Inverse inverse) {
-        return switch (inverse) {
-            case Inverse.By(String name) -> Option.some(name);
-            case Inverse.OfTransaction(_, String name) -> Option.some(name);
-            case Inverse.Absent _ -> Option.none();
-        };
+    private List<Step> together(Step step) {
+        return changes().together(step);
     }
 }

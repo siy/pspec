@@ -15,14 +15,18 @@ def oneIn (n : Nat) : Gen Bool := return (← below n) == 0
 def some? (n : Nat) (all : List α) : Gen (List α) := all.filterM fun _ => oneIn n
 
 /-- The steps before `i` may be used; nearly all rules are kept, and what is not is thrown away. -/
-def planned (i : Nat) (loop : Option Loop) (earlier : Plan) : Gen Planned := do
+def planned (i : Nat) (loop : Option Loop) (earlier : Plan) (lists : List Nat := []) : Gen Planned := do
   let list := loop.map (·.list)
   let last := earlier.getLast?.filter (·.loop == loop)
   let fallback := last.isSome && (← oneIn 4)
   let same := (← oneIn 4) || fallback && !(← oneIn 4)
+  -- A step outside may give a whole list.
+  let whole := loop.isNone && (← oneIn 2)
+  let any ← below lists.length
+  let new : Fact := { name := s!"F{i}", list := if whole then lists[any]? else list }
   let gives := match last with
-    | some s => if same then s.step.gives else [{ name := s!"F{i}", list }]
-    | none => [{ name := s!"F{i}", list }]
+    | some s => if same then s.step.gives else [new]
+    | none => [new]
   let density ← below 4
   let mut uses := []
   for x in (earlier.flatMap (·.step.gives)).eraseDups do
@@ -47,7 +51,7 @@ def once (size : Nat) : Gen Plan := do
     if i == 0 || (← oneIn 3) then
       let list ← below 2
       loop := if ← oneIn 3 then none else some ⟨list, i⟩
-    let this ← planned i loop plan
+    let this ← planned i loop plan (lists := [0, 1])
     if let some tag := this.step.fallback then
       plan := plan.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
     plan := plan ++ [this]
@@ -74,8 +78,8 @@ def world (p : Process) : Gen World := do
 
 /-! ## Plans that can be written as a specification
 
-Each list is gone through once: one that comes in, or what another `For each` collected. Such a list has its items one for one, so
-here it is the same list. Outside a `For each` only what it collects can be seen. -/
+Each list is gone through once: one that comes in, one that a step gives as a whole, or what another `For each` collected. Such a list has its items one for one, so
+here the last is the same list. Outside a `For each` only what it collects can be seen. -/
 
 /-- A plan, and for each `For each`, by its number, what it goes through and what it collects. -/
 structure Written where
@@ -100,10 +104,11 @@ def written (size : Nat) : Gen Written := do
     let loop : Option Loop := if ← oneIn 3 then none else item.bind fun x => x.list.map (⟨·, start⟩)
     let item := if loop.isSome then item else none
     -- Of the same list, only the item can be seen.
-    let seen := outside.filter fun s => s.loop.isNone || loop.isNone || s.loop.map (·.list) != loop.map (·.list) || s.step.gives.any (item == some ·)
+    let isOther (s : Planned) := loop.isNone || s.step.gives.all fun x => x.list != loop.map (·.list) || item == some x
+    let seen := outside.filter fun s => if s.loop.isNone then isOther s else loop.isNone || s.loop.map (·.list) != loop.map (·.list) || s.step.gives.any (item == some ·)
     let mut steps : Plan := []
     for i in List.range (min many (size - start)) do
-      let this := asking item (← planned (start + i) loop (seen ++ steps))
+      let this := asking item (← planned (start + i) loop (seen ++ steps) (lists := [2 + start + i]))
       let this := if i == 0 then { this with step := { this.step with fallback := none } } else this
       let took ← oneIn 2
       let this := match item with
@@ -113,6 +118,7 @@ def written (size : Nat) : Gen Written := do
         steps := steps.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
       steps := steps ++ [this]
     all := { all with plan := all.plan ++ steps }
+    if loop.isNone then open_ := open_ ++ (steps.flatMap (·.step.gives.filter (·.list.isSome))).eraseDups
     if let some x := item then
       let given := steps.flatMap (·.step.gives)
       let some collected := given[← below given.length]? | continue

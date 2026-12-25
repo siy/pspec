@@ -57,6 +57,8 @@ def once (size : Nat) (within : Bool) (simple : Process → Process) : Gen (Opti
   let steps := steps.map (withFacts own)
   let inside := inside.map fun (number, x, collected) => (number, own x, own collected)
   let some n ← TryNested.nest worded steps at_ (fun i => (inner.plan.loop i).isNone) | return none
+  -- What the runner gives has its name now, and no `For each` can go through it.
+  if inside.any fun (_, x, _) => !x.name.startsWith "P" && !n.inner.any (·.gives.contains x) then return none
   let incoming := (inside.map (·.2.1)).filter (·.name.startsWith "P")
   let changes := n.inner.any (·.changes)
   let r := c.step
@@ -69,7 +71,7 @@ def once (size : Nat) (within : Bool) (simple : Process → Process) : Gen (Opti
         (inside.map fun (number, x, _) => (number, x))
       taken := (r.uses.map fun x => ((seenAs c.loop x).name, x)) ++ incoming.flatMap (fun x => [(x.name, x), (x.name ++ "s", x)])
         ++ [("A", { name := "A" }), ("B", { name := "B" })]
-      given := r.gives }
+      given := r.gives.map fun x => ((seenAs c.loop x).name, x) }
   return some { plan, loops := t.loops, inside }
 
 def runs (size : Nat) (within : Bool) (simple : Process → Process) : Gen (Option Runs) := do
