@@ -267,6 +267,56 @@ class RepetitionTest {
         assertThat(tree(seated)).contains("hold seats (not when confirm seat is done and undoing seat all fails)");
     }
 
+    /// Checks a tag, which can fail.
+    private static final String CHECK_TAG = """
+        ---
+        ps: 1.0-pre.1
+        kind: use case
+        state: final
+        origin: authored
+        ---
+        # Check tag
+
+        ## Input
+        - fact: Tag
+
+        ## Output
+        - fact: Checked
+
+        ## Failures
+        - TagUnreadable
+
+        ## Facts
+        - Tag: handle
+        - Checked: handle
+
+        ## Contract
+        ### Adapter Desk
+        #### check
+        - takes: Tag
+        - gives: Checked
+        - can fail with: TagUnreadable
+        - effect: none
+
+        ## Steps
+        ### check
+        - does: Desk.check
+        """;
+
+    /// When the tag of one passenger cannot be read, the hold and the seat were certainly used up for that one, and each of the two
+    /// follows from the other. One of them must still be said, because it is not certain for the others.
+    @Test
+    void tree_saysOneOfTwo_whenEachFollowsFromTheOther() {
+        var tagged = GROUP.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
+                                   "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes\n")
+                          .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Tag: handle\n- Checked: handle\n")
+                          .replace("- TicketsNotSent\n", "- TicketsNotSent\n- TagUnreadable\n")
+                          .replace("- does: Airline.confirm\n- needs: Payment\n", "- does: Airline.confirm\n- needs: Payment\n\n#### printTag\n- does: Airline.print\n\n#### checkTag\n- does: check-tag\n");
+
+        assertThat(check(tagged)).isEmpty();
+        assertThat(tree(tagged)).doesNotContain("unless are").contains("✗ TagUnreadable").containsPattern("TagUnreadable when it fails, undo in this order: [^✗]*hold seat unless print tag is done");
+    }
+
     @Test
     void read_refuses_whenAStepGivesWhatItUsesUp() {
         assertThat(check(GROUP.replace("- takes: TravellerId, Seats\n- gives: TicketsSent\n", "- takes: TravellerId, SeatHolds\n- gives: SeatHolds\n- replaces: SeatHolds\n"))).contains("PS207 step sendTickets uses SeatHolds, which it gives itself");
@@ -369,7 +419,7 @@ class RepetitionTest {
     }
 
     private static Option<String> sibling(String name) {
-        return Option.option(Map.of("confirm-all.md", CONFIRM_ALL, "confirm-all-restoring.md", CONFIRM_ALL_RESTORING, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
+        return Option.option(Map.of("check-tag.md", CHECK_TAG, "confirm-all.md", CONFIRM_ALL, "confirm-all-restoring.md", CONFIRM_ALL_RESTORING, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
     }
 
     /// Without the name of the file and the line.
