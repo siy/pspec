@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Call;
@@ -27,6 +28,11 @@ record Changes(List<Step> steps, Map<String, Call> calls) {
                        .filter(call -> !Collections.disjoint(call.replaces(),
                                                              given(step)))
                        .isPresent();
+    }
+
+    Stream<Step> users(Step step) {
+        return steps.stream()
+                    .filter(other -> replaces(other, step));
     }
 
     boolean restores(Step later, Step step) {

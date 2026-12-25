@@ -12,6 +12,7 @@ import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.OneByOne;
 import org.pragmatica.pspec.process.Order;
 import org.pragmatica.pspec.process.Placed;
+import org.pragmatica.pspec.process.WorkedOut;
 import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
@@ -35,7 +36,11 @@ record Repetitions(String file, Draft draft, Order order, Map<String, Call> call
 
     // ---- what is used up
     private Stream<Refusal> oneByOne() {
-        return OneByOne.found(order, calls).map(found -> refusal(Fault.USED_UP_IN_PARTS, found.placed(), found.text()));
+        return Stream.concat(OneByOne.found(order, calls),
+                             WorkedOut.found(order, calls))
+                     .map(found -> refusal(Fault.USED_UP_IN_PARTS,
+                                           found.placed(),
+                                           found.text()));
     }
 
     /// The first item would leave nothing for the second.

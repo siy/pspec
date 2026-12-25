@@ -7,7 +7,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
-import org.pragmatica.pspec.model.Action;
 import org.pragmatica.pspec.model.Call;
 import org.pragmatica.pspec.model.Step;
 
@@ -104,40 +103,24 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
 
     /// The steps after which this change cannot be undone, and so what it used up is gone for good.
     private Stream<String> takesAway(Step step) {
-        return users(step).filter(other -> !other.isIrreversible() && isNew(other))
-                    .flatMap(other -> changes.restores(other, step)
-                                      ? takesAway(other)
-                                      : Stream.of(shown(other.name())))
-                    .distinct();
+        return changes.users(step)
+                      .filter(other -> !other.isIrreversible() && isNew(other))
+                      .flatMap(other -> changes.restores(other, step)
+                                        ? takesAway(other)
+                                        : Stream.of(shown(other.name())))
+                      .distinct();
     }
 
     private boolean isGivenAsOne(String list, Step user) {
-        return givers(list, user).anyMatch(step -> !isRepeated(step)
-                                                   && switch (step.action()) {
-            case Action.Calls _, Action.Runs _ -> step.change().isPresent() && !step.isIrreversible();
-            case Action.Applies(var rule) -> rule.uses().stream().anyMatch(fact -> isChanged(fact, user));
-            case Action.ForEach _ -> false;
-        });
-    }
-
-    /// A rule may leave out some of the items, so it is not known which of the changes behind it are used up.
-    private boolean isChanged(String fact, Step user) {
-        return givers(fact, user).anyMatch(step -> switch (step.action()) {
-            case Action.Calls _, Action.Runs _ -> step.change().isPresent();
-            case Action.Applies(var rule) -> rule.uses().stream().anyMatch(other -> isChanged(other, user));
-            case Action.ForEach each -> each.steps().steps().stream().anyMatch(inner -> inner.change()
-                                                                                             .isPresent());
-        });
-    }
-
-    private Stream<Step> givers(String fact, Step user) {
         return scope.order()
                     .steps()
                     .stream()
-                    .filter(step -> step != user
+                    .filter(step -> !isRepeated(step)
                                     && !user.excludes(step)
                                     && step.gives()
-                                           .contains(fact));
+                                           .contains(list))
+                    .anyMatch(step -> step.change()
+                                          .isPresent() && !step.isIrreversible());
     }
 
     // ---- items of one list that became those of another
@@ -156,16 +139,10 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
     }
 
     private Stream<Step> repeatedAfter(Step step) {
-        return users(step).flatMap(user -> isRepeated(user)
-                                           ? Stream.of(user)
-                                           : repeatedAfter(user));
-    }
-
-    private Stream<Step> users(Step step) {
-        return scope.order()
-                    .steps()
-                    .stream()
-                    .filter(other -> changes.replaces(other, step));
+        return changes.users(step)
+                      .flatMap(user -> isRepeated(user)
+                                       ? Stream.of(user)
+                                       : repeatedAfter(user));
     }
 
     private boolean isNew(Step step) {

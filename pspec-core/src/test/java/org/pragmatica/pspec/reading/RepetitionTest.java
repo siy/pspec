@@ -147,7 +147,12 @@ class RepetitionTest {
                           .replace("## Contract\n", "## Rules\n\n### Choice\n- kind: formulas\n- from: nobody\n- GoodHolds: `SeatHolds`, exact\n\n## Contract\n")
                           .replace("### For each SeatHold of SeatHolds", "### choose\n- does: Choice\n\n### For each SeatHold of GoodHolds");
 
-        assertThat(check(chosen)).contains("PS120 step confirmSeat uses up the items of GoodHolds");
+        assertThat(check(chosen)).contains("PS120 step confirmSeat uses up GoodHolds, which a rule works out from what a change gave");
+
+        var restoring = chosen.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n");
+
+        assertThat(check(restoring)).isEmpty();
+        assertThat(check(restoring.replace("- takes: Seat\n- can fail with: none\n", "- takes: Seat\n- can fail with: SeatKept\n"))).contains("PS120 step confirmSeat uses up GoodHolds");
     }
 
     @Test

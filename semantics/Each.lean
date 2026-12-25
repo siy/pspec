@@ -168,18 +168,18 @@ def Plan.mixesNoItems (t : Plan) : Bool :=
     !usesUp t.steps j i || !t.inLoop i || t.inLoop j || t.staysOutside t.length j
 
 /-- What uses up the change of `i` gives it back, and so does what uses that one up, and so on. Of these, only the steps in `among`
-matter. -/
-def comesBack (p : Process) (among : Nat → Bool) : Nat → Nat → Bool
+matter, and undoing one that is not `sure` can fail. -/
+def comesBack (p : Process) (among : Nat → Bool) (sure : Nat → Bool := fun _ => true) : Nat → Nat → Bool
   | 0, _ => true
   | n + 1, i => (List.range p.length).all fun j => !(among j && usesUp p j i) || at? p j (·.isForGood)
-      || givesBack p j i && comesBack p among n j
+      || givesBack p j i && sure j && comesBack p among sure n j
 
 /-- Of one change that gave a whole list, the items can be used up one by one. Each must come back, because the change can only be
 undone as a whole, and otherwise the other items would stay behind; what cannot be undone at all is for a person anyway. -/
 def Plan.losesNoItem (t : Plan) (among : Nat → Bool := fun _ => true) : Bool :=
   (List.range t.length).all fun i => (List.range t.length).all fun j =>
     !(among j && usesUp t.steps j i) || t.inLoop i || !t.inLoop j || !at? t.steps i (·.changes) || at? t.steps i (·.isForGood)
-      || at? t.steps j (·.isForGood) || givesBack t.steps j i && comesBack t.steps among t.length j
+      || at? t.steps j (·.isForGood) || givesBack t.steps j i && comesBack t.steps among (fun _ => true) t.length j
 
 /-- The steps alone are well-formed; those of a `For each` stand together, and who waits for one of them waits for all of them, for
 every item, also when the list has none. A fallback stands in the same `For each`. -/
