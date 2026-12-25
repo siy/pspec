@@ -113,6 +113,10 @@ one that has `runs when: as fallback`; the failure then goes no further. What is
 So when that step runs another specification, a failure in there must leave nothing behind: no change that cannot be undone,
 and nothing used up that its undo does not surely bring back.
 
+**Two good endings** need the same. When there is no place, somebody goes on the waiting list, and that is no failure of the process.
+The step that holds the place says `if it fails: try joinWaitingList`, and every step that is only for those with a place says
+`runs when: PlaceHold is present`.
+
 **A fallback stands in for one step.** Some step must try it, or it never runs. Two steps can share a fallback only when never
 both run: otherwise both could fail, and it would have to run twice.
 
@@ -147,7 +151,8 @@ what it `replaces`, and its inverse has an effect and restores only what the cal
 
 **No fact is given twice in one run, and no change is used up twice.** Two steps may give the same fact, or use up the same
 one, only when never both run: their conditions exclude each other, or one is the fallback of the other. `Source is queue and
-Kind is new` excludes `Source is open`: one part that cannot hold with the other is enough. A fallback runs only where the step
+Kind is new` excludes `Source is open`: one part that cannot hold with the other is enough. It must be the same fact: that
+`Loan is present` and `Refusal is present` never meet is not seen, but `Loan is present` and `Loan is missing` is. A fallback runs only where the step
 that tries it was to run.
 
 **What a step uses is there whenever the step runs**, and what the output uses is always there, unless it says
@@ -170,6 +175,8 @@ itself is always there.
 When a step fails for one item, the process fails, and what was done for every other item is undone too. One change that
 cannot be undone, for any item, and nothing more is undone. A step that uses up the item takes only that item out of place:
 in [book a group](corpus/book-group.md) a seat that was confirmed is cancelled, and one that was only held is released.
+
+A step inside it can run for some items only, by its `runs when`; then the collected list has fewer items.
 
 Each item has its own facts. So inside `For each`
 
@@ -204,7 +211,7 @@ Some step must, or it would never refuse anything: every step that must not run 
 and calls are tested against it. An invariant is named after what must hold (`TotalsAddUp`).
 
 **Expressions** are in backticks: `count of`, `sum of`, `min of`, `max of`, `any of`, `all of`, `min(a, b)`, `max(a, b)`,
-`position of X`, `X where f is over v`, numbers with a unit (`0.00 EUR`), text in double quotes.
+`position of X`, `X where f is over v` (no other comparison stands there), numbers with a unit (`0.00 EUR`), text in double quotes.
 
 An expression must fit together. Amounts are added and compared only in one currency, and with other amounts: `Deposit >= 0.00
 EUR`, not `Deposit >= 0`. An amount times a number or a rate is an amount; divided by an amount, it is a number. A number or an
@@ -233,7 +240,8 @@ that rounds a rate or a duration, or one that adds months or years to a point in
 
 **Conditions** (`runs when`, `when`, `must hold`): an expression, or `X is [not] a [or b ...]`, `X is present`,
 `X is missing`, joined by `and`. **Scopes** (`for`): `the process`, `each <Item> of <List>`,
-`<List> [in place] grouped by <field>, ...`.
+`<List> [in place] grouped by <field>, ...`. The field is written with the list,
+`RefundLines.article`; for a list that comes in with the request also with its item, `ReturnedItem.article`.
 
 **Rounding** is always stated: `exact`, or `rounded` with `half up`, `half even`, `up` or `down`, then `to <n>`
 (`rounded half up to 0.01`). `half up` and `up` round away from zero, `down` towards zero.

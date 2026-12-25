@@ -232,7 +232,7 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                        "gives " + fact
                                                       + ", and so does step " + other.name()
                                                       + "; both can run, so which one counts? "
-                                                      + "Give them conditions that exclude each other")),
+                                                      + "Let both ask the same fact for different answers, such as `X is present` and `X is missing`")),
                              used.stream()
                                  .map(fact -> refusal(Fault.USED_UP_TWICE,
                                                       step,
