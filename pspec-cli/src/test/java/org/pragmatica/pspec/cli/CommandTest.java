@@ -55,7 +55,7 @@ class CommandTest {
     void run_tellsSameFromDifferentFromRefused_whenComparing() {
         assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "rent-bike.md"))).isEqualTo(Command.Outcome.outcome(0, "", ""));
         assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "rent-bike-unordered.md")).exit()).isEqualTo(1);
-        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "no-origin.refuse.md")).exit()).isEqualTo(2);
+        assertThat(COMMAND.run(List.of("diff", CORPUS + "rent-bike.md", CORPUS + "no-origin.refuse.md"))).isEqualTo(Command.Outcome.outcome(2, "", CORPUS + "no-origin.refuse.md:1: PS003 the frontmatter has no 'origin'\n"));
     }
 
     @Test

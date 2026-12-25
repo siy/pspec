@@ -21,15 +21,21 @@ from what each step takes, gives and changes:
     ├─ authorize payment                                       ✗ PaymentDeclined, PaymentProviderUnavailable
     │  └─ when it fails, undo reserve seat
 
-`pspec diff` also shows what follows from a change. Here somebody took one line out of
-[rent a bike](language/corpus/rent-bike.md), the one that says that unlocking the bike needs the deposit hold. The bike can now leave first:
+An order that nobody thought of is refused where it does harm. Here somebody took one line out of
+[rent a bike](language/corpus/rent-bike.md), the one that says that unlocking the bike needs the deposit hold:
 
-    steps / unlockBike / needs
-      - DepositHold
-    derived / steps / unlockBike / after
-      - findTier
-      - priceDeposit
-      - holdDeposit
+    rent-bike.md:120: PS137 step unlockBike cannot be undone, and may be done before it is known whether step
+        holdDeposit fails; let it wait with `- needs: DepositHold`
+
+`pspec diff` shows what follows from a change. Without `- needs: CopyHold` in [lend a book](language/corpus/lend-book.md)
+the deposit no longer waits for the copy:
+
+    steps / takeDeposit / needs
+      - CopyHold
+    derived / steps / holdCopy / whenTheProcessFailsHere / undo
+      + takeDeposit onlyIfDone
+    derived / steps / takeDeposit / after
+      - holdCopy
     (and more)
 
 A line that is almost right is refused, with what to write instead:

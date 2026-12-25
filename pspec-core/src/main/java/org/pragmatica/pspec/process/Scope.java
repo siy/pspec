@@ -54,6 +54,27 @@ public record Scope(Order order,
                    .or(Undo.Fixed.NOTHING_TO_UNDO);
     }
 
+    /// The steps that cannot be undone and may be done when `step` fails, although they could have waited for it. Inside a
+    /// `For each` a step may be done for one item when another one fails. If it must come first for each item, nothing helps.
+    public List<String> tooEarly(Step step) {
+        return find(step).stream()
+                   .flatMap(failed -> Undo.tooEarly(failed, order)
+                                          .stream()
+                                          .filter(early -> !comesFirstForItsItem(early, failed)))
+                   .map(early -> early.name()
+                                      .split(MARK, 2) [0]
+                                      .split(OF, 2) [0])
+                   .distinct()
+                   .toList();
+    }
+
+    private boolean comesFirstForItsItem(Step early, Step failed) {
+        return order.steps()
+                    .stream()
+                    .anyMatch(mine -> mine.name()
+                                          .startsWith(early.name() + MARK) && order.isBefore(mine, failed));
+    }
+
     /// The scope of the steps inside `step`, which runs `process`.
     public Scope inside(Step step, Process process) {
         return step.instead()

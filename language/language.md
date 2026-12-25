@@ -171,6 +171,13 @@ itself is always there.
 
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 
+**So a step that cannot be undone waits for every step that can still fail.** Otherwise the bike is gone when the deposit is
+declined, only because nobody said which comes first; [this](corpus/too-early.refuse.md) is refused. The step says `needs`
+and names what the other one gives. If that is given only under a condition, its call takes it and says `can do without`. Inside
+`For each`, one item is done when another one fails, so what cannot be undone stands in a `For each` of its own, after the
+first. It is not refused where waiting does not help: when the other step needs what this one gives, or when both can fail and
+neither can be undone.
+
 **`For each` counts once for every item**, in the order of the list, so what was done for the last item is undone first.
 When a step fails for one item, the process fails, and what was done for every other item is undone too. One change that
 cannot be undone, for any item, and nothing more is undone. A step that uses up the item takes only that item out of place:

@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.pragmatica.lang.Cause;
 import org.pragmatica.lang.Option;
 import org.pragmatica.lang.Result;
+import org.pragmatica.pspec.model.Spec;
+import org.pragmatica.pspec.refusal.Fault;
+import org.pragmatica.pspec.refusal.Refused;
 import org.pragmatica.pspec.tree.Tree;
 
 import java.io.IOException;
@@ -456,13 +459,19 @@ class RepetitionTest {
         return Option.option(Map.of("check-tag.md", CHECK_TAG, "confirm-all.md", CONFIRM_ALL, "confirm-all-restoring.md", CONFIRM_ALL_RESTORING, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
     }
 
-    /// Without the name of the file and the line.
+    /// Without the name of the file and the line. Each case is read as a draft, which may also do too early what cannot be
+    /// undone (PS137): what is undone then must be right too.
     private static String check(String text) {
-        return LANGUAGE.read("group.md", text, RepetitionTest::sibling).fold(Cause::message, _ -> "").replaceAll("(?m)^group.md:\\d+: ", "");
+        return read(text).fold(Cause::message, spec -> Refused.refused(spec.questions().stream().filter(question -> question.fault() != Fault.TOO_EARLY).toList()).message())
+                         .replaceAll("(?m)^group.md:\\d+: ", "");
+    }
+
+    private static Result<Spec> read(String text) {
+        return LANGUAGE.read("group.md", text.replace("state: final", "state: draft"), RepetitionTest::sibling);
     }
 
     /// Without the lines that draw it.
     private static String tree(String text) {
-        return LANGUAGE.read("group.md", text, RepetitionTest::sibling).flatMap(Tree::tree).fold(Cause::message, tree -> tree).replaceAll("[│├└─\\s]+", " ");
+        return read(text).flatMap(Tree::tree).fold(Cause::message, tree -> tree).replaceAll("[│├└─\\s]+", " ");
     }
 }

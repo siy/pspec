@@ -53,14 +53,28 @@ public sealed interface Undo {
     }
 
     static Undo undo(Step failed, Order order, Map<String, Call> calls, Map<String, List<Repeat>> repeats) {
-        var possible = order.steps()
-                            .stream()
-                            .filter(step -> mayBeInPlace(step, failed, order) && !waitsWithAnother(step, failed, order))
-                            .toList();
+        var possible = possible(failed, order);
 
         return possible.isEmpty()
                ? Fixed.NOTHING_TO_UNDO
                : Undoing.undoing(failed, order, calls, repeats, possible).undo();
+    }
+
+    private static List<Step> possible(Step failed, Order order) {
+        return order.steps()
+                    .stream()
+                    .filter(step -> mayBeInPlace(step, failed, order) && !waitsWithAnother(step, failed, order))
+                    .toList();
+    }
+
+    /// The steps that cannot be undone and may be done when `failed` fails, although they could have waited for it. When both
+    /// can fail and neither can be undone, waiting does not help: whichever is second may fail after the first.
+    static List<Step> tooEarly(Step failed, Order order) {
+        return possible(failed, order).stream()
+                       .filter(Step::isIrreversible)
+                       .filter(step -> !order.isBefore(step, failed))
+                       .filter(step -> !(failed.isIrreversible() && step.canFailProcess()))
+                       .toList();
     }
 
     static boolean mayBeInPlace(Step step, Step failed, Order order) {

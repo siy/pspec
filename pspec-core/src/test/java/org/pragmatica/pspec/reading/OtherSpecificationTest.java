@@ -261,7 +261,7 @@ class OtherSpecificationTest {
         assertThat(check(OUTER, inner)).isEmpty();
 
         var sometimes = INNER.replace("#### take\n", "#### close\n- takes: Order\n- can fail with: none\n- effect: changes\n- inverse: cannot be undone\n- replaces: Order\n#### take\n")
-                             .replace("### take\n- does", "### close\n- runs when: `Order = \"x\"`\n- does: Bank.close\n### take\n- does");
+                             .replace("### take\n- does", "### close\n- runs when: `Order = \"x\"`\n- does: Bank.close\n- needs: Taken\n### take\n- does");
 
         assertThat(check(OUTER, sometimes)).doesNotContain("PS133").contains("PS117 step pay runs pay-order, which replaces Order on some ways through and not on others");
     }

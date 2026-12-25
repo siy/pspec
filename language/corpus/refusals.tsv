@@ -44,6 +44,7 @@ table-gap.refuse.md	PS129
 table-row-never-decides.refuse.md	PS131
 table-row-short.refuse.md	PS112
 table-rows-overlap.refuse.md	PS130
+too-early.refuse.md	PS137
 transaction-half-done.refuse.md	PS121
 transaction-interrupted.refuse.md	PS207
 transaction-used-up-in-part.refuse.md	PS120

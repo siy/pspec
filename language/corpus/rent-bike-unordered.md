@@ -1,7 +1,7 @@
 ---
 ps: 1.0-pre.1
 kind: use case
-state: final
+state: draft
 origin: authored
 confirmed-by: nobody, design example
 ---
@@ -9,8 +9,8 @@ confirmed-by: nobody, design example
 
 A member takes a bike from a dock. A deposit is held on the member's card first; the bike is unlocked after that.
 
-The same process with the order lost: `unlockBike` needs nothing that `holdDeposit` gives, so the checker accepts a
-spec in which the bike can leave before the deposit is held. The preview shows the two side by side.
+The same process with the order lost: `unlockBike` needs nothing that `holdDeposit` gives, so the bike can leave before
+the deposit is held. In a draft that is an open question, and the tree shows what would happen.
 
 ## Trigger
 - started by: request
