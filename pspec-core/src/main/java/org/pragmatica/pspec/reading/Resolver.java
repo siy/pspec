@@ -163,6 +163,13 @@ record Resolver(String file,
 
     /// What is collected is there only when every item is done.
     private Result<List<Step>> withoutItsOwnList(List<Step> steps, Each each) {
+        if (each.list().equals(each.collected())) {
+            return refusal(Fault.CYCLE,
+                           each.line(),
+                           "this `For each` goes over " + each.list()
+                          + ", which it collects itself; what comes out needs a name of its own").result();
+        }
+
         return refuseAll(steps,
                          steps.stream()
                               .filter(step -> step.uses()
@@ -176,7 +183,25 @@ record Resolver(String file,
     }
 
     private Result<Step> one(One one, List<? extends Part> all) {
-        return Result.all(action(one), instead(one, all)).map((action, instead) -> step(one, action, instead));
+        return Result.all(action(one).flatMap(action -> withoutItsOwnFact(action, one)),
+                          instead(one, all))
+                     .map((action, instead) -> step(one, action, instead));
+    }
+
+    /// It would wait for itself. Whether a fact is missing is something that the step which gives it may well ask.
+    private Result<Action> withoutItsOwnFact(Action action, One one) {
+        return refuseAll(action,
+                         Stream.concat(usedBy(action).stream(),
+                                       one.needs().stream())
+                               .filter(givenBy(action)::contains)
+                               .distinct()
+                               .sorted()
+                               .map(fact -> refusal(Fault.CYCLE,
+                                                    one.line(),
+                                                    "step " + one.name()
+                                                   + " uses " + fact
+                                                   + ", which it gives itself; what comes out needs a name of its own"))
+                               .toList());
     }
 
     private Result<Action> action(One one) {
