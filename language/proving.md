@@ -32,10 +32,9 @@ together`, and 2 when the file is refused or there is no solver. `may break` and
 
 ## 3. What `prove` does not look at
 
-This is about `pspec prove` alone. `pspec check` looks at all of it: that `max of Bids` names the field to compare, for example.
-An invariant that rests on one of these is not proved, and the answer says so.
+This is about `pspec prove` alone. `pspec check` looks at all of it. An invariant that rests on one of these is not proved, and the answer says so.
 
-- groups of items (`for: ExpenseLines grouped by ...`), `min of` and `max of` over a list, and a repetition inside a repetition;
+- groups of items (`for: ExpenseLines grouped by ...`), and a repetition inside a repetition;
 - clocks other than UTC: `day of X in "Europe/Madrid"` may be any day;
 - months and years, and rounding a rate or a duration;
 - which of several rules gives a fact. What a call can give may have any value anyway.

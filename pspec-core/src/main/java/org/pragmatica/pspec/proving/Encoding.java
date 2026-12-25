@@ -61,15 +61,18 @@ final class Encoding {
     private final Set<String> stated = new HashSet<>();
     private final Set<String> gaps = new LinkedHashSet<>();
     private final List<String> words = new ArrayList<>();
+    private final boolean isFilled;
     private boolean usesLists = false;
 
-    private Encoding(Known known, int bound) {
+    private Encoding(Known known, int bound, boolean isFilled) {
         this.known = known;
         this.bound = bound;
+        this.isFilled = isFilled;
     }
 
-    static Encoding encoding(Known known, int bound) {
-        return new Encoding(known, bound);
+    /// With `isFilled`, every list that `min of` or `max of` is asked about has an item.
+    static Encoding encoding(Known known, int bound, boolean isFilled) {
+        return new Encoding(known, bound, isFilled);
     }
 
     Map<String, Shown> facts() {
@@ -88,6 +91,22 @@ final class Encoding {
     /// said of all.
     boolean usesLists() {
         return usesLists;
+    }
+
+    /// The input says that a list has so many items. Nothing, when its items are not asked about.
+    @Contract
+    void hasAtLeast(String list, int items) {
+        var root = Option.option(known.listOf().get(list)).or("");
+
+        if (!declarations.contains(sizeOf(root))) {
+            return;
+        }
+
+        if (items > Proofs.BOUND) {
+            gaps.add("at least " + items + " " + list);
+        } else {
+            statements.add(Term.apply(">=", size(root), String.valueOf(items)));
+        }
     }
 
     String word(int code) {
@@ -144,11 +163,15 @@ final class Encoding {
     private String size(String root) {
         var size = "|number of " + root + "|";
 
-        if (declarations.add("(declare-const " + size + " Int)")) {
+        if (declarations.add(sizeOf(root))) {
             statements.add("(and (>= " + size + " 0) (<= " + size + " " + bound + "))");
         }
 
         return size;
+    }
+
+    private static String sizeOf(String root) {
+        return "(declare-const |number of " + root + "| Int)";
     }
 
     // ---- facts
@@ -543,8 +566,8 @@ final class Encoding {
         var operands = Known.each(value, "args").toList();
 
         return switch (operator) {
-            case "count of", "sum of", "any of", "all of" -> ofItems(operator,
-                                                                     operands.getFirst().text("fact").or(""));
+            case "count of", "sum of", "min of", "max of", "any of", "all of" -> ofItems(operator,
+                                                                                         operands.getFirst().text("fact").or(""));
             case "position of" -> item.map(index -> Term.number(BigDecimal.valueOf(index + 1L)));
             case "is present", "is missing" -> operands.getFirst().text("fact").map(path -> presence(path, item)).map(is -> operator.equals("is present")
                                                                                                                             ? is
@@ -722,18 +745,51 @@ final class Encoding {
                                                                                   + " 1.0 0.0)")
                                                                       .toList(),
                                                                  Sort.NUMBER))
-                                               : Option.some(path)
-                                                       .filter(_ -> dot > 0)
-                                                       .flatMap(_ -> values(operator,
-                                                                            items,
-                                                                            path.substring(dot))));
+                                               : values(operator,
+                                                        path,
+                                                        items,
+                                                        dot < 0
+                                                        ? ""
+                                                        : path.substring(dot)));
     }
 
-    private Option<Term> values(String operator, List<Item> items, String field) {
+    private Option<Term> values(String operator, String path, List<Item> items, String field) {
         return together(items.stream().map(item -> fact(item.fact() + field,
-                                                        Option.some(item.index()))).toList()).flatMap(values -> values(operator,
-                                                                                                                       items,
-                                                                                                                       values));
+                                                        Option.some(item.index()))).toList()).flatMap(values -> switch (operator) {
+            case "min of" -> extreme("<=", operator + " " + path, items, values);
+            case "max of" -> extreme(">=", operator + " " + path, items, values);
+            default -> values(operator, items, values);
+        });
+    }
+
+    /// One of the items has it, and none is beyond it. Of an empty list nothing is said, so what is proved holds with any
+    /// value there.
+    private Option<Term> extreme(String operator, String what, List<Item> items, List<Term> values) {
+        var extreme = Term.term("|" + what + "|",
+                                values.getFirst().sort());
+
+        if (compared(operator, extreme, values.getFirst()).isEmpty()) {
+            return Option.none();
+        }
+
+        if (declarations.add("(declare-const " + extreme.text()
+                            + " " + (extreme.sort() == Sort.NUMBER
+                                     ? "Real"
+                                     : "Int")
+                            + ")")) {
+            var isOne = Term.any(each(items, values, "(and %s (= " + extreme.text() + " %s))"));
+            var isSome = Term.any(items.stream().map(Item::isThere).toList());
+
+            statements.add(Term.all(each(items, values, "(=> %s (" + operator + " " + extreme.text() + " %s))")));
+            statements.add(isFilled
+                           ? isOne
+                           : Term.apply("=>", isSome, isOne));
+            if (!isFilled) {
+                gaps.add("an empty list has no `" + what + "`");
+            }
+        }
+
+        return Option.some(extreme);
     }
 
     private static Option<Term> values(String operator, List<Item> items, List<Term> values) {
