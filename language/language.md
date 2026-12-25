@@ -202,10 +202,10 @@ only when it is one or is rounded to 1. A condition is yes or no; a case is aske
 
 **Dates and points in time** are written in an expression as in the table below, without quotes: `InvoiceDate >= 2026-03-01`.
 
-**Table cells** hold a value, or one of these: `any`; `not <value>`; `over <value>`; `granted` or `fails with <Failure>`, for
-a permission; `empty`; a list as `(a, b), (c, d)`, each item written as the values of its fields. The first column of a
-rule's table, `#`, numbers the rows. The line of dashes under the names is required, and so is at least
-one row. Every row has as many cells as there are columns, and no two columns have one name.
+**Table cells** hold a value, or one of these: `any`; `not <value>`; `over <value>`; `at least <value>`; `granted` or
+`fails with <Failure>`, for a permission; `empty`; a list as `(a, b), (c, d)`, each item written as the values of its
+fields. The first column of a rule's table, `#`, numbers the rows. The line of dashes under the names is required, and
+so is at least one row. Every row has as many cells as there are columns, and no two columns have one name.
 
 **A table leaves nothing open.** Whatever comes, some row fits. In an exclusive table only one fits, and in a first-match table
 every row decides something that the rows above it do not. The versions of a rule leave no day out between them, and no two are

@@ -79,6 +79,10 @@ final class Grid {
             return "over " + Phrases.value(Phrases.fields(value, "over"));
         }
 
+        if (Phrases.isSaid(value, "atLeast")) {
+            return "at least " + Phrases.value(Phrases.fields(value, "atLeast"));
+        }
+
         return Phrases.isSaid(value, "list")
                ? list(value)
                : Phrases.value(value);

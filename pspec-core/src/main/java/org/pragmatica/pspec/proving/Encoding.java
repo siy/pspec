@@ -401,11 +401,19 @@ final class Encoding {
         return fact(column, item).flatMap(left -> Known.part(asked, "not")
                                                        .map(value -> term(value, item).flatMap(right -> same(left, right))
                                                                          .map(test -> Term.apply("not", test)))
-                                                       .orElse(() -> Known.part(asked, "over").map(value -> term(value,
-                                                                                                                 item).flatMap(right -> compared(">",
-                                                                                                                                                 left,
-                                                                                                                                                 right))))
+                                                       .orElse(() -> Known.part(asked, "over").map(value -> bound(">",
+                                                                                                                  left,
+                                                                                                                  value,
+                                                                                                                  item)))
+                                                       .orElse(() -> Known.part(asked, "atLeast").map(value -> bound(">=",
+                                                                                                                     left,
+                                                                                                                     value,
+                                                                                                                     item)))
                                                        .or(() -> term(asked, item).flatMap(right -> same(left, right))));
+    }
+
+    private Option<String> bound(String operator, Term left, Fields value, Option<Integer> item) {
+        return term(value, item).flatMap(right -> compared(operator, left, right));
     }
 
     /// A row that fails, or grants a permission, says nothing about a value.
