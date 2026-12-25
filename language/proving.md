@@ -30,7 +30,10 @@ the step that uses them runs, so a case may be one in which the process has fail
 The exit is 0 when nothing is wrong, 1 for `can break`, `never refuses anything`, `its condition never holds` and `cannot hold
 together`, and 2 when the file is refused or there is no solver. `may break` and `not known` do not fail; read them.
 
-## 3. What is not looked at
+## 3. What `prove` does not look at
+
+This is about `pspec prove` alone. `pspec check` looks at all of it: that `max of Bids` names the field to compare, for example.
+An invariant that rests on one of these is not proved, and the answer says so.
 
 - groups of items (`for: ExpenseLines grouped by ...`), `min of` and `max of` over a list, and a repetition inside a repetition;
 - clocks other than UTC: `day of X in "Europe/Madrid"` may be any day;

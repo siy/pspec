@@ -45,6 +45,7 @@ public enum Fault {
     NO_STEPS("PS136", Reach.CONTENT),
     TOO_EARLY("PS137", Reach.CONTENT),
     NOBODY_TOLD("PS138", Reach.CONTENT),
+    MAY_BE_EMPTY("PS139", Reach.CONTENT),
     GUARANTEES_FILE("PS201", Reach.ORDER),
     UNKNOWN_ACTION("PS202", Reach.ORDER),
     UNKNOWN_FACT("PS203", Reach.ORDER),
