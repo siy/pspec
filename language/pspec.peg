@@ -8,7 +8,7 @@ Document     <- Frontmatter Title Para* Body EOF
 Body         <- WorkflowStates / GuaranteesBody / UseCaseBody
 GuaranteesBody <- Facts Contract? Entries
 UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Steps? Undo? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants?
-WorkflowStates <- States Transitions?
+WorkflowStates <- States Transitions? NamedValues?
 
 # ---- frontmatter: flat key: value, key set checked by the runner
 Frontmatter  <- FmFence FmEntry* FmFence
@@ -72,7 +72,9 @@ IfFails      <- KwTry Name / KwThe KwProcess KwFails Rest
 # ---- undo, states
 Undo         <- SecUndo Para* UndoKey+
 States       <- SecStates Para* (Item0 Name Para*)+
-Transitions  <- SecTransitions Para* (Item0 SpecRef Colon Name KwTo Name Para*)+
+Transitions  <- SecTransitions Para* (Transition Para*)+
+Transition   <- Item0 SpecRef Colon Name KwTo Name (Comma NL1? After)? (Comma NL1? KwWhen Condition)?
+After        <- KwAfter (Code / Path) (KwIn ZoneRef)?
 
 # ---- guarantees file: entries, each with its invariants and its behaviour under the eight failure modes
 Entries      <- SecEntries Para* Entry+
@@ -139,9 +141,9 @@ CmpOp        <- Le / Ge / Ne / Lt / Gt / Eq
 Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries / KwValue / KwRecord / KwReference
               / KwList / KwChoice / KwPermission / KwExact / KwRounded / KwHalf / KwEven / KwUp / KwDown / KwTo
               / KwElse / KwNone / KwChanges / KwCannot / KwBe / KwUndone / KwThe / KwProcess / KwEach / KwGrouped
-              / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwMin / KwMax
-              / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday / KwTime / KwBetween / KwPosition
-              / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
+              / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwAfter / KwWhen
+              / KwMin / KwMax / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday / KwTime / KwBetween
+              / KwPosition / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
 Op           <- Colon / Comma / Dot / Plus / Minus / Star / Slash / LParen / RParen / Le / Ge / Ne / Lt / Gt / Eq
 # end: choices
 InlineTok    <- Word / Date / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
@@ -186,14 +188,14 @@ SecOutput            <- < '\n' ([ \t]* '\n')* '## Output' >
 SecFailures          <- < '\n' ([ \t]* '\n')* '## Failures' >
 SecSteps             <- < '\n' ([ \t]* '\n')* '## Steps' >
 SecUndo              <- < '\n' ([ \t]* '\n')* '## Undo' >
+SecStates            <- < '\n' ([ \t]* '\n')* '## States' >
+SecTransitions       <- < '\n' ([ \t]* '\n')* '## Transitions' >
 SecFacts             <- < '\n' ([ \t]* '\n')* '## Facts' >
 SecNamedValues       <- < '\n' ([ \t]* '\n')* '## Named values' >
 SecRules             <- < '\n' ([ \t]* '\n')* '## Rules' >
 SecContract          <- < '\n' ([ \t]* '\n')* '## Contract' >
 SecAdapterGuarantees <- < '\n' ([ \t]* '\n')* '## Adapter guarantees' >
 SecInvariants        <- < '\n' ([ \t]* '\n')* '## Invariants' >
-SecStates            <- < '\n' ([ \t]* '\n')* '## States' >
-SecTransitions       <- < '\n' ([ \t]* '\n')* '## Transitions' >
 SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
 KStartedBy           <- < '\n' ([ \t]* '\n')* '- started by:' >
 KGives               <- < '\n' ([ \t]* '\n')* '- gives:' >
@@ -288,6 +290,8 @@ KwAs <- 'as'
 KwAlways <- 'always'
 KwFallback <- 'fallback'
 KwTry <- 'try'
+KwAfter <- 'after'
+KwWhen <- 'when'
 KwMin <- 'min'
 KwMax <- 'max'
 KwCount <- 'count'

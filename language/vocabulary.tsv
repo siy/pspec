@@ -18,14 +18,14 @@ section	Output
 section	Failures
 section	Steps
 section	Undo
+section	States
+section	Transitions
 section	Facts
 section	Named values
 section	Rules
 section	Contract
 section	Adapter guarantees
 section	Invariants
-section	States
-section	Transitions
 section	Entries
 # heading	token	text (a trailing space is written _)
 heading	H1	#_
@@ -139,7 +139,7 @@ place	Steps	### For each_	-	-	-
 place	Steps	####_	StepKey	-	-
 place	Undo	##	UndoKey	-	-
 place	States	##	-	X	`- <State>`
-place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`
+place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`, with `, after <time>` when time starts it and `, when <Fact> is <case>` for one of several results
 place	Entries	##	-	-	-
 place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
@@ -147,7 +147,7 @@ place	Entries	#### Under failure	FailureMode	-	-
 # word	words with a meaning inside a value (space-separated)
 word	gives of becomes required optional carries value record reference list choice permission
 word	exact rounded half even up down to else
-word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try
+word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try after when
 word	min max count sum any all day days weekday time between position problem where over in and or not
 # operator	token	text
 operator	Colon	:

@@ -42,7 +42,8 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `adapterGuarantees` | `after`, `calling`, `withTheSame`, `must` |
 | `invariants` | `for`, `when`, `mustHold`, `else` |
 | `steps` | `when` or `fallback`, `does`, `needs`, `ifItFails`; a repetition has `each`, `of`, `collectedAs` and its own `steps` |
-| `undo`, `states`, `transitions` | the sections of that name |
+| `undo`, `states` | the sections of that name |
+| `transitions` | `name`, `from`, `to`; `after` with `time` and `zone`; `when`, the tests of the result |
 | `guarantees` | the entries of a guarantees file |
 | `derived` | what follows from the rest; see section 6 |
 

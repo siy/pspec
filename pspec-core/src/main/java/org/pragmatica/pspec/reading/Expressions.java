@@ -52,6 +52,14 @@ record Expressions(Names names, Set<String> formulas) {
         return text.replaceAll("\\s+", " ");
     }
 
+    /// What stands after `after`: a fact or an expression.
+    Fields moment(Node after) {
+        var name = after.first("Path").map(Node::text).or("");
+
+        return Option.from(after.children("Code").stream().findFirst()).fold(() -> names.reference(name),
+                                                                             code -> code(code));
+    }
+
     // ---- conditions
     /// The tests of a condition; all of them must hold.
     List<Fields> condition(Node node) {

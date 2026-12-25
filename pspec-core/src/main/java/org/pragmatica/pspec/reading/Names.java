@@ -58,12 +58,15 @@ record Names(Set<String> named, Map<String, String> types) {
                                         .stream())
              .map(Node::text)
              .forEach(named::add);
-        roots.stream().flatMap(root -> root.all("FactDecl")).map(Node::pair).forEach(pair -> addTypes(pair, types));
+        roots.stream().flatMap(root -> root.all("FactDecl")).map(Node::pair).map(Names::typesOf).forEach(types::putAll);
 
         return new Names(Set.copyOf(named), Map.copyOf(types));
     }
 
-    private static void addTypes(Node.Pair fact, Map<String, String> types) {
+    /// The type of a fact, and of each field when it is a record.
+    static Map<String, String> typesOf(Node.Pair fact) {
+        var types = new HashMap<String, String>();
+
         types.put(fact.key(),
                   fact.value().startsWith(VALUE)
                   ? fact.value().substring(VALUE.length())
@@ -75,6 +78,8 @@ record Names(Set<String> named, Map<String, String> types) {
                   .forEach(field -> types.put(fact.key() + "." + field.group(1),
                                               field.group(2)));
         }
+
+        return types;
     }
 
     /// The cases a fact or field can have; none when it is not a choice, or its type is not declared.
