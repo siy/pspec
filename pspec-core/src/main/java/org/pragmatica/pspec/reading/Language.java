@@ -16,6 +16,7 @@ import org.pragmatica.peg.cst.ParseResult;
 import org.pragmatica.pspec.content.Sharing;
 import org.pragmatica.pspec.content.Value.Fields;
 import org.pragmatica.pspec.model.Spec;
+import org.pragmatica.pspec.process.Process;
 import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 import org.pragmatica.pspec.refusal.Refused;
@@ -242,6 +243,10 @@ public record Language(Vocabulary vocabulary) {
         var onTables = Tabled.tabled(file, root, kinds, onValues).refusals();
         var onFormulas = Calculations.calculations(file, root, kinds).refusals();
         var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
+        var reconciled = Reconciled.reconciled(file,
+                                               root,
+                                               sharedRoot,
+                                               draft.declared().callsWith(shared));
         var found = Refused.inFileOrder(Stream.of(onText,
                                                   TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
                                                   onValues,
@@ -276,6 +281,7 @@ public record Language(Vocabulary vocabulary) {
                                                                     kinds.names(),
                                                                     others)
                                                           .refusals(resolved.process()),
+                                                  reconciled.refusals(),
                                                   resolved.refusals())
                                               .flatMap(List::stream)
                                               .toList());
@@ -283,8 +289,9 @@ public record Language(Vocabulary vocabulary) {
         var all = found.isEmpty()
                   ? Stream.concat(withoutSteps.stream(),
                                   resolved.process()
-                                          .stream()
-                                          .flatMap(process -> TooEarly.tooEarly(file, draft, process).refusals()))
+                                          .map(process -> onUndo(file, draft, process, reconciled))
+                                          .or(List.of())
+                                          .stream())
                           .toList()
                   : found;
         var refused = !all.isEmpty() && (isFinal || all.stream()
@@ -301,6 +308,15 @@ public record Language(Vocabulary vocabulary) {
                                                 draft,
                                                 types,
                                                 others));
+    }
+
+    /// Whether something can be left for a person is known when the order is right.
+    private static List<Refusal> onUndo(String file, Draft draft, Process process, Reconciled reconciled) {
+        var early = TooEarly.tooEarly(file, draft, process).refusals().toList();
+
+        return early.isEmpty()
+               ? reconciled.refusals(draft, process)
+               : early;
     }
 
     private static Fields content(Node root, Option<Node> shared) {

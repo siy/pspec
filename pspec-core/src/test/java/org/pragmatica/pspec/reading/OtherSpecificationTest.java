@@ -30,6 +30,7 @@ class OtherSpecificationTest {
         - Sent: handle
 
         ## Contract
+        - reconciliation: Log.record
         ### Adapter Shop
         #### save
         - takes: Order
@@ -47,6 +48,11 @@ class OtherSpecificationTest {
         - can fail with: NotSent
         - effect: changes
         - inverse: cannot be undone
+        ### Adapter Log
+        #### record
+        - takes: Unfinished
+        - can fail with: none
+        - effect: changes
 
         ## Steps
         ### save
@@ -186,12 +192,12 @@ class OtherSpecificationTest {
 
     @Test
     void read_refuses_whenTheFileIsMissing() {
-        assertThat(check(OUTER, Map.of())).isEqualTo("outer.md:35: PS114 Paid is used here and declared nowhere; it may be the output of a specification that cannot be read: pay-order\nouter.md:44: PS208 step pay runs pay-order: there is no file pay-order.md beside this one");
+        assertThat(check(OUTER, Map.of())).isEqualTo("outer.md:36: PS114 Paid is used here and declared nowhere; it may be the output of a specification that cannot be read: pay-order\nouter.md:50: PS208 step pay runs pay-order: there is no file pay-order.md beside this one");
     }
 
     @Test
     void read_refuses_andSaysWhy_whenTheOtherOneIsRefused() {
-        assertThat(check(OUTER, INNER.replace("- NotPaid\n\n", "- NotPaid\n- Never\n\n"))).isEqualTo("outer.md:44: PS208 step pay runs pay-order: it cannot be used before it is right: pay-order.md:16: PS110 Failures lists Never, which never reaches the caller");
+        assertThat(check(OUTER, INNER.replace("- NotPaid\n\n", "- NotPaid\n- Never\n\n"))).isEqualTo("outer.md:50: PS208 step pay runs pay-order: it cannot be used before it is right: pay-order.md:16: PS110 Failures lists Never, which never reaches the caller");
     }
 
     @Test
@@ -208,12 +214,12 @@ class OtherSpecificationTest {
 
     @Test
     void read_refuses_whenItIsADraft() {
-        assertThat(check(OUTER, INNER.replace("state: final", "state: draft"))).isEqualTo("outer.md:44: PS115 step pay runs pay-order, which is still a draft");
+        assertThat(check(OUTER, INNER.replace("state: final", "state: draft"))).isEqualTo("outer.md:50: PS115 step pay runs pay-order, which is still a draft");
     }
 
     @Test
     void read_refuses_whenAFactIsDeclaredOtherwise() {
-        assertThat(check(OUTER, INNER.replace("Order: value text", "Order: value whole number"))).isEqualTo("outer.md:44: PS118 step pay runs pay-order, and Order is not the same there: here it is `value text`, there `value whole number`");
+        assertThat(check(OUTER, INNER.replace("Order: value text", "Order: value whole number"))).isEqualTo("outer.md:50: PS118 step pay runs pay-order, and Order is not the same there: here it is `value text`, there `value whole number`");
     }
 
     @Test
@@ -237,7 +243,7 @@ class OtherSpecificationTest {
                          .replace("#### send\n", "#### owe\n- takes: Order\n- gives: Paid\n- can fail with: NotPaid\n- effect: none\n#### send\n");
 
         assertThat(check(outer, INNER)).isEmpty();
-        assertThat(check(outer, INNER.replace("- inverse: release\n", "- inverse: cannot be undone\n"))).contains("PS116 step pay runs pay-order, which can fail after a change that cannot be undone");
+        assertThat(check(outer, telling(INNER.replace("- inverse: release\n", "- inverse: cannot be undone\n")))).contains("PS116 step pay runs pay-order, which can fail after a change that cannot be undone");
     }
 
     /// `owe` goes on as if `pay` had never run, so the order must be there again.
@@ -251,7 +257,7 @@ class OtherSpecificationTest {
 
         assertThat(check(outer, usesUp)).contains(message);
         assertThat(check(outer, restores)).isEmpty();
-        assertThat(check(outer, restores.replace("#### release\n- takes: Held\n- can fail with: none\n", "#### release\n- takes: Held\n- can fail with: NotReleased\n"))).contains(message);
+        assertThat(check(outer, telling(restores.replace("#### release\n- takes: Held\n- can fail with: none\n", "#### release\n- takes: Held\n- can fail with: NotReleased\n")))).contains(message);
     }
 
     @Test
@@ -268,13 +274,18 @@ class OtherSpecificationTest {
 
     @Test
     void read_refuses_whenTheInverseHasNoFile() {
-        assertThat(check(OUTER, Map.of("pay-order.md", INNER))).isEqualTo("outer.md:44: PS205 pay-order is undone by repay-order, and there is no readable file repay-order.md beside this one");
+        assertThat(check(OUTER, Map.of("pay-order.md", INNER))).isEqualTo("outer.md:50: PS205 pay-order is undone by repay-order, and there is no readable file repay-order.md beside this one");
     }
 
     @Test
     void read_accepts_twoThatUndoEachOther() {
         assertThat(check(OUTER, INNER)).isEmpty();
         assertThat(check("repay-order.md", REPAY, Map.of("pay-order.md", INNER, "repay-order.md", REPAY))).isEmpty();
+    }
+
+    /// Somebody hears of what stays.
+    private static String telling(String text) {
+        return text.replace("## Contract\n", "## Contract\n- reconciliation: Log.record\n### Adapter Log\n#### record\n- takes: Unfinished\n- can fail with: none\n- effect: changes\n");
     }
 
     private static String check(String outer, String inner) {

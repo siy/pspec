@@ -56,6 +56,7 @@ class RepetitionTest {
         - SeatNumber: value text
 
         ## Contract
+        - reconciliation: Log.record
         ### Adapter Airline
         #### confirm
         - takes: SeatHold
@@ -66,6 +67,11 @@ class RepetitionTest {
         - replaces: SeatHold
         #### cancel
         - takes: Seat
+        - can fail with: none
+        - effect: changes
+        ### Adapter Log
+        #### record
+        - takes: Unfinished
         - can fail with: none
         - effect: changes
 

@@ -46,6 +46,7 @@ other processes use too.
 - EUR: currency, smallest amount 0.01
 
 ## Contract
+- reconciliation: ReconciliationLog.record
 - relies on: Payments
 
 ### Adapter Airline
@@ -63,6 +64,12 @@ other processes use too.
 - inverse: cannot be undone
 #### release
 - takes: SeatHold
+- can fail with: none
+- effect: changes
+
+### Adapter ReconciliationLog
+#### record
+- takes: Unfinished
 - can fail with: none
 - effect: changes
 

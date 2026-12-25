@@ -49,6 +49,7 @@ offered place uses up the place in the queue. The books are ordered meanwhile.
 - LetterId: value text
 
 ## Contract
+- reconciliation: ReconciliationLog.record
 
 ### Adapter Courses
 #### source
@@ -125,6 +126,12 @@ offered place uses up the place in the queue. The books are ordered meanwhile.
 - effect: changes
 - inverse: cannot be undone
 - at most once per: Place
+
+### Adapter ReconciliationLog
+#### record
+- takes: Unfinished
+- can fail with: none
+- effect: changes
 
 ## Steps
 
