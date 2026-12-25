@@ -268,6 +268,21 @@ class RepetitionTest {
         assertThat(tree(seated)).contains("hold seats (not when confirm seat is done and undoing seat all fails)");
     }
 
+    @Test
+    void read_saysHowToWriteIt_whenAnInvariantUsesAnItemOutsideItsForEach() {
+        var wrong = GROUP.replace("## Steps\n", "## Invariants\n\n### Held\n- must hold: SeatHold is present\n- else: fails with SeatNotConfirmed\n\n## Steps\n")
+                         .replace("- needs: SeatHolds\n", "- needs: SeatHolds, Held\n");
+
+        assertThat(check(wrong)).contains(" uses SeatHold for Held, which nothing gives: no input, trigger, named value or step; there is a list of them, so write `SeatHolds.<field>`");
+    }
+
+    @Test
+    void read_saysWhatStandsAfterWhere() {
+        var wrong = GROUP.replace("## Steps\n", "## Invariants\n\n### Held\n- must hold: `count of (SeatHolds where row is first) = 1`\n\n## Steps\n");
+
+        assertThat(check(wrong)).contains("PS001").contains("After `where` stands only `<field> is over <value>`");
+    }
+
     /// Checks a tag, which can fail.
     private static final String CHECK_TAG = """
         ---

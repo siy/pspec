@@ -368,11 +368,36 @@ record Resolver(String file,
                                                 .map(fact -> refusal(Fault.UNKNOWN_FACT,
                                                                      lines.get(step.name()),
                                                                      "step " + step.name()
-                                                                    + " uses " + fact
-                                                                    + ", which nothing gives: no input, trigger, named value or step")))
+                                                                    + " uses " + fact + inChecks(step, fact)
+                                                                    + ", which nothing gives: no input, trigger, named value or step" + collected(fact,
+                                                                                                                                                  known))))
                            .toList();
 
         return refuseAll(steps, unknown).flatMap(all -> ordered(all, firstLine()));
+    }
+
+    /// The invariants that the step needs and that ask for the fact: that is where it is written, not at the step.
+    private static String inChecks(Step step, String fact) {
+        var names = step.checks()
+                        .stream()
+                        .filter(invariant -> invariant.uses()
+                                                      .contains(fact))
+                        .map(Invariant::name)
+                        .collect(Collectors.joining(", "));
+
+        return names.isEmpty()
+               ? ""
+               : " for " + names;
+    }
+
+    /// Outside its `For each` an item is known only through the list.
+    private String collected(String fact, Set<String> known) {
+        return known.stream()
+                    .filter(list -> elementOf(list).equals(fact))
+                    .sorted()
+                    .findFirst()
+                    .map(list -> "; there is a list of them, so write `" + list + ".<field>`")
+                    .orElse("");
     }
 
     private int firstLine() {

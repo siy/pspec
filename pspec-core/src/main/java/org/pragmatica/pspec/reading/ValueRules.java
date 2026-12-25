@@ -73,7 +73,7 @@ record ValueRules(String file,
     /// Nothing, when with the example there the text is still not understood up to the line where reading stopped.
     private Option<Repair> repair(String input, Placed line, String rest, int stopped) {
         return form(line).map(form -> Repair.repair(refusal(line.number(),
-                                                            value(form, rest)),
+                                                            value(form, rest) + where(line)),
                                                     replaced(input, line, form)))
                    .filter(repair -> first(repair.input()).filter(next -> Node.lineOf(repair.input(),
                                                                                       next.offset()) <= stopped)
@@ -141,6 +141,13 @@ record ValueRules(String file,
         return form.text() + "; " + (rest.isEmpty()
                                      ? "the line ends too early"
                                      : "not understood from here on: " + rest);
+    }
+
+    private static String where(Placed line) {
+        return line.text()
+                   .contains(" where ")
+               ? ". After `where` stands only `<field> is over <value>`; what is done for some items only is a step in a `For each` with `runs when`"
+               : "";
     }
 
     /// What is left of the line at the place where reading stopped.
