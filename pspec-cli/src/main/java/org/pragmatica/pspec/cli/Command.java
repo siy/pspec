@@ -143,13 +143,20 @@ record Command(Language language, Solver solver) {
     }
 
     private Outcome diff(String first, String second) {
-        return Result.all(read(first),
-                          read(second))
+        var one = read(first);
+        var other = read(second);
+
+        return Result.all(one, other)
                      .map(Comparison::comparison)
-                     .fold(cause -> Outcome.outcome(2,
-                                                    "",
-                                                    cause.message() + "\n"),
+                     .fold(_ -> Outcome.outcome(2,
+                                                "",
+                                                reasons(one) + reasons(other)),
                            Command::differences);
+    }
+
+    private static String reasons(Result<Spec> read) {
+        return read.fold(cause -> cause.message() + "\n",
+                         _ -> "");
     }
 
     private static Outcome differences(List<Difference> differences) {

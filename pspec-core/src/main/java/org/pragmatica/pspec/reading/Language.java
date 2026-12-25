@@ -279,9 +279,13 @@ public record Language(Vocabulary vocabulary) {
                                                   resolved.refusals())
                                               .flatMap(List::stream)
                                               .toList());
-        // Said only when nothing else is wrong: until then the steps are not what is missing.
+        // Said only when nothing else is wrong: until then the steps are not what is missing, nor is their order what it will be.
         var all = found.isEmpty()
-                  ? withoutSteps
+                  ? Stream.concat(withoutSteps.stream(),
+                                  resolved.process()
+                                          .stream()
+                                          .flatMap(process -> TooEarly.tooEarly(file, draft, process).refusals()))
+                          .toList()
                   : found;
         var refused = !all.isEmpty() && (isFinal || all.stream()
                                                        .anyMatch(refusal -> refusal.fault()

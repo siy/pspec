@@ -1,4 +1,4 @@
-Rent bike
+Rent bike  (draft)
 ├─ check the input: member, dock                                          ✗ InvalidInput
 ├─ at the same time:
 │  ├─ in this order:
