@@ -20,7 +20,7 @@ Lend a book
 └─ result: loan
 ```
 
-[The specification](corpus/lend-book.md)
+[The specification](corpus/lend-book.ps.md)
 
 ### Send a parcel
 
@@ -37,7 +37,7 @@ Send a parcel
 └─ result: sent parcel
 ```
 
-[The specification](corpus/send-parcel.md)
+[The specification](corpus/send-parcel.ps.md)
 
 ### Rent a bike
 
@@ -54,7 +54,7 @@ Rent bike
 └─ result: rental
 ```
 
-[The specification](corpus/rent-bike.md)
+[The specification](corpus/rent-bike.ps.md)
 
 ### Buy a ticket
 
@@ -86,24 +86,24 @@ Buy ticket
 └─ result: purchase
 ```
 
-[The specification](corpus/buy-ticket.md)
+[The specification](corpus/buy-ticket.ps.md)
 
 ## One thing at a time
 
-- [Lend a class set](corpus/lend-class-set.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
-- [Book a group](corpus/book-group.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
-- [Invite guests](corpus/invite-guests.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.
-- [Book a trip](corpus/book-trip.md) ([tree](corpus/book-trip.tree)): one step runs another specification, [take payment](corpus/take-payment.md), which [refund payment](corpus/refund-payment.md) undoes.
-- [Take a place](corpus/take-place.md) ([tree](corpus/take-place.tree)): a queue, two ways to a place, and an offer that may not be returned.
-- [Issue an invoice](corpus/issue-invoice.md) ([tree](corpus/issue-invoice.tree)): tax rules that change on a date, formulas, rounding and totals.
-- [Price a parcel](corpus/price-parcel.md) ([tree](corpus/price-parcel.tree)): a table with limits, where the limit itself counts.
-- [Transaction](corpus/transaction.md) ([tree](corpus/transaction.tree)): two calls that happen together or not at all.
-- [Order for pickup](corpus/chrono.md): dates, times, time zones and cut-offs.
-- [Charge a late fee](corpus/late-fee.md): days between two dates, and every way of rounding.
+- [Lend a class set](corpus/lend-class-set.ps.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
+- [Book a group](corpus/book-group.ps.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
+- [Invite guests](corpus/invite-guests.ps.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.
+- [Book a trip](corpus/book-trip.ps.md) ([tree](corpus/book-trip.tree)): one step runs another specification, [take payment](corpus/take-payment.ps.md), which [refund payment](corpus/refund-payment.ps.md) undoes.
+- [Take a place](corpus/take-place.ps.md) ([tree](corpus/take-place.tree)): a queue, two ways to a place, and an offer that may not be returned.
+- [Issue an invoice](corpus/issue-invoice.ps.md) ([tree](corpus/issue-invoice.tree)): tax rules that change on a date, formulas, rounding and totals.
+- [Price a parcel](corpus/price-parcel.ps.md) ([tree](corpus/price-parcel.tree)): a table with limits, where the limit itself counts.
+- [Transaction](corpus/transaction.ps.md) ([tree](corpus/transaction.tree)): two calls that happen together or not at all.
+- [Order for pickup](corpus/chrono.ps.md): dates, times, time zones and cut-offs.
+- [Charge a late fee](corpus/late-fee.ps.md): days between two dates, and every way of rounding.
 
 ## A large one
 
-[Reimburse an expense claim](corpus/reimburse-expense-claim.md) ([tree](corpus/reimburse-expense-claim.tree)) has currencies,
+[Reimburse an expense claim](corpus/reimburse-expense-claim.ps.md) ([tree](corpus/reimburse-expense-claim.tree)) has currencies,
 limits, a manager's approval and a payout.
 
 ## What is refused

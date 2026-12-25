@@ -14,6 +14,7 @@ import org.pragmatica.lang.Option;
 
 /// What one file declares for others to use: its facts and its calls.
 record Declared(List<String> facts, Map<String, Call> calls) {
+    static final String CHANGES = "changes ";
     static final Declared NOTHING = new Declared(List.of(), Map.of());
 
     static Declared declared(Node root) {
@@ -34,6 +35,14 @@ record Declared(List<String> facts, Map<String, Call> calls) {
         all.putAll(calls);
 
         return Map.copyOf(all);
+    }
+
+    /// What stands after the name of a fact, on one line. What a reference stands for is said to people, and is no part of the
+    /// type.
+    static String declaredType(Node.Pair fact) {
+        return fact.value()
+                   .replaceAll("\\s+", " ")
+                   .replaceFirst("^" + Kinds.REFERENCE + ",.*", Kinds.REFERENCE);
     }
 
     static String declaredName(Node item) {
@@ -91,7 +100,7 @@ record Declared(List<String> facts, Map<String, Call> calls) {
                          roots(list(keys, "takes")),
                          value(keys, "gives"),
                          list(keys, "can fail with"),
-                         value(keys, "effect").filter("changes"::equals).isPresent(),
+                         value(keys, "effect").filter(text -> text.startsWith(CHANGES)).isPresent(),
                          Option.option(transactions.get(name)).or(inverse(leaf.parent().name(),
                                                                           value(keys, "inverse"))),
                          Set.copyOf(list(keys, "replaces")),

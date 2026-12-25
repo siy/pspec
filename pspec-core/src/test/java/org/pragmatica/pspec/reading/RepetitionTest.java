@@ -16,12 +16,12 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// What the steps of a `For each` may use up, and what is undone then. Every case is a change of `book-group.md`, which
+/// What the steps of a `For each` may use up, and what is undone then. Every case is a change of `book-group.ps.md`, which
 /// holds a seat for each passenger, takes the payment, and confirms each hold.
 class RepetitionTest {
     private static final Language LANGUAGE = Language.language().unwrap();
     private static final Path CORPUS = Path.of("..", "language", "corpus");
-    private static final String GROUP = file("book-group.md").unwrap();
+    private static final String GROUP = file("book-group.ps.md").unwrap();
 
     /// All seats are held by one call.
     private static final String HELD_AT_ONCE = GROUP.replace("- takes: FlightId, Passenger\n- gives: SeatHold\n", "- takes: FlightId, Passengers\n- gives: SeatHolds\n")
@@ -37,24 +37,25 @@ class RepetitionTest {
         origin: authored
         ---
         # Confirm all
-
         ## Input
         - fact: SeatHolds
-
         ## Output
         - fact: Seats
         - all: Seats
-
         ## Failures
         - SeatNotConfirmed
-
+        ## Steps
+        ### For each SeatHold of SeatHolds, collected as Seats
+        #### confirmSeat
+        - does: Airline.confirm
+        ## Undo
+        - inverse: cannot be undone
         ## Facts
         - SeatHolds: list of SeatHold
-        - SeatHold: handle
+        - SeatHold: reference, what it is
         - Seats: list of Seat
         - Seat: record of number SeatNumber
         - SeatNumber: value text
-
         ## Contract
         - reconciliation: Log.record
         ### Adapter Airline
@@ -62,39 +63,31 @@ class RepetitionTest {
         - takes: SeatHold
         - gives: Seat
         - can fail with: SeatNotConfirmed
-        - effect: changes
+        - effect: changes something
         - inverse: cancel
         - replaces: SeatHold
         #### cancel
         - takes: Seat
         - can fail with: none
-        - effect: changes
+        - effect: changes which seats are sold
         ### Adapter Log
         #### record
         - takes: Unfinished
         - can fail with: none
-        - effect: changes
-
-        ## Steps
-        ### For each SeatHold of SeatHolds, collected as Seats
-        #### confirmSeat
-        - does: Airline.confirm
-
-        ## Undo
-        - inverse: cannot be undone
+        - effect: changes something
         """;
 
     /// Every hold comes back when its seat is cancelled.
-    private static final String CONFIRM_ALL_RESTORING = CONFIRM_ALL.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n");
+    private static final String CONFIRM_ALL_RESTORING = CONFIRM_ALL.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n", "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n");
 
     /// Confirms one seat and prints its tag. The hold comes back when the confirmation is cancelled, which may fail.
     private static final String CONFIRM_ONE = CONFIRM_ALL.replace("# Confirm all", "# Confirm one")
                                                          .replace("- fact: SeatHolds\n", "- fact: SeatHold\n")
                                                          .replace("- fact: Seats\n- all: Seats\n", "- fact: Seat\n")
                                                          .replace("- SeatHolds: list of SeatHold\n", "")
-                                                         .replace("- Seats: list of Seat\n", "- Tag: handle\n")
-                                                         .replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
-                                                                  "- takes: Seat\n- can fail with: NotCancelled\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: none\n")
+                                                         .replace("- Seats: list of Seat\n", "- Tag: reference, what it is\n")
+                                                         .replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n",
+                                                                  "- takes: Seat\n- can fail with: NotCancelled\n- effect: changes something\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: none\n")
                                                          .replace("### For each SeatHold of SeatHolds, collected as Seats\n#### confirmSeat\n- does: Airline.confirm\n",
                                                                   "### confirmSeat\n- does: Airline.confirm\n### printTag\n- does: Airline.print\n");
 
@@ -114,7 +107,7 @@ class RepetitionTest {
 
     @Test
     void tree_undoesTheOneChange_whenEachItemIsPutBackFirst() {
-        var restoring = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n");
+        var restoring = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n", "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n");
 
         assertThat(check(restoring)).isEmpty();
         assertThat(tree(restoring)).contains("undo in this order: for each seat hold from the last (confirm seat if done), take payment (may fail: RefundRejected), hold seats");
@@ -123,7 +116,7 @@ class RepetitionTest {
     /// What is done for one item cannot be undone, so once it is done, everything is left to a person.
     @Test
     void read_allows_whenTheStepThatUsesUpTheItemCannotBeUndone() {
-        var forGood = HELD_AT_ONCE.replace("- inverse: cancel\n", "- inverse: cannot be undone\n").replace("#### cancel\n- takes: Seat\n- can fail with: none\n- effect: changes\n", "");
+        var forGood = HELD_AT_ONCE.replace("- inverse: cancel\n", "- inverse: cannot be undone\n").replace("#### cancel\n- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n", "");
 
         assertThat(check(forGood)).isEmpty();
         assertThat(tree(forGood)).contains("when it fails, if confirm seat is already done, nothing is undone; otherwise undo in this order: take payment (may fail: RefundRejected), hold seats");
@@ -131,24 +124,24 @@ class RepetitionTest {
 
     /// Printing takes the seat, so the first passenger's hold cannot come back when printing fails for the second one, and the
     /// holds can only be released together.
-    private static final String PRINTED = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
-                                                               "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes\n")
-                                                      .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Tag: handle\n")
+    private static final String PRINTED = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n",
+                                                               "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes something\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes something\n")
+                                                      .replace("- TicketsSent: reference, the tickets are on their way to the group\n", "- TicketsSent: reference, the tickets are on their way to the group\n- Tag: reference, what it is\n")
                                                       .replace("- does: Airline.confirm\n- needs: Payment\n", "- does: Airline.confirm\n- needs: Payment\n\n#### printTag\n- does: Airline.print\n");
 
     @Test
     void read_refuses_whenALaterStepTakesAwayWhatWouldBringTheItemBack() {
         assertThat(check(PRINTED)).isEqualTo("PS120 step confirmSeat uses up the items of SeatHolds one after another, and the change that gave them can only be undone as a whole; "
                                              + "but step printTag uses up what it gives in turn, and then the item cannot come back; let the inverse of that restore it");
-        assertThat(check(PRINTED.replace("- takes: Tag\n- can fail with: none\n- effect: changes\n", "- takes: Tag\n- can fail with: none\n- effect: changes\n- restores: Seat\n"))).isEmpty();
+        assertThat(check(PRINTED.replace("- takes: Tag\n- can fail with: none\n- effect: changes something\n", "- takes: Tag\n- can fail with: none\n- effect: changes something\n- restores: Seat\n"))).isEmpty();
     }
 
     @Test
     void read_refuses_whenItemsBecameThoseOfAnotherListOnTheWay() {
-        var merged = GROUP.replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Places: list of Place\n- Place: handle\n")
-                          .replace("#### confirm\n- takes: SeatHold\n", "#### merge\n- takes: SeatHolds\n- gives: Places\n- can fail with: FlightFull\n- effect: changes\n- inverse: split\n- replaces: SeatHolds\n#### split\n- takes: Places\n- can fail with: none\n- effect: changes\n- restores: SeatHolds\n#### confirm\n- takes: Place\n")
+        var merged = GROUP.replace("- TicketsSent: reference, the tickets are on their way to the group\n", "- TicketsSent: reference, the tickets are on their way to the group\n- Places: list of Place\n- Place: reference, what it is\n")
+                          .replace("#### confirm\n- takes: SeatHold\n", "#### merge\n- takes: SeatHolds\n- gives: Places\n- can fail with: FlightFull\n- effect: changes something\n- inverse: split\n- replaces: SeatHolds\n#### split\n- takes: Places\n- can fail with: none\n- effect: changes something\n- restores: SeatHolds\n#### confirm\n- takes: Place\n")
                           .replace("- inverse: cancel\n- replaces: SeatHold\n", "- inverse: cancel\n- replaces: Place\n")
-                          .replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: Place\n")
+                          .replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n", "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: Place\n")
                           .replace("### For each SeatHold of SeatHolds", "### mergeHolds\n- does: Airline.merge\n\n### For each Place of Places");
 
         assertThat(check(merged)).startsWith("PS120 step mergeHolds uses up what a `For each` gave, and step confirmSeat uses up the items of what it gives one after another");
@@ -162,7 +155,7 @@ class RepetitionTest {
 
         assertThat(check(chosen)).contains("PS120 step confirmSeat uses up GoodHolds, which a rule works out from what a change gave");
 
-        var restoring = chosen.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n", "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n");
+        var restoring = chosen.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n", "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n");
 
         assertThat(check(restoring)).isEmpty();
         assertThat(check(restoring.replace("- takes: Seat\n- can fail with: none\n", "- takes: Seat\n- can fail with: SeatKept\n"))).contains("PS120 step confirmSeat uses up GoodHolds");
@@ -198,47 +191,14 @@ class RepetitionTest {
         origin: authored
         ---
         # Book groups
-
         ## Input
         - fact: Groups
-
         ## Output
         - fact: Trips
-
         ## Failures
         - FlightFull
         - SeatNotConfirmed
         - NotPrinted
-
-        ## Facts
-        - Groups: list of Group
-        - Group: value text
-        - SeatHolds: list of SeatHold
-        - SeatHold: handle
-        - Seats: list of Seat
-        - Seat: record of number SeatNumber
-        - SeatNumber: value text
-        - Trips: list of Trip
-        - Trip: handle
-
-        ## Contract
-        ### Adapter Airline
-        #### holdAll
-        - takes: Group
-        - gives: SeatHolds
-        - can fail with: FlightFull
-        - effect: changes
-        - inverse: releaseAll
-        #### releaseAll
-        - takes: SeatHolds
-        - can fail with: none
-        - effect: changes
-        #### print
-        - takes: Seats
-        - gives: Trip
-        - can fail with: NotPrinted
-        - effect: none
-
         ## Steps
         ### For each Group of Groups, collected as Trips
         #### holdSeats
@@ -247,6 +207,33 @@ class RepetitionTest {
         - does: confirm-all
         #### printTrip
         - does: Airline.print
+        ## Facts
+        - Groups: list of Group
+        - Group: value text
+        - SeatHolds: list of SeatHold
+        - SeatHold: reference, what it is
+        - Seats: list of Seat
+        - Seat: record of number SeatNumber
+        - SeatNumber: value text
+        - Trips: list of Trip
+        - Trip: reference, what it is
+        ## Contract
+        ### Adapter Airline
+        #### holdAll
+        - takes: Group
+        - gives: SeatHolds
+        - can fail with: FlightFull
+        - effect: changes something
+        - inverse: releaseAll
+        #### releaseAll
+        - takes: SeatHolds
+        - can fail with: none
+        - effect: changes something
+        #### print
+        - takes: Seats
+        - gives: Trip
+        - can fail with: NotPrinted
+        - effect: none
         """;
 
     @Test
@@ -266,10 +253,10 @@ class RepetitionTest {
     /// Without passengers no hold is used up, and then it does not matter that a seat cannot be given back.
     @Test
     void tree_saysThatItemsWereUsedUp_becauseAListMayBeEmpty() {
-        var seated = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
-                                          "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### seat\n- takes: Seats\n- gives: Plan\n- can fail with: SeatNotConfirmed\n- effect: changes\n- replaces: Seats\n- inverse: unseat\n"
-                                          + "#### unseat\n- takes: Plan\n- can fail with: PlanKept\n- effect: changes\n- restores: Seats\n")
-                                 .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Plan: handle\n")
+        var seated = HELD_AT_ONCE.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n",
+                                          "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n#### seat\n- takes: Seats\n- gives: Plan\n- can fail with: SeatNotConfirmed\n- effect: changes something\n- replaces: Seats\n- inverse: unseat\n"
+                                          + "#### unseat\n- takes: Plan\n- can fail with: PlanKept\n- effect: changes something\n- restores: Seats\n")
+                                 .replace("- TicketsSent: reference, the tickets are on their way to the group\n", "- TicketsSent: reference, the tickets are on their way to the group\n- Plan: reference, what it is\n")
                                  .replace("### sendTickets\n- does", "### seatAll\n- does: Airline.seat\n\n### sendTickets\n- does")
                                  .replace("- takes: TravellerId, Seats\n", "- takes: TravellerId, Plan\n");
 
@@ -279,7 +266,7 @@ class RepetitionTest {
 
     @Test
     void read_saysHowToWriteIt_whenAnInvariantUsesAnItemOutsideItsForEach() {
-        var wrong = GROUP.replace("## Steps\n", "## Invariants\n\n### Held\n- must hold: SeatHold is present\n- else: fails with SeatNotConfirmed\n\n## Steps\n")
+        var wrong = (GROUP + "\n## Invariants\n\n### Held\n- must hold: SeatHold is present\n- else: fails with SeatNotConfirmed\n")
                          .replace("- needs: SeatHolds\n", "- needs: SeatHolds, Held\n");
 
         assertThat(check(wrong)).contains(" uses SeatHold for Held, which nothing gives: no input, trigger, named value or step; there is a list of them, so write `SeatHolds.<field>`");
@@ -287,7 +274,7 @@ class RepetitionTest {
 
     @Test
     void read_saysWhatStandsAfterWhere() {
-        var wrong = GROUP.replace("## Steps\n", "## Invariants\n\n### Held\n- must hold: `count of (SeatHolds where row is first) = 1`\n\n## Steps\n");
+        var wrong = GROUP + "\n## Invariants\n\n### Held\n- must hold: `count of (SeatHolds where row is first) = 1`\n";
 
         assertThat(check(wrong)).contains("PS001").contains("After `where` stands only `<field> is over <value>`");
     }
@@ -301,20 +288,18 @@ class RepetitionTest {
         origin: authored
         ---
         # Check tag
-
         ## Input
         - fact: Tag
-
         ## Output
         - fact: Checked
-
         ## Failures
         - TagUnreadable
-
+        ## Steps
+        ### check
+        - does: Desk.check
         ## Facts
-        - Tag: handle
-        - Checked: handle
-
+        - Tag: reference, what it is
+        - Checked: reference, what it is
         ## Contract
         ### Adapter Desk
         #### check
@@ -322,19 +307,15 @@ class RepetitionTest {
         - gives: Checked
         - can fail with: TagUnreadable
         - effect: none
-
-        ## Steps
-        ### check
-        - does: Desk.check
         """;
 
     /// When the tag of one passenger cannot be read, the hold and the seat were certainly used up for that one, and each of the two
     /// follows from the other. One of them must still be said, because it is not certain for the others.
     @Test
     void tree_saysOneOfTwo_whenEachFollowsFromTheOther() {
-        var tagged = GROUP.replace("- takes: Seat\n- can fail with: none\n- effect: changes\n",
-                                   "- takes: Seat\n- can fail with: none\n- effect: changes\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes\n")
-                          .replace("- TicketsSent: handle\n", "- TicketsSent: handle\n- Tag: handle\n- Checked: handle\n")
+        var tagged = GROUP.replace("- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n",
+                                   "- takes: Seat\n- can fail with: none\n- effect: changes which seats are sold\n- restores: SeatHold\n#### print\n- takes: Seat\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: changes something\n- inverse: tear\n- replaces: Seat\n#### tear\n- takes: Tag\n- can fail with: none\n- effect: changes something\n")
+                          .replace("- TicketsSent: reference, the tickets are on their way to the group\n", "- TicketsSent: reference, the tickets are on their way to the group\n- Tag: reference, what it is\n- Checked: reference, what it is\n")
                           .replace("- TicketsNotSent\n", "- TicketsNotSent\n- TagUnreadable\n")
                           .replace("- does: Airline.confirm\n- needs: Payment\n", "- does: Airline.confirm\n- needs: Payment\n\n#### printTag\n- does: Airline.print\n\n#### checkTag\n- does: check-tag\n");
 
@@ -344,8 +325,8 @@ class RepetitionTest {
 
     @Test
     void read_refuses_whenTwoForEachUseUpTheSameItems() {
-        var twice = GROUP.replace("- Seats: list of Seat\n", "- Seats: list of Seat\n- Labels: list of Label\n- Label: handle\n")
-                         .replace("#### cancel\n", "#### label\n- takes: SeatHold\n- gives: Label\n- can fail with: SeatNotConfirmed\n- effect: changes\n- inverse: peel\n#### peel\n- takes: Label\n- can fail with: none\n- effect: changes\n#### cancel\n")
+        var twice = GROUP.replace("- Seats: list of Seat\n", "- Seats: list of Seat\n- Labels: list of Label\n- Label: reference, what it is\n")
+                         .replace("#### cancel\n", "#### label\n- takes: SeatHold\n- gives: Label\n- can fail with: SeatNotConfirmed\n- effect: changes something\n- inverse: peel\n#### peel\n- takes: Label\n- can fail with: none\n- effect: changes something\n#### cancel\n")
                          .replace("### sendTickets\n- does", "### For each SeatHold of SeatHolds, collected as Labels\n#### labelHold\n- does: Airline.label\n\n### sendTickets\n- does");
 
         assertThat(check(twice)).isEmpty();
@@ -354,7 +335,7 @@ class RepetitionTest {
 
     @Test
     void read_refuses_whenStepsForTheSameItemsHaveOneName() throws IOException {
-        var text = Files.readString(CORPUS.resolve("invite-guests.md"));
+        var text = Files.readString(CORPUS.resolve("invite-guests.ps.md"));
 
         assertThat(check(text.replace("#### printBadge", "#### reserveRoom"))).contains("PS206 there is already a step named reserveRoom");
         assertThat(check(text.replace("collected as Badges", "collected as Rooms"))).contains("PS206 there is already a step named for each Guest collected as Rooms");
@@ -371,7 +352,7 @@ class RepetitionTest {
     void read_accepts_whenTheOneChangeAndTheItemsNeverMeet() {
         var given = GROUP.replace("- FlightId: value text\n", "- FlightId: value text\n- Time: choice of now, later\n")
                          .replace("## Input\n", "## Input\n- fact: Time\n")
-                         .replace("#### release\n", "#### holdAll\n- takes: FlightId, Passengers\n- gives: SeatHolds\n- can fail with: FlightFull\n- effect: changes\n- inverse: releaseAll\n#### releaseAll\n- takes: SeatHolds\n- can fail with: none\n- effect: changes\n"
+                         .replace("#### release\n", "#### holdAll\n- takes: FlightId, Passengers\n- gives: SeatHolds\n- can fail with: FlightFull\n- effect: changes something\n- inverse: releaseAll\n#### releaseAll\n- takes: SeatHolds\n- can fail with: none\n- effect: changes something\n"
                                                      + "#### find\n- takes: FlightId, Passengers\n- gives: SeatHolds\n- can fail with: FlightFull\n- effect: none\n#### release\n")
                          .replace("### For each Passenger of Passengers, collected as SeatHolds\n\n#### holdSeat\n- does: Airline.hold\n",
                                   "### holdAll\n- does: Airline.holdAll\n- runs when: Time is later\n### findHolds\n- does: Airline.find\n- runs when: Time is now\n");
@@ -393,12 +374,12 @@ class RepetitionTest {
     @Test
     void tree_namesTheTransactionOnce_whenEachItemHasOne() {
         var meals = GROUP.replace("- inverse: cancel\n- replaces: SeatHold\n#### cancel\n- takes: Seat\n",
-                                  "- replaces: SeatHold\n#### addMeal\n- takes: SeatHold\n- gives: Meal\n- can fail with: SeatNotConfirmed\n- effect: changes\n"
+                                  "- replaces: SeatHold\n#### addMeal\n- takes: SeatHold\n- gives: Meal\n- can fail with: SeatNotConfirmed\n- effect: changes something\n"
                                   + "#### printTag\n- takes: Seat, Meal\n- gives: Tag\n- can fail with: SeatNotConfirmed\n- effect: none\n#### cancel\n- takes: Seat, Meal\n")
                          .replace("### Adapter Mail\n", "### Transaction SeatWithMeal\n- of: Airline.confirm, Airline.addMeal\n- inverse: Airline.cancel\n### Adapter Mail\n")
                          .replace("- does: Airline.confirm\n- needs: Payment\n",
                                   "- does: Airline.confirm\n- needs: Payment\n#### orderMeal\n- does: Airline.addMeal\n#### printTag\n- does: Airline.printTag\n")
-                         .replace("- SeatHold: handle\n", "- SeatHold: handle\n- Meal: handle\n- Tag: handle\n");
+                         .replace("- SeatHold: reference, the seat, kept for this customer\n", "- SeatHold: reference, the seat, kept for this customer\n- Meal: reference, what it is\n- Tag: reference, what it is\n");
 
         assertThat(check(meals)).isEmpty();
         assertThat(tree(meals)).contains("hold seat unless seat with meal is done").doesNotContain("@", "or seat with meal");
@@ -462,18 +443,18 @@ class RepetitionTest {
     }
 
     private static Option<String> sibling(String name) {
-        return Option.option(Map.of("check-tag.md", CHECK_TAG, "confirm-all.md", CONFIRM_ALL, "confirm-all-restoring.md", CONFIRM_ALL_RESTORING, "confirm-one.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
+        return Option.option(Map.of("check-tag.ps.md", CHECK_TAG, "confirm-all.ps.md", CONFIRM_ALL, "confirm-all-restoring.ps.md", CONFIRM_ALL_RESTORING, "confirm-one.ps.md", CONFIRM_ONE).get(name)).orElse(() -> file(name));
     }
 
     /// Without the name of the file and the line. Each case is read as a draft, which may also do too early what cannot be
     /// undone (PS137): what is undone then must be right too.
     private static String check(String text) {
         return read(text).fold(Cause::message, spec -> Refused.refused(spec.questions().stream().filter(question -> question.fault() != Fault.TOO_EARLY).toList()).message())
-                         .replaceAll("(?m)^group.md:\\d+: ", "");
+                         .replaceAll("(?m)^group.ps.md:\\d+: ", "");
     }
 
     private static Result<Spec> read(String text) {
-        return LANGUAGE.read("group.md", text.replace("state: final", "state: draft"), RepetitionTest::sibling);
+        return LANGUAGE.read("group.ps.md", text.replace("state: final", "state: draft"), RepetitionTest::sibling);
     }
 
     /// Without the lines that draw it.

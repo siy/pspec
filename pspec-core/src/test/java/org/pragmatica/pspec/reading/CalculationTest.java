@@ -110,7 +110,7 @@ class CalculationTest {
         list of Line;      Lines where size is over 5; the items have no field size
         """)
     void read_refuses(String type, String expression, String message) {
-        assertThat(messages(PROBE.formatted(type, expression, "exact"))).startsWith("probe.md:34: PS125 Other: " + message).doesNotContain("\n");
+        assertThat(messages(PROBE.formatted(type, expression, "exact"))).startsWith("probe.ps.md:34: PS125 Other: " + message).doesNotContain("\n");
     }
 
     @Test
@@ -141,7 +141,7 @@ class CalculationTest {
         Name is basic;       PS125 `Name is basic`: `is` takes a choice, and this is text
         """)
     void read_refusesACondition(String condition, String message) {
-        assertThat(messages(withInvariant(condition))).isEqualTo("probe.md:37: " + message);
+        assertThat(messages(withInvariant(condition))).isEqualTo("probe.ps.md:37: " + message);
     }
 
     private static String withInvariant(String condition) {
@@ -149,7 +149,7 @@ class CalculationTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("probe.md", text, _ -> Option.none())
+        return LANGUAGE.read("probe.ps.md", text, _ -> Option.none())
                        .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS110 ") && !message.contains(" PS136 ")).collect(Collectors.joining("\n")));
     }
 }

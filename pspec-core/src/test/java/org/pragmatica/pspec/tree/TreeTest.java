@@ -13,39 +13,37 @@ class TreeTest {
     /// Adapter calls: `save` can be undone, `send` and `post` cannot, `look` changes nothing.
     private static final String CONTRACT = """
         ## Trigger
-        - gives: Order
-
+        - gives: Order, Orders
+        %s
         ## Contract
         ### Adapter Shop
         #### save
         - takes: Order
         - gives: Saved
         - can fail with: NotSaved
-        - effect: changes
+        - effect: changes something
         - inverse: remove
         #### remove
         - takes: Saved
         - can fail with: none
-        - effect: changes
+        - effect: changes something
         #### send
         - takes: Order
         - gives: Sent
         - can fail with: NotSent
-        - effect: changes
+        - effect: changes something
         - inverse: cannot be undone
         #### post
         - takes: Order
         - gives: Sent
         - can fail with: NotPosted
-        - effect: changes
+        - effect: changes something
         - inverse: cannot be undone
         #### look
         - takes: Order
         - gives: Seen
         - can fail with: NotSeen
         - effect: none
-
-        ## Steps
         """;
 
     @Test
@@ -106,8 +104,8 @@ class TreeTest {
     }
 
     private static String tree(String steps) {
-        var text = "---\nps: 1.0-pre.1\nkind: use case\nstate: draft\norigin: authored\n---\n# Probe\n\n" + CONTRACT.replace("gives: Order\n\n", "gives: Order, Orders\n\n") + steps;
+        var text = "---\nps: 1.0-pre.1\nkind: use case\nstate: draft\norigin: authored\n---\n# Probe\n\n" + CONTRACT.formatted("## Steps\n" + steps);
 
-        return LANGUAGE.read("probe.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree);
+        return LANGUAGE.read("probe.ps.md", text, _ -> Option.none()).flatMap(Tree::tree).fold(Cause::message, tree -> tree);
     }
 }

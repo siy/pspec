@@ -6,14 +6,14 @@ Markdown file that people read as a document and tools read as data. `pspec` che
 **Status: early work, version 0.1.0 in progress.** The language is described and has examples. The tool checks a
 specification and draws its tree, turns it into JSON and back, and compares two of them. There is no release yet.
 
-    pspec check buy-ticket.md      says whether the file is valid, or every reason why it is not
-    pspec tree buy-ticket.md       draws the process
-    pspec model buy-ticket.md      writes everything the file says as JSON, for other tools
-    pspec write buy-ticket.json    turns such JSON into a specification again
-    pspec diff old.md new.md       says where two files mean something else, whatever their wording
-    pspec prove buy-ticket.md      says whether the invariants follow from the rules; needs the solver Z3
+    pspec check buy-ticket.ps.md        says whether the file is valid, or every reason why it is not
+    pspec tree buy-ticket.ps.md         draws the process
+    pspec model buy-ticket.ps.md        writes everything the file says as JSON, for other tools
+    pspec write buy-ticket.json         turns such JSON into a specification again
+    pspec diff old.ps.md new.ps.md      says where two files mean something else, whatever their wording
+    pspec prove buy-ticket.ps.md        says whether the invariants follow from the rules; needs the solver Z3
 
-A piece of the tree of [buy a ticket](language/corpus/buy-ticket.md). Nobody wrote the order or the undo; both follow
+A piece of the tree of [buy a ticket](language/corpus/buy-ticket.ps.md). Nobody wrote the order or the undo; both follow
 from what each step takes, gives and changes:
 
     ├─ reserve seat                                            ✗ SeatUnavailable, SeatOutsideVenue
@@ -22,12 +22,12 @@ from what each step takes, gives and changes:
     │  └─ when it fails, undo reserve seat
 
 An order that nobody thought of is refused where it does harm. Here somebody took one line out of
-[rent a bike](language/corpus/rent-bike.md), the one that says that unlocking the bike needs the deposit hold:
+[rent a bike](language/corpus/rent-bike.ps.md), the one that says that unlocking the bike needs the deposit hold:
 
-    rent-bike.md:120: PS137 step unlockBike cannot be undone, and may be done before it is known whether step
+    rent-bike.ps.md:51: PS137 step unlockBike cannot be undone, and may be done before it is known whether step
         holdDeposit fails; let it wait with `- needs: DepositHold`
 
-`pspec diff` shows what follows from a change. Without `- needs: CopyHold` in [lend a book](language/corpus/lend-book.md)
+`pspec diff` shows what follows from a change. Without `- needs: CopyHold` in [lend a book](language/corpus/lend-book.ps.md)
 the deposit no longer waits for the copy:
 
     steps / takeDeposit / needs
@@ -40,12 +40,13 @@ the deposit no longer waits for the copy:
 
 A line that is almost right is refused, with what to write instead:
 
-    rent-bike.md:29: PS004 there is no section `## Failure`; did you mean `## Failures`?
-    rent-bike.md:77: PS001 `effect` takes `none` or `changes`; not understood from here on: nothing
-    rent-bike.md:122: PS005 the colon belongs right after the key; write `- needs: ...`
+    rent-bike.ps.md:29: PS004 there is no section `## Failure`; did you mean `## Failures`?
+    rent-bike.ps.md:53: PS005 the colon belongs right after the key; write `- needs: ...`
+    rent-bike.ps.md:97: PS001 `effect` takes `none`, or `changes` and then what it changes (`changes the copies on the shelf`);
+        not understood from here on: nothing
 
 A step can run another specification. The tree opens it, and what is undone reaches across both. In
-[book a trip](language/corpus/book-trip.md) the payment is one step with a file of its own:
+[book a trip](language/corpus/book-trip.ps.md) the payment is one step with a file of its own:
 
     ├─ hold seat                                  ✗ FlightFull
     ├─ take payment  (see take-payment)
@@ -59,7 +60,7 @@ A step can run another specification. The tree opens it, and what is undone reac
     │  └─ when it fails, undo in this order: take payment (may fail:
     │       RefundRejected), hold seat
 
-What is done `For each` item is undone for each item. In [book a group](language/corpus/book-group.md) every traveller gets a
+What is done `For each` item is undone for each item. In [book a group](language/corpus/book-group.ps.md) every traveller gets a
 seat, or nobody does. Seats are held first and confirmed at the end, so some may be confirmed when one fails:
 
     ├─ for each seat hold
@@ -70,7 +71,7 @@ seat, or nobody does. Seats are held first and confirmed at the end, so some may
     │          unless confirm seat is done)
 
 `pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
-[issue an invoice](language/corpus/issue-invoice.md) no longer asks whether the buyer is abroad:
+[issue an invoice](language/corpus/issue-invoice.ps.md) no longer asks whether the buyer is abroad:
 
     ReverseChargeOnlyAbroad: can break
         LineVatTreatment of item 1: rate is 0%, reverseCharge is yes

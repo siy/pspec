@@ -30,6 +30,9 @@ class ProofsTest {
         origin: authored
         ---
         # Probe
+        ## Steps
+        ### work
+        - does: Work
         ## Facts
         - Answer: value %s
         ## Named values
@@ -45,9 +48,6 @@ class ProofsTest {
         - must hold: %s
         ### Wrong
         - must hold: %s
-        ## Steps
-        ### work
-        - does: Work
         """;
 
     @BeforeAll
@@ -86,7 +86,7 @@ class ProofsTest {
     void proofs_workOutTheSame(String type, String expression, String rounding, String values, String said, String gives) {
         var named = Stream.of(values.split(",(?=[A-Z])")).map(value -> "- " + value.replace("=", ": ") + "\n").collect(Collectors.joining());
 
-        assertThat(findings("probe.md", PROBE.formatted(type, named, expression, rounding, isAnswer(gives), isAnswer(said))))
+        assertThat(findings("probe.ps.md", PROBE.formatted(type, named, expression, rounding, isAnswer(gives), isAnswer(said))))
             .contains("Right: proved")
             .contains("Wrong: can break\n    Answer is " + gives);
     }
@@ -101,21 +101,21 @@ class ProofsTest {
 
     @Test
     void proofs_followFromTheRules_ofCompleteSpecifications() throws IOException {
-        assertThat(findings("issue-invoice.md", corpus("issue-invoice.md"))).contains("TotalsAddUp: proved for lists of up to 3 items", "ReverseChargeOnlyAbroad: proved for lists of up to 3 items", "DiscountWithinLine: rests on what is called");
-        assertThat(findings("reimburse-expense-claim.md", corpus("reimburse-expense-claim.md"))).contains("ExcessAddsUp: proved for lists of up to 3 items", "ReimbursedWithinLimit: proved\n", "BigClaimReviewed: rests on what is called", "LineClaimedOnce: not known\n    not looked at: groups of items");
-        assertThat(findings("rent-bike.md", corpus("rent-bike.md"))).isEqualTo("DepositNotNegative: proved");
+        assertThat(findings("issue-invoice.ps.md", corpus("issue-invoice.ps.md"))).contains("TotalsAddUp: proved for lists of up to 3 items", "ReverseChargeOnlyAbroad: proved for lists of up to 3 items", "DiscountWithinLine: rests on what is called");
+        assertThat(findings("reimburse-expense-claim.ps.md", corpus("reimburse-expense-claim.ps.md"))).contains("ExcessAddsUp: proved for lists of up to 3 items", "ReimbursedWithinLimit: proved\n", "BigClaimReviewed: rests on what is called", "LineClaimedOnce: not known\n    not looked at: groups of items");
+        assertThat(findings("rent-bike.ps.md", corpus("rent-bike.ps.md"))).isEqualTo("DepositNotNegative: proved");
     }
 
     /// Each change breaks what was proved before, and nothing else.
     @ParameterizedTest
     @CsvSource(delimiter = ';', quoteCharacter = '~', textBlock = """
-        rent-bike.md;     | 0.00 EUR  |;                             | -5.00 EUR |;                         DepositNotNegative;      MemberTier is gold
-        price-parcel.md;  | 1 | at least FreeFrom |;                  | 1 | over FreeFrom |;                   LargeOrdersFree;         OrderValue is 50.00 EUR
-        issue-invoice.md; `net + vat`, exact;                         `net + vat`, rounded half up to 1;    TotalsAddUp;             InvoiceTotals: net is
-        issue-invoice.md; `net + vat`, exact;                         `net + net * rate`, exact;            TotalsAddUp;             InvoiceTotals: net is
-        issue-invoice.md; | 1 | business  | not Ruritania |;          | 1 | business  | any           |;    ReverseChargeOnlyAbroad; BuyerCountry is "RR"
-        reimburse-expense-claim.md; `min(amountInRur, allowed)`;      `max(amountInRur, allowed)`;          ReimbursedWithinLimit;   LineCap of item 1 is
-        reimburse-expense-claim.md; where excess is over 0.00 RUR;    where excess is over 1.00 RUR;        ExcessAddsUp;            ClaimTotals: excess is
+        rent-bike.ps.md;     | 0.00 EUR  |;                             | -5.00 EUR |;                         DepositNotNegative;      MemberTier is gold
+        price-parcel.ps.md;  | 1 | at least FreeFrom |;                  | 1 | over FreeFrom |;                   LargeOrdersFree;         OrderValue is 50.00 EUR
+        issue-invoice.ps.md; `net + vat`, exact;                         `net + vat`, rounded half up to 1;    TotalsAddUp;             InvoiceTotals: net is
+        issue-invoice.ps.md; `net + vat`, exact;                         `net + net * rate`, exact;            TotalsAddUp;             InvoiceTotals: net is
+        issue-invoice.ps.md; | 1 | business  | not Ruritania |;          | 1 | business  | any           |;    ReverseChargeOnlyAbroad; BuyerCountry is "RR"
+        reimburse-expense-claim.ps.md; `min(amountInRur, allowed)`;      `max(amountInRur, allowed)`;          ReimbursedWithinLimit;   LineCap of item 1 is
+        reimburse-expense-claim.ps.md; where excess is over 0.00 RUR;    where excess is over 1.00 RUR;        ExcessAddsUp;            ClaimTotals: excess is
         """)
     void proofs_nameTheCase_inWhichARuleBreaksAnInvariant(String file, String right, String wrong, String invariant, String about) throws IOException {
         var text = withoutExamples(corpus(file));
@@ -128,51 +128,51 @@ class ProofsTest {
     /// One item is enough here, and every record has a line.
     @Test
     void proofs_giveTheShortestCase() throws IOException {
-        var invoice = withoutExamples(corpus("issue-invoice.md")).replace("| 1 | business  | not Ruritania |", "| 1 | business  | any           |");
+        var invoice = withoutExamples(corpus("issue-invoice.ps.md")).replace("| 1 | business  | not Ruritania |", "| 1 | business  | any           |");
 
-        assertThat(findings("issue-invoice.md", invoice)).contains("    BuyerKind is business\n", "    BuyerCountry is \"RR\"", "    LineVatTreatment of item 1: rate is 0%, reverseCharge is yes\n").doesNotContain("item 2");
+        assertThat(findings("issue-invoice.ps.md", invoice)).contains("    BuyerKind is business\n", "    BuyerCountry is \"RR\"", "    LineVatTreatment of item 1: rate is 0%, reverseCharge is yes\n").doesNotContain("item 2");
     }
 
     /// The case is real when nothing was left out.
     @Test
     void proofs_sayWhatWasLeftOut_whenACaseMayBeNone() throws IOException {
-        var claim = withoutExamples(corpus("reimburse-expense-claim.md")).replace("`min(amountInRur, allowed)`", "`max(amountInRur, allowed)`");
+        var claim = withoutExamples(corpus("reimburse-expense-claim.ps.md")).replace("`min(amountInRur, allowed)`", "`max(amountInRur, allowed)`");
 
-        assertThat(findings("reimburse-expense-claim.md", claim)).contains("ReimbursedWithinLimit: may break\n    unless this rules it out: ").contains("LineClaimedOnce");
-        assertThat(findings("rent-bike.md", withoutExamples(corpus("rent-bike.md")).replace("| 0.00 EUR  |", "| -5.00 EUR |"))).contains("DepositNotNegative: can break\n");
+        assertThat(findings("reimburse-expense-claim.ps.md", claim)).contains("ReimbursedWithinLimit: may break\n    unless this rules it out: ").contains("LineClaimedOnce");
+        assertThat(findings("rent-bike.ps.md", withoutExamples(corpus("rent-bike.ps.md")).replace("| 0.00 EUR  |", "| -5.00 EUR |"))).contains("DepositNotNegative: can break\n");
     }
 
     @Test
     void proofs_doNotKnowWhichOfSeveralRulesGivesAFact() throws IOException {
-        var bike = withoutExamples(corpus("rent-bike.md"));
+        var bike = withoutExamples(corpus("rent-bike.ps.md"));
         int at = bike.indexOf("### DepositAmount");
         var rule = bike.substring(at, bike.indexOf("\n## ", at));
         var text = bike.replace(rule, rule + "\n" + rule.replace("### DepositAmount", "### WinterDeposit") + "\n")
                        .replace("- does: DepositAmount\n", "- runs when: MemberTier is basic\n- does: DepositAmount\n\n### priceInWinter\n- runs when: MemberTier is gold\n- does: WinterDeposit\n");
 
-        assertThat(findings("rent-bike.md", text)).startsWith("DepositNotNegative: may break\n    unless this rules it out: Deposit, which several rules give");
+        assertThat(findings("rent-bike.ps.md", text)).startsWith("DepositNotNegative: may break\n    unless this rules it out: Deposit, which several rules give");
     }
 
     /// From what cannot be, everything follows. That is no proof.
     @Test
     void proofs_sayThatInvariantsContradict() throws IOException {
-        var text = corpus("chrono.md").replace("### PickupInSeason", "### PickupEarly\n- must hold: `PickupDate < 2026-02-01`\n- else: problem PickupOutOfSeason\n\n### PickupInSeason");
+        var text = corpus("chrono.ps.md").replace("### PickupInSeason", "### PickupEarly\n- must hold: `PickupDate < 2026-02-01`\n- else: problem PickupOutOfSeason\n\n### PickupInSeason");
 
-        assertThat(findings("chrono.md", text)).contains("NoSundayPickup: cannot hold together with the others\n    these cannot all hold: ").contains("PickupEarly");
+        assertThat(findings("chrono.ps.md", text)).contains("NoSundayPickup: cannot hold together with the others\n    these cannot all hold: ").contains("PickupEarly");
     }
 
     @Test
     void proofs_sayThatAConditionNeverHolds() throws IOException {
-        var text = corpus("rent-bike.md").replace("- must hold: `Deposit >= 0.00 EUR`", "- when: `Deposit > 50.00 EUR`\n- must hold: `Deposit < 0.00 EUR`");
+        var text = corpus("rent-bike.ps.md").replace("- must hold: `Deposit >= 0.00 EUR`", "- when: `Deposit > 50.00 EUR`\n- must hold: `Deposit < 0.00 EUR`");
 
-        assertThat(findings("rent-bike.md", text)).isEqualTo("DepositNotNegative: its condition never holds");
+        assertThat(findings("rent-bike.ps.md", text)).isEqualTo("DepositNotNegative: its condition never holds");
     }
 
     @Test
     void proofs_sayThatAnInvariantNeverRefuses() throws IOException {
-        var text = corpus("chrono.md").replace("### PickupInSeason", "### PickupThisCentury\n- must hold: `PickupDate >= 2001-01-01`\n- else: problem PickupOutOfSeason\n\n### PickupInSeason");
+        var text = corpus("chrono.ps.md").replace("### PickupInSeason", "### PickupThisCentury\n- must hold: `PickupDate >= 2001-01-01`\n- else: problem PickupOutOfSeason\n\n### PickupInSeason");
 
-        assertThat(findings("chrono.md", text)).contains("PickupThisCentury: never refuses anything");
+        assertThat(findings("chrono.ps.md", text)).contains("PickupThisCentury: never refuses anything");
     }
 
     /// The largest is one of the items and none is above it, whatever kind of value it is.
@@ -185,7 +185,7 @@ class ProofsTest {
         value amount in EUR; amount in EUR; min of Bids; Best <= max of Bids; Best >= max of Bids
         """)
     void proofs_knowTheSmallestAndTheLargest(String bid, String best, String formula, String right, String wrong) {
-        assertThat(findings("bids.md", bids(bid, best, formula, right, wrong, "")))
+        assertThat(findings("bids.ps.md", bids(bid, best, formula, right, wrong, "")))
             .contains("Right: proved for lists of up to 3 items")
             .contains("Wrong: can break\n    Best is ");
     }
@@ -196,15 +196,15 @@ class ProofsTest {
         var text = bids("record of price amount in EUR", "amount in EUR", "max of Bids.price", "Best >= min of Bids.price", "Best > min of Bids.price", "- runs when: `count of Bids > 0`\n");
         var onlyTheStep = text.replaceAll("(?s)### Some\n.*?(?=### Right)", "");
 
-        assertThat(findings("bids.md", onlyTheStep)).contains("Right: may break\n    unless this rules it out: an empty list has no `max of Bids.price`").contains("Wrong: can break");
+        assertThat(findings("bids.ps.md", onlyTheStep)).contains("Right: may break\n    unless this rules it out: an empty list has no `max of Bids.price`").contains("Wrong: can break");
     }
 
     /// `at least one` in the input is enough.
     @Test
     void proofs_knowThatTheInputHasAnItem() throws IOException {
-        var offers = corpus("compare-offers.md").replace("## Steps\n", "## Invariants\n### InOrder\n- must hold: `Comparison.lowest <= max of Offers.price`\n\n## Steps\n");
+        var offers = corpus("compare-offers.ps.md") + "\n## Invariants\n### InOrder\n- must hold: `Comparison.lowest <= max of Offers.price`\n";
 
-        assertThat(findings("compare-offers.md", offers)).isEqualTo("InOrder: proved for lists of up to 3 items");
+        assertThat(findings("compare-offers.ps.md", offers)).isEqualTo("InOrder: proved for lists of up to 3 items");
     }
 
     private static String bids(String bid, String best, String formula, String right, String wrong, String step) {
@@ -218,26 +218,26 @@ class ProofsTest {
             # Pick
             ## Input
             - fact: Bids
+            ## Steps
+            ### pick
+            %6$s- does: Pick
             ## Facts
             - Bids: list of Bid
-            - Bid: %s
-            - Best: value %s
+            - Bid: %1$s
+            - Best: value %2$s
             ## Rules
             ### Pick
             - kind: formulas
             - gives: Best
-            - Best: `%s`, exact
+            - Best: `%3$s`, exact
             ## Invariants
             ### Some
             - must hold: `count of Bids > 0`
             - else: problem NoBids
             ### Right
-            - must hold: `%s`
+            - must hold: `%4$s`
             ### Wrong
-            - must hold: `%s`
-            ## Steps
-            ### pick
-            %s- does: Pick
+            - must hold: `%5$s`
             """.formatted(bid, best, formula, right, wrong, step);
     }
 

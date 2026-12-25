@@ -16,14 +16,14 @@ section	Input
 section	On invalid input
 section	Output
 section	Failures
+section	Steps
+section	Undo
 section	Facts
 section	Named values
 section	Rules
 section	Contract
 section	Adapter guarantees
 section	Invariants
-section	Steps
-section	Undo
 section	States
 section	Transitions
 section	Entries
@@ -59,7 +59,7 @@ key	LeafKey	takes	PathList
 key	LeafKey	can do without	NameList
 key	LeafKey	gives	Name
 key	LeafKey	can fail with	(KwNone / NameList)
-key	LeafKey	effect	(KwNone / KwChanges)
+key	LeafKey	effect	(KwNone / KwChanges Text)
 key	LeafKey	inverse	Inverse
 key	LeafKey	replaces	NameList
 key	LeafKey	restores	NameList
@@ -102,7 +102,7 @@ form	PathList	X	facts or their fields (`Order.total`), with commas between them
 form	SpecRef	X	a rule, or a call with its adapter (`Payments.hold`)
 form	Inverse	cannot be undone	the call that undoes it (`Payments.release`), or `cannot be undone`
 form	(KwNone / NameList)	none	failure names with commas between them, or `none`
-form	(KwNone / KwChanges)	none	`none` or `changes`
+form	(KwNone / KwChanges Text)	none	`none`, or `changes` and then what it changes (`changes the copies on the shelf`)
 form	Text	x	plain words
 form	Scope	the process	`the process`, `each <Item> of <List>`, or `<List> grouped by <field>`
 form	Condition	`1 = 1`	an expression between backticks (Total > 0.00 EUR) or `<Fact> is <case>`, joined by `and`
@@ -117,7 +117,7 @@ place	Input	### Each_	-	x: text, optional becomes X	`- <field>: <type>, required
 place	On invalid input	##	OnInvalidKey	-	-
 place	Output	##	OutputFact	x: X	`- <field>: <Fact or Fact.field>`, with `, optional` at the end when it may be missing
 place	Failures	##	-	X	`- <Failure>` or `- <Failure>: carries <what>`
-place	Facts	##	-	X: handle	`- <Fact>: value <type>`, or `record of`, `list of`, `choice of`, `handle`, `permission`
+place	Facts	##	-	X: permission	`- <Fact>: value <type>`, or `record of`, `list of`, `choice of`, `reference, <what it is>`, `permission`
 place	Named values	##	-	X: 1	`- <Name>: <value>`
 place	Rules	##	-	-	-
 place	Rules	###_	RuleKey	x: `1`, exact	`- <name>: <expression between backticks>, exact`, or `rounded half up to 0.01` at the end
@@ -145,7 +145,7 @@ place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
 place	Entries	#### Under failure	FailureMode	-	-
 # word	words with a meaning inside a value (space-separated)
-word	gives of becomes required optional carries value record handle list choice permission
+word	gives of becomes required optional carries value record reference list choice permission
 word	exact rounded half even up down to else
 word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try
 word	min max count sum any all day days weekday time between position problem where over in and or not

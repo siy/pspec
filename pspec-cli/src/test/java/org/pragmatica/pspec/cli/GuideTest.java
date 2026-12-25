@@ -27,10 +27,10 @@ class GuideTest {
     private static final Command COMMAND = Command.command(Language.language().unwrap(), Solver.installed("no-such-solver"));
     private static final Pattern BLOCK = Pattern.compile("(?ms)^```\\n(.*?)^```$");
     private static final Pattern PART = Pattern.compile("(?m)^(?=### )");
-    private static final List<String> ORDER = List.of("Trigger", "Input", "On invalid input", "Output", "Failures", "Facts", "Rules", "Contract", "Steps");
+    private static final List<String> ORDER = List.of("Trigger", "Input", "On invalid input", "Output", "Failures", "Steps", "Facts", "Rules", "Contract");
 
     @ParameterizedTest
-    @CsvSource({"first-specification.md, lend-book.md, 9", "lists-and-totals.md, lend-class-set.md, 8"})
+    @CsvSource({"first-specification.md, lend-book.ps.md, 9", "lists-and-totals.md, lend-class-set.ps.md, 8"})
     void guide_showsWhatTheToolSays_andEndsWithTheExample(String guide, String example, int expected, @TempDir Path folder) throws IOException {
         var sections = new HashMap<String, String>();
         var head = "";

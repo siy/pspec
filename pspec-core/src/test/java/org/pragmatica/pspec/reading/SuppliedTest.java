@@ -35,7 +35,9 @@ class SuppliedTest {
         - lines: list, required becomes Lines
         ## Output
         - fact: Done
-        %s
+        %1$s
+        ## Steps
+        %2$s
         ## Facts
         - Note: value text
         - Tier: choice of basic, silver, gold
@@ -44,10 +46,10 @@ class SuppliedTest {
         - Country: value text
         - Line: value text
         - Lines: list of Line
-        - Fee: handle
-        - Mark: handle
+        - Fee: reference, what it is
+        - Mark: reference, what it is
         - Marks: list of Mark
-        - Seen: handle
+        - Seen: reference, what it is
         ## Contract
         ### Adapter Desk
         #### fee
@@ -85,8 +87,6 @@ class SuppliedTest {
         - must hold: `Fee != Mark`
         ### FeeDiffers
         - must hold: `Fee != Mark`
-        ## Steps
-        %s
         """;
 
     /// Steps are separated by `/`: a name, what it does, and its keys, separated by commas.
@@ -163,8 +163,8 @@ class SuppliedTest {
 
     @Test
     void read_refuses_whenTheOutputItselfMayBeMissing() throws IOException {
-        var text = Files.readString(Path.of("..", "language", "corpus", "price-parcel.md"));
-        var parcel = Files.readString(Path.of("..", "language", "corpus", "send-parcel.md")).replaceFirst("(?s)- fact: SentParcel\n.*?\n\n", "- fact: %s\n\n");
+        var text = Files.readString(Path.of("..", "language", "corpus", "price-parcel.ps.md"));
+        var parcel = Files.readString(Path.of("..", "language", "corpus", "send-parcel.ps.md")).replaceFirst("(?s)- fact: SentParcel\n.*?\n\n", "- fact: %s\n\n");
 
         assertThat(messages(text)).isEmpty();
         assertThat(messages(text.replace("## Output\n- fact: Postage", "## Output\n- fact: Postge"))).contains("PS111 the output is Postge, which nothing gives; let a step give it, or say under it which fields it has");
@@ -174,12 +174,12 @@ class SuppliedTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("parcel.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("parcel.ps.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 
     @Test
     void read_accepts_anOptionalInputThatAnInvariantDemands() {
-        var demanded = PROBE.replace("## Steps\n", "### NoteGiven\n- must hold: Note is present\n- else: problem NoteMissing\n## Steps\n");
+        var demanded = PROBE + "### NoteGiven\n- must hold: Note is present\n- else: problem NoteMissing\n";
 
         assertThat(missing(demanded, "", steps("b note", "###"))).isEmpty();
         assertThat(missing(demanded.replace("- must hold: Note is present", "- when: Paid is yes\n- must hold: Note is present"), "", steps("b note", "###"))).startsWith("step b uses Note");
@@ -189,14 +189,14 @@ class SuppliedTest {
     void read_refuses_aCallThatCanDoWithoutWhatItDoesNotTake() {
         var text = PROBE.formatted("", steps("a fee / b use", "###"));
 
-        assertThat(LANGUAGE.read("probe.md", text.replace("- can do without: Fee, Note", "- can do without: Fee, Mark"), _ -> Option.none()).map(spec -> spec.questions().stream().map(Cause::message).toList()).unwrap())
+        assertThat(LANGUAGE.read("probe.ps.md", text.replace("- can do without: Fee, Note", "- can do without: Fee, Mark"), _ -> Option.none()).map(spec -> spec.questions().stream().map(Cause::message).toList()).unwrap())
             .anyMatch(message -> message.contains("PS126 Desk.ship can do without Mark, which it does not take"));
     }
 
     /// The gap that this was written for.
     @Test
     void read_refuses_anInvoiceWithoutAStatusForNoVatNumber() throws IOException {
-        var invoice = Files.readString(Path.of("..", "language", "corpus", "issue-invoice.md"));
+        var invoice = Files.readString(Path.of("..", "language", "corpus", "issue-invoice.ps.md"));
         var gone = invoice.replaceFirst("### assumeNoVatNumber\\n- runs when: VatNumber is missing\\n- does: NoVatNumber\\n\\n", "");
 
         assertThat(gone).isNotEqualTo(invoice);
@@ -205,7 +205,7 @@ class SuppliedTest {
     }
 
     private static String invoiceMessages(String text) {
-        return LANGUAGE.read("issue-invoice.md", text, name -> Option.option(sibling(name))).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("issue-invoice.ps.md", text, name -> Option.option(sibling(name))).fold(Cause::message, _ -> "");
     }
 
     private static String sibling(String name) {
@@ -238,7 +238,7 @@ class SuppliedTest {
     }
 
     private static String missing(String probe, String output, String steps) {
-        var said = LANGUAGE.read("probe.md", probe.formatted(output, steps), _ -> Option.none())
+        var said = LANGUAGE.read("probe.ps.md", probe.formatted(output, steps), _ -> Option.none())
                            .fold(cause -> List.of("NOT READ " + cause.message()), spec -> spec.questions().stream().map(Cause::message).toList());
 
         assertThat(said).noneMatch(message -> message.contains(" PS2") || message.startsWith("NOT READ"));

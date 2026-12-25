@@ -7,7 +7,7 @@
 Document     <- Frontmatter Title Para* Body EOF
 Body         <- WorkflowStates / GuaranteesBody / UseCaseBody
 GuaranteesBody <- Facts Contract? Entries
-UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants? Steps? Undo?
+UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Steps? Undo? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants?
 WorkflowStates <- States Transitions?
 
 # ---- frontmatter: flat key: value, key set checked by the runner
@@ -32,7 +32,7 @@ MayMiss      <- Comma KwOptional
 Failures     <- SecFailures Para* (Item0 Name (Colon KwCarries Text)? Para*)+
 Facts        <- SecFacts Para* (FactDecl Para* CaseItem*)+
 FactDecl     <- Item0 Name Colon FactType
-FactType     <- KwValue Text / KwRecord KwOf FieldSpec (Comma NL1? FieldSpec)* / KwHandle / KwPermission / KwList KwOf Name / KwChoice KwOf ChoiceCase (Comma ChoiceCase)*
+FactType     <- KwValue Text / KwRecord KwOf FieldSpec (Comma NL1? FieldSpec)* / KwReference Comma Text / KwPermission / KwList KwOf Name / KwChoice KwOf ChoiceCase (Comma ChoiceCase)*
 FieldSpec    <- Name (!Comma !LineStart InlineTok)+
 ChoiceCase   <- (!Comma InlineTok)+
 CaseItem     <- Item1 (!Colon InlineTok)+ Colon Text Para*
@@ -88,7 +88,7 @@ OutputFact   <- (KFact Name) Para*
 RuleKey      <- (KKind Text / KGives Name / KChosenBy Path / KDriver Name / KFrom Text) Para*
 ContractKey  <- (KReconciliation Path / KReliesOn NameList) Para*
 LeafKey      <- (KTakes PathList / KCanDoWithout NameList / KGives Name / KCanFailWith (KwNone / NameList)
-              / KEffect (KwNone / KwChanges) / KInverse Inverse / KReplaces NameList / KRestores NameList
+              / KEffect (KwNone / KwChanges Text) / KInverse Inverse / KReplaces NameList / KRestores NameList
               / KAtMostOncePer PathList / KDriver Name) Para*
 TransactionOf <- (KOf PathList) Para*
 TransactionInverse <- (KInverse Path) Para*
@@ -136,7 +136,7 @@ CmpOp        <- Le / Ge / Ne / Lt / Gt / Eq
 
 # ---- token choice lists (all %parser)
 # vocabulary: choices
-Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries / KwValue / KwRecord / KwHandle
+Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries / KwValue / KwRecord / KwReference
               / KwList / KwChoice / KwPermission / KwExact / KwRounded / KwHalf / KwEven / KwUp / KwDown / KwTo
               / KwElse / KwNone / KwChanges / KwCannot / KwBe / KwUndone / KwThe / KwProcess / KwEach / KwGrouped
               / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwMin / KwMax
@@ -184,14 +184,14 @@ SecInput             <- < '\n' ([ \t]* '\n')* '## Input' >
 SecOnInvalidInput    <- < '\n' ([ \t]* '\n')* '## On invalid input' >
 SecOutput            <- < '\n' ([ \t]* '\n')* '## Output' >
 SecFailures          <- < '\n' ([ \t]* '\n')* '## Failures' >
+SecSteps             <- < '\n' ([ \t]* '\n')* '## Steps' >
+SecUndo              <- < '\n' ([ \t]* '\n')* '## Undo' >
 SecFacts             <- < '\n' ([ \t]* '\n')* '## Facts' >
 SecNamedValues       <- < '\n' ([ \t]* '\n')* '## Named values' >
 SecRules             <- < '\n' ([ \t]* '\n')* '## Rules' >
 SecContract          <- < '\n' ([ \t]* '\n')* '## Contract' >
 SecAdapterGuarantees <- < '\n' ([ \t]* '\n')* '## Adapter guarantees' >
 SecInvariants        <- < '\n' ([ \t]* '\n')* '## Invariants' >
-SecSteps             <- < '\n' ([ \t]* '\n')* '## Steps' >
-SecUndo              <- < '\n' ([ \t]* '\n')* '## Undo' >
 SecStates            <- < '\n' ([ \t]* '\n')* '## States' >
 SecTransitions       <- < '\n' ([ \t]* '\n')* '## Transitions' >
 SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
@@ -258,7 +258,7 @@ KwOptional <- 'optional'
 KwCarries <- 'carries'
 KwValue <- 'value'
 KwRecord <- 'record'
-KwHandle <- 'handle'
+KwReference <- 'reference'
 KwList <- 'list'
 KwChoice <- 'choice'
 KwPermission <- 'permission'

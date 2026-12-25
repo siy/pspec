@@ -126,7 +126,7 @@ class WorkingTest {
     void read_refusesEveryChangedAnswer_ofTheCorpus() throws IOException {
         int changed = 0;
 
-        for (var name : List.of("issue-invoice.md", "reimburse-expense-claim.md")) {
+        for (var name : List.of("issue-invoice.ps.md", "reimburse-expense-claim.ps.md")) {
             var lines = Files.readAllLines(CORPUS.resolve(name));
 
             for (var at : answers(lines)) {
@@ -188,7 +188,7 @@ class WorkingTest {
     }
 
     private static String messages(String text) {
-        return messages("probe.md", text);
+        return messages("probe.ps.md", text);
     }
 
     private static String messages(String file, String text) {

@@ -26,8 +26,8 @@ END
 pspec=target/native/$name
 corpus=language/corpus
 "$pspec" version
-"$pspec" check $corpus/buy-ticket.md
-"$pspec" tree $corpus/buy-ticket.md | tr -d '\r' | cmp - $corpus/buy-ticket.tree
-"$pspec" model $corpus/rent-bike.md | tr -d '\r' | cmp - $corpus/rent-bike.json
-if "$pspec" check $corpus/unknown-key.refuse.md 2>/dev/null; then echo "a wrong file was accepted"; exit 1; fi
+"$pspec" check $corpus/buy-ticket.ps.md
+"$pspec" tree $corpus/buy-ticket.ps.md | tr -d '\r' | cmp - $corpus/buy-ticket.tree
+"$pspec" model $corpus/rent-bike.ps.md | tr -d '\r' | cmp - $corpus/rent-bike.json
+if "$pspec" check $corpus/unknown-key.refuse.ps.md 2>/dev/null; then echo "a wrong file was accepted"; exit 1; fi
 echo "target/native/$name works"

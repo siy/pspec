@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Every file in language/corpus is accepted or refused as its name says. `<name>.refuse.md` has the codes it is
+/// Every file in language/corpus is accepted or refused as its name says. `<name>.refuse.ps.md` has the codes it is
 /// refused with in `refusals.tsv`; `<name>.tree` is the exact tree of `<name>.md`, and `<name>.json` its exact model.
 class CorpusTest {
     static final Path CORPUS = Path.of("..", "language", "corpus");
@@ -32,16 +32,16 @@ class CorpusTest {
 
     static Stream<Path> files() throws IOException {
         try (var files = Files.list(CORPUS)) {
-            return files.filter(path -> path.toString().endsWith(".md")).sorted().toList().stream();
+            return files.filter(path -> path.toString().endsWith(".ps.md")).sorted().toList().stream();
         }
     }
 
     static Stream<Path> accepted() throws IOException {
-        return files().filter(path -> !path.toString().endsWith(".refuse.md"));
+        return files().filter(path -> !path.toString().endsWith(".refuse.ps.md"));
     }
 
     static Stream<Path> refused() throws IOException {
-        return files().filter(path -> path.toString().endsWith(".refuse.md"));
+        return files().filter(path -> path.toString().endsWith(".refuse.ps.md"));
     }
 
     static Stream<Path> trees() throws IOException {
@@ -65,7 +65,7 @@ class CorpusTest {
     /// Every tree in `examples.md` is the one of the specification that is linked below it.
     @Test
     void examples_showTheTreesAsTheyAre() throws IOException {
-        var shown = Pattern.compile("(?ms)^```\\n(.*?)^```\\n\\n\\[The specification]\\(corpus/(.*?)\\.md\\)").matcher(Files.readString(CORPUS.resolveSibling("examples.md"))).results().toList();
+        var shown = Pattern.compile("(?ms)^```\\n(.*?)^```\\n\\n\\[The specification]\\(corpus/(.*?)\\.ps\\.md\\)").matcher(Files.readString(CORPUS.resolveSibling("examples.md"))).results().toList();
 
         assertThat(shown).hasSize(4);
         for (var tree : shown) {
@@ -76,14 +76,14 @@ class CorpusTest {
     @ParameterizedTest
     @MethodSource("trees")
     void tree_isExactlyTheExpectedOne(Path expected) throws IOException {
-        var spec = expected.resolveSibling(expected.getFileName().toString().replace(".tree", ".md"));
+        var spec = expected.resolveSibling(expected.getFileName().toString().replace(".tree", ".ps.md"));
 
         assertThat(read(spec).flatMap(Tree::tree).fold(Cause::message, tree -> tree)).isEqualTo(Files.readString(expected));
     }
 
     @Test
     void model_isExactlyTheExpectedOne() throws IOException {
-        assertThat(read(CORPUS.resolve("rent-bike.md")).map(Model::model).map(Json::json).unwrap()).isEqualTo(Files.readString(CORPUS.resolve("rent-bike.json")));
+        assertThat(read(CORPUS.resolve("rent-bike.ps.md")).map(Model::model).map(Json::json).unwrap()).isEqualTo(Files.readString(CORPUS.resolve("rent-bike.json")));
     }
 
     /// `unread` marks what the tool passes on without understanding it.

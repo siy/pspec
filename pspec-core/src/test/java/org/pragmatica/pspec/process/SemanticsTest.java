@@ -66,12 +66,12 @@ class SemanticsTest {
     /// The number of the case stands in the first line, and the specification after it.
     private static String answer(String numbered) {
         var parts = numbered.split("\n", 2);
-        var files = Arrays.stream(("case\n" + parts[1]).split("(?m)^--- ")).map(file -> file.split("\n", 2)).collect(Collectors.toMap(file -> file[0] + ".md", file -> file[1]));
+        var files = Arrays.stream(("case\n" + parts[1]).split("(?m)^--- ")).map(file -> file.split("\n", 2)).collect(Collectors.toMap(file -> file[0] + ".ps.md", file -> file[1]));
 
         var draft = files.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, file -> file.getValue().replaceFirst("(?m)^state: final$", "state: draft")));
         var codes = draft.keySet().stream().sorted().flatMap(name -> codes(read(name, draft))).distinct().toList();
 
-        return "=== " + parts[0] + "\n" + (codes.isEmpty() ? accepted(read("case.md", draft).unwrap()) : refused(codes));
+        return "=== " + parts[0] + "\n" + (codes.isEmpty() ? accepted(read("case.ps.md", draft).unwrap()) : refused(codes));
     }
 
     private static Result<Spec> read(String file, Map<String, String> files) {

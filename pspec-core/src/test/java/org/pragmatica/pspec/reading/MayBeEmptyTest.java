@@ -13,9 +13,9 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Every case is a change of `compare-offers.md`; `|` stands for a line break.
+/// Every case is a change of `compare-offers.ps.md`; `|` stands for a line break.
 class MayBeEmptyTest {
-    private static final Path OFFERS = Path.of("..", "language", "corpus", "compare-offers.md");
+    private static final Path OFFERS = Path.of("..", "language", "corpus", "compare-offers.ps.md");
     private static final Language LANGUAGE = Language.language().unwrap();
     private static final String REFUSED = "PS139 `min of Offers.price` has no value when Offers is empty";
 
@@ -79,10 +79,10 @@ class MayBeEmptyTest {
     }
 
     private static String said(String text, String holds, String otherwise) {
-        return said(text.replace("## Steps\n", "## Invariants\n### Some\n- must hold: `" + holds + "`\n" + otherwise + "\n## Steps\n"));
+        return said(text + "\n## Invariants\n### Some\n- must hold: `" + holds + "`\n" + otherwise);
     }
 
     private static String said(String text) {
-        return LANGUAGE.read("case.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("case.ps.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 }

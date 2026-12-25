@@ -19,6 +19,7 @@ final class Meaning {
     private static final Set<String> INFORMS = Set.of("driver",
                                                       "basis",
                                                       "meaning",
+                                                      "changes",
                                                       "remark",
                                                       "source",
                                                       Sharing.DECLARED_IN);

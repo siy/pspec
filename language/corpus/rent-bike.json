@@ -49,7 +49,7 @@
       ]
     },
     {"name": "Deposit", "is": "value", "type": {"type": "amount", "currency": {"named": "EUR"}}},
-    {"name": "DepositHold", "is": "handle"},
+    {"name": "DepositHold", "is": "reference", "meaning": "the deposit, held on the member's card"},
     {
       "name": "StartedRental",
       "is": "record",
@@ -98,6 +98,7 @@
       "gives": "DepositHold",
       "canFailWith": ["DepositDeclined"],
       "effect": "changes",
+      "changes": "how much money is held on the card",
       "inverse": {"call": "Payments.release"},
       "atMostOncePer": ["MemberId", "RentalRequestedAt"]
     },
@@ -106,7 +107,8 @@
       "of": "adapter",
       "takes": ["DepositHold"],
       "canFailWith": [],
-      "effect": "changes"
+      "effect": "changes",
+      "changes": "how much money is held on the card"
     },
     {
       "name": "Docks.unlock",
@@ -115,6 +117,7 @@
       "gives": "StartedRental",
       "canFailWith": ["NoBikeAvailable"],
       "effect": "changes",
+      "changes": "which bikes are out",
       "inverse": {"impossible": true}
     }
   ],

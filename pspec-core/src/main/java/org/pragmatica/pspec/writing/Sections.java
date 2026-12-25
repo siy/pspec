@@ -43,6 +43,10 @@ record Sections(Fields model) {
                                  output(fields(model, "output"))),
                          section("Failures",
                                  own("failures").map(Sections::failure)),
+                         section("Steps",
+                                 own("steps").flatMap(Sections::part)),
+                         section("Undo",
+                                 undo(fields(model, "undo"))),
                          section("Facts",
                                  own("facts").flatMap(Sections::fact)),
                          section("Named values",
@@ -55,10 +59,6 @@ record Sections(Fields model) {
                                  own("adapterGuarantees").flatMap(Sections::adapterGuarantee)),
                          section("Invariants",
                                  own("invariants").flatMap(one -> invariant("###", one))),
-                         section("Steps",
-                                 own("steps").flatMap(Sections::part)),
-                         section("Undo",
-                                 undo(fields(model, "undo"))),
                          section("States",
                                  texts(model, "states").map(name -> "- " + name)),
                          section("Transitions",
@@ -227,6 +227,7 @@ record Sections(Fields model) {
                                                                                                                                "name")
                                                                                                                 + ": " + text(one,
                                                                                                                               "meaning")));
+            case "reference" -> Stream.of(start + ", " + text(fact, "meaning"));
             default -> Stream.of(start);
         };
     }
@@ -374,7 +375,11 @@ record Sections(Fields model) {
                                            key("can do without", texts(call, "canDoWithout")),
                                            key("gives", text(call, "gives")),
                                            canFailWith(call),
-                                           key("effect", text(call, "effect")),
+                                           key("effect",
+                                               Stream.of(text(call, "effect"),
+                                                         text(call, "changes"))
+                                                     .filter(text -> !text.isEmpty())
+                                                     .collect(Collectors.joining(" "))),
                                            inverse(fields(call, "inverse"), name[0] + "."),
                                            key("replaces", texts(call, "replaces")),
                                            key("restores", texts(call, "restores")),

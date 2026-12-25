@@ -21,11 +21,11 @@ class ReconciledTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', textBlock = """
-        book-trip.md;    when step issueTicket fails, undoing takePayment may fail
-        book-group.md;   when step confirmSeat fails, undoing takePayment may fail
-        take-place.md;   when step confirmPlace fails, undoing acceptOffer may fail
-        buy-ticket.md;   ''
-        reimburse-expense-claim.md; when step
+        book-trip.ps.md;    when step issueTicket fails, undoing takePayment may fail
+        book-group.ps.md;   when step confirmSeat fails, undoing takePayment may fail
+        take-place.ps.md;   when step confirmPlace fails, undoing acceptOffer may fail
+        buy-ticket.ps.md;   ''
+        reimburse-expense-claim.ps.md; when step
         """)
     void read_wantsSomebodyToBeTold_whenSomethingMayStay(String file, String message) throws IOException {
         var text = Files.readString(CORPUS.resolve(file));
@@ -42,7 +42,7 @@ class ReconciledTest {
         - takes: Unfinished|- can fail with: none; - takes: Unfinished|- can fail with: NotWritten; the reconciliation is ReconciliationLog.record, which can fail, and then nobody hears of it
         """)
     void read_refusesACallThatTellsNobody(String right, String wrong, String message) throws IOException {
-        var text = Files.readString(CORPUS.resolve("book-group.md"));
+        var text = Files.readString(CORPUS.resolve("book-group.ps.md"));
 
         assertThat(text).contains(right.replace('|', '\n'));
         assertThat(messages(text.replace(right.replace('|', '\n'), wrong.replace('|', '\n')))).containsOnlyOnce("PS138").contains(message);
@@ -51,16 +51,16 @@ class ReconciledTest {
     /// One that cannot be undone and fails nowhere behind it leaves nothing for a person.
     @Test
     void read_asksNothing_whenNothingCanStay() throws IOException {
-        assertThat(messages(Files.readString(CORPUS.resolve("lend-book.md")))).isEmpty();
+        assertThat(messages(Files.readString(CORPUS.resolve("lend-book.ps.md")))).isEmpty();
     }
 
     @Test
     void read_takesTheCallThatTheGuaranteesFileNames() throws IOException {
-        var trip = Files.readString(CORPUS.resolve("book-trip.md")).replace(NAMED, "");
+        var trip = Files.readString(CORPUS.resolve("book-trip.ps.md")).replace(NAMED, "");
         var start = trip.indexOf("### Adapter ReconciliationLog\n");
-        var log = trip.substring(start, trip.indexOf("## ", start + 60));
-        var shared = Files.readString(CORPUS.resolve("Travel.guarantees.md")).replace("## Contract\n", "## Contract\n" + NAMED).replace("## Entries\n", log + "## Entries\n");
-        var said = LANGUAGE.read("book-trip.md", trip.replace(log, ""), name -> name.startsWith("Travel") ? Option.some(shared) : sibling(name));
+        var log = trip.substring(start, trip.length());
+        var shared = Files.readString(CORPUS.resolve("Travel.guarantees.ps.md")).replace("## Contract\n", "## Contract\n" + NAMED).replace("## Entries\n", log + "## Entries\n");
+        var said = LANGUAGE.read("book-trip.ps.md", trip.replace(log, ""), name -> name.startsWith("Travel") ? Option.some(shared) : sibling(name));
 
         assertThat(said.fold(Cause::message, _ -> "")).isEmpty();
     }
@@ -70,6 +70,6 @@ class ReconciledTest {
     }
 
     private static String messages(String text) {
-        return LANGUAGE.read("case.md", text, ReconciledTest::sibling).fold(Cause::message, _ -> "");
+        return LANGUAGE.read("case.ps.md", text, ReconciledTest::sibling).fold(Cause::message, _ -> "");
     }
 }

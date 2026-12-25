@@ -133,7 +133,7 @@ def deriveForgetful (p : Process) (f : Nat) : Told :=
 
 /-- A place in the queue is used up by accepting an offer, which only some do; then every place is confirmed, and somebody is
 told at the same time. As in
-`language/corpus/take-place.md`. -/
+`language/corpus/take-place.ps.md`. -/
 def takePlace : Process := [
   { name := "queue", gives := ["Queued"], effect := .change [] },
   { name := "accept", uses := ["Queued"], gives := ["Place"], replaces := ["Queued"], effect := .change ["Queued"],

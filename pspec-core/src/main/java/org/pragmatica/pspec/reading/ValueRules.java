@@ -39,7 +39,7 @@ record ValueRules(String file,
         var input = text;
 
         for (var refusal : known) {
-            input = blanked(input, refusal.line());
+            input = without(input, refusal.line());
         }
 
         for (var fault = first(input); fault.isPresent() && refusals.size() < MOST; fault = first(input)) {
@@ -88,6 +88,42 @@ record ValueRules(String file,
                                                 && !line.text()
                                                         .isBlank())
                                 .reduce((_, last) -> last)).filter(Placed::isItem);
+    }
+
+    /// The text without a line that is refused already. When nothing is left under its heading, reading would stop there and
+    /// hide what is wrong below, so an example stands in for it.
+    private String without(String input, int number) {
+        var blanked = blanked(input, number);
+
+        return line(number).filter(_ -> stopsAt(blanked) <= nextHeading(number))
+                   .flatMap(line -> line.place()
+                                        .flatMap(this::anyKey)
+                                        .map(example -> replaced(input, line, Placed.LIST_ITEM + example)))
+                   .filter(exampled -> stopsAt(exampled) > stopsAt(blanked))
+                   .or(blanked);
+    }
+
+    private Option<String> anyKey(Place place) {
+        return Option.from(place.keys()
+                                .stream()
+                                .flatMap(key -> vocabulary.form(key)
+                                                          .map(form -> key.name() + ": " + form.example())
+                                                          .stream())
+                                .findFirst());
+    }
+
+    private int stopsAt(String input) {
+        return first(input).map(fault -> Node.lineOf(input,
+                                                     fault.offset()))
+                    .or(Integer.MAX_VALUE);
+    }
+
+    private int nextHeading(int number) {
+        return lines.stream()
+                    .filter(line -> line.number() > number && line.isHeading())
+                    .mapToInt(Placed::number)
+                    .findFirst()
+                    .orElse(Integer.MAX_VALUE);
     }
 
     private String blanked(String input, int number) {

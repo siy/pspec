@@ -35,7 +35,7 @@ class EveryWordCountsTest {
 
     static Stream<Path> accepted() throws IOException {
         try (var files = Files.list(CORPUS)) {
-            return files.filter(path -> path.toString().endsWith(".md") && !path.toString().endsWith(".refuse.md")).sorted().toList().stream();
+            return files.filter(path -> path.toString().endsWith(".ps.md") && !path.toString().endsWith(".refuse.ps.md")).sorted().toList().stream();
         }
     }
 
@@ -86,10 +86,11 @@ class EveryWordCountsTest {
         return i >= 4 && IntStream.rangeClosed(i - 4, i).allMatch(n -> lines.get(n).startsWith("|"));
     }
 
+    /// What a reference stands for and what a call changes is said to people.
     private static Stream<String> changes(String line) {
         var from = line.startsWith("| ") && line.matches("\\| \\d+ +\\|.*") ? line.indexOf('|', 1) : line.startsWith("- ") && line.contains(":") ? 2 : 0;
         var results = new ArrayList<String>();
-        var words = WORD.matcher(line);
+        var words = WORD.matcher(line.replaceFirst("^(- \\w+: reference|- effect: changes)\\b.*", "$1"));
 
         while (words.find()) {
             if (words.start() >= from) {

@@ -31,7 +31,7 @@ def number (s : Step) : String := (s.name.drop 1).toString
 def mayFail (seed : Nat) (name : String) : Bool := (seed + name.length + (name.toList.map (·.toNat)).sum) % 4 != 0
 
 def undoText (seed : Nat) (name : String) (step : String) (takes restores : List Fact) : String :=
-  s!"#### {name}\n- takes: {words (names takes)}\n- can fail with: {if mayFail seed step then s!"Not{name.capitalize}" else "none"}\n- effect: changes\n"
+  s!"#### {name}\n- takes: {words (names takes)}\n- can fail with: {if mayFail seed step then s!"Not{name.capitalize}" else "none"}\n- effect: changes the store\n"
     ++ if restores.isEmpty then "" else s!"- restores: {words (names restores)}\n"
 
 /-- A call works without a fact that is not there on every way. That it may miss is the author's business, and no part of this. -/
@@ -40,7 +40,7 @@ def callText (p : Calls) (seed : Nat) (c : Called) : String :=
   let sure (x : Fact) := s.replaces.contains x || !p.any fun g => g.step.gives.contains x && !(g.step.conditions.isEmpty && g.step.fallback.isNone && g.step.instead.isNone)
   let line (key : String) (facts : List Fact) := if facts.isEmpty then "" else s!"- {key}: {words (names facts)}\n"
   s!"#### do{number s}\n- takes: {words (names s.uses)}\n" ++ line "can do without" (s.uses.filter (!sure ·)) ++ line "gives" s.gives
-    ++ s!"- can fail with: Failed{number s}\n- effect: {if s.changes then "changes" else "none"}\n" ++ line "replaces" s.replaces
+    ++ s!"- can fail with: Failed{number s}\n- effect: {if s.changes then "changes the store" else "none"}\n" ++ line "replaces" s.replaces
     ++ (if s.isForGood then "- inverse: cannot be undone\n" else if s.changes && c.within.isNone then s!"- inverse: undo{number s}\n" else "")
     ++ (if s.changes && !s.isForGood && c.within.isNone then undoText seed s!"undo{number s}" s.name s.gives s.restores else "")
 
@@ -78,7 +78,7 @@ def transactionsText (seed : Nat) (p : Calls) : String :=
 
 /-- What the facts of these names are. Those that begin with `P` come in, and conditions may ask for them. -/
 def declared (all : List String) : List String :=
-  let one (x : String) := s!"{x}: {if x.startsWith "P" then "choice of x, y" else "handle"}"
+  let one (x : String) := s!"{x}: {if x.startsWith "P" then "choice of x, y" else "reference, what is in the store"}"
   ((all.filter fun x => x != "A" && x != "B").flatMap fun x =>
     if x.endsWith "s" then let item := (x.dropEnd 1).toString; [s!"{x}: list of {item}", one item] else [one x]).eraseDups
 
@@ -90,22 +90,23 @@ def text (seed : Nat) (p : Calls) (steps : List Called) (around : Around := {}) 
     ++ section_ "Input" ((["A", "B"] ++ names (around.asks ++ used.filter (!given.contains ·))).eraseDups.map (s!"fact: {·}"))
     ++ section_ "Output" ((names around.gives).map (s!"fact: {·}"))
     ++ section_ "Failures" (failures p around).eraseDups
-    ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"] ++ (names (around.asks ++ used ++ given)).map (s!"{·}: handle"))
-    ++ (if own.isEmpty then "" else "\n## Contract\n### Adapter Store\n") ++ String.join (own.map (callText p seed))
-    ++ transactionsText seed p
     ++ "\n## Steps\n" ++ String.join (steps.map fun c =>
       let written := stepText c.step
       if some c.step.name == around.runner then written.replace s!"Store.do{number c.step}" "part-one" else written)
     ++ around.undo
+    ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"] ++ (names (around.asks ++ used ++ given)).map (s!"{·}: reference, what is in the store"))
+    ++ (if own.isEmpty then "" else "\n## Contract\n### Adapter Store\n") ++ String.join (own.map (callText p seed))
+    ++ transactionsText seed p
 
 /-- The specification that undoes the runner as a whole. -/
 def undoing (seed : Nat) (r : Step) : String :=
   let fails := if mayFail seed r.name then ["NotUndone"] else []
   header "Undo part" ++ section_ "Input" ((names r.gives).map (s!"fact: {·}")) ++ section_ "Failures" fails
+    ++ "\n## Steps\n### back\n- does: Store.back\n\n## Undo\n- inverse: cannot be undone\n"
     ++ section_ "Facts" (declared (names (r.gives ++ r.restores)))
-    ++ s!"\n## Contract\n### Adapter Store\n#### back\n- takes: {words (names r.gives)}\n- can fail with: {words fails}\n- effect: changes\n"
+    ++ s!"\n## Contract\n### Adapter Store\n#### back\n- takes: {words (names r.gives)}\n- can fail with: {words fails}\n- effect: changes the store\n"
     ++ (if r.restores.isEmpty then "" else s!"- restores: {words (names r.restores)}\n")
-    ++ "- inverse: cannot be undone\n\n## Steps\n### back\n- does: Store.back\n\n## Undo\n- inverse: cannot be undone\n"
+    ++ "- inverse: cannot be undone\n"
 
 /-- Three files: the outer specification, the one that its runner runs, and the one that undoes that. -/
 def nestedText (seed : Nat) (n : Nested) (outer inner : List Called) : String :=
@@ -142,9 +143,9 @@ def eachText (seed : Nat) (loops : List (Nat × Fact × Fact)) (p blocks : Plann
     ++ section_ "Input" ((["A", "B"] ++ asked).eraseDups.map (s!"fact: {·}"))
     ++ section_ "Output" ((names around.gives).map (s!"fact: {·}"))
     ++ section_ "Failures" (failures calls around).eraseDups
+    ++ "\n## Steps\n" ++ String.join headings ++ around.undo
     ++ section_ "Facts" (["A: choice of x, y", "B: choice of x, y"] ++ declared (asked ++ lists ++ given ++ used))
     ++ (if own.isEmpty then "" else "\n## Contract\n### Adapter Store\n") ++ String.join (own.map (callText calls seed)) ++ transactionsText seed calls
-    ++ "\n## Steps\n" ++ String.join headings ++ around.undo
 
 /-- Three files, as in `nestedText`. -/
 def runsText (seed : Nat) (r : TryRuns.Runs) (outer inner : PlannedCalls) : String :=
