@@ -36,6 +36,7 @@ seat-used-up-twice.refuse.md	PS128
 section-order.refuse.md	PS004
 shared-fact-without-zone.refuse.md	PS101
 specification-missing.refuse.md	PS208
+step-waits-for-itself.refuse.md	PS207
 table-gap.refuse.md	PS129
 table-row-never-decides.refuse.md	PS131
 table-row-short.refuse.md	PS112

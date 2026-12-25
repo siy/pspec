@@ -15,8 +15,9 @@ Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corp
 ## 1. Three ideas
 
 **Order comes from facts.** A step says which facts it takes and gives. A step runs after the steps that give what it
-takes, and two steps with no fact between them may run at the same time. The order of the headings means nothing. When
-only an effect requires an order, the earlier step gives a fact and the later one lists it under `needs`.
+takes, and two steps with no fact between them may run at the same time. The order of the headings means nothing. A step
+cannot take the fact that it gives; what comes out needs a name of its own. When only an effect requires an order, the
+earlier step gives a fact and the later one lists it under `needs`.
 
 **Undo comes from the contract.** Each call that changes something names the call that undoes it, or says that it cannot
 be undone. Nobody writes recovery steps.

@@ -288,7 +288,8 @@ class RepetitionTest {
 
     @Test
     void read_refuses_whenAStepGivesWhatItUsesUp() {
-        assertThat(check(GROUP.replace("- takes: TravellerId, Seats\n- gives: TicketsSent\n", "- takes: TravellerId, SeatHolds\n- gives: SeatHolds\n- replaces: SeatHolds\n"))).contains("PS127").contains("gives SeatHolds, and so does");
+        assertThat(check(GROUP.replace("- takes: TravellerId, Seats\n- gives: TicketsSent\n", "- takes: TravellerId, SeatHolds\n- gives: SeatHolds\n- replaces: SeatHolds\n"))).contains("PS207 step sendTickets uses SeatHolds, which it gives itself");
+        assertThat(check(GROUP.replace("collected as SeatHolds", "collected as Passengers"))).contains("PS207 this `For each` goes over Passengers, which it collects itself");
     }
 
     /// The seats are held at once only for a flight that is not confirmed here.
