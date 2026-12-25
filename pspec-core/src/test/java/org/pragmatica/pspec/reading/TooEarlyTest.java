@@ -12,7 +12,8 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Each case names the steps: `send` cannot be undone and gives `Sent`, `hold` can be undone and gives `Hold`, `look` changes
-/// nothing and gives `Seen`. One that ends in `!` never fails. In brackets stands what it needs, and `if` makes it conditional.
+/// nothing and gives `Seen`. One that ends in `!` never fails. In brackets stands what it needs, and `if` makes it conditional. What may stay is
+/// always told to a person here.
 class TooEarlyTest {
     private static final Language LANGUAGE = Language.language().unwrap();
     private static final String CALLS = """
@@ -124,7 +125,7 @@ class TooEarlyTest {
         return "---\nps: 1.0-pre.1\nkind: use case\nstate: final\norigin: authored\n---\n# Case\n\n## Input\n" + input
                + (fails.isEmpty() ? "" : "\n## Failures\n" + fails)
                + "\n## Facts\n" + facts + parts(steps).map(part -> "- " + part.gives() + ": handle\n").collect(Collectors.joining())
-               + "\n## Contract\n### Adapter Store\n" + parts(steps).map(part -> part.call(item)).collect(Collectors.joining())
+               + "\n## Contract\n- reconciliation: Log.record\n### Adapter Log\n#### record\n- takes: Unfinished\n- can fail with: none\n- effect: changes\n### Adapter Store\n" + parts(steps).map(part -> part.call(item)).collect(Collectors.joining())
                + (steps.contains("hold") ? "#### back\n- takes: Hold\n- can fail with: none\n- effect: changes\n" : "")
                + "\n## Steps\n";
     }

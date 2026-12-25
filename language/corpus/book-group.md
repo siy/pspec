@@ -53,6 +53,7 @@ a seat. The group flies together or not at all: when one traveller cannot get a 
 - EUR: currency, smallest amount 0.01
 
 ## Contract
+- reconciliation: ReconciliationLog.record
 - relies on: Payments
 
 ### Adapter Airline
@@ -85,6 +86,12 @@ a seat. The group flies together or not at all: when one traveller cannot get a 
 - can fail with: TicketsNotSent
 - effect: changes
 - inverse: cannot be undone
+
+### Adapter ReconciliationLog
+#### record
+- takes: Unfinished
+- can fail with: none
+- effect: changes
 
 ## Steps
 

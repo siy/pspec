@@ -32,8 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SemanticsTest {
     private static final Language LANGUAGE = Language.language().unwrap();
     private static final Pattern CODE = Pattern.compile("PS\\d{3}");
-    /// A draft that is run (PS115), and what cannot be undone and comes too early (PS137).
-    private static final Set<String> ASKED = Set.of("PS115", "PS137");
+    /// A draft that is run (PS115), what cannot be undone and comes too early (PS137), and that nobody is told what is left (PS138).
+    private static final Set<String> ASKED = Set.of("PS115", "PS137", "PS138");
     private static final String COUNT = Option.option(System.getenv("PSPEC_SEMANTICS_COUNT")).or("400");
     private static final String FIRST = Option.option(System.getenv("PSPEC_SEMANTICS_FIRST")).or("0");
 

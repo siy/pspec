@@ -142,6 +142,10 @@ undone like everything else, or counts as a change that cannot be undone. The pr
 stays gone, so it is not undone either: in [take a place](corpus/take-place.md), when an offer cannot be returned, there is no place
 in the queue to give up.
 
+**Whatever may stay in place, somebody is told.** That is so when an inverse can fail, or when something fails after a change
+that cannot be undone. Then the contract begins with `reconciliation`, the call that records it for a person. That call takes
+`Unfinished` and cannot fail: otherwise nobody would hear of it. A guarantees file can name it once for several processes.
+
 **A change that was used up is not in place**, until the inverse of the step that used it up `restores` it. In
 [take a place](corpus/take-place.md) the place in the queue is gone only when the offer was accepted and also confirmed:
 a confirmed place is cancelled as a whole, while returning an offer gives the place in the queue back.

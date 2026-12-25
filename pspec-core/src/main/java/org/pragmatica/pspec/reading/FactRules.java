@@ -16,7 +16,7 @@ import org.pragmatica.pspec.refusal.Refusal;
 /// Every name that is used as a fact is declared, here or as the output of a specification that a step runs. Without this a misspelt name is a second fact that nobody notices.
 record FactRules(String file, Node root, Draft draft, Declared shared, Others others) {
     /// The fact that the reconciliation call takes.
-    private static final String BUILT_IN = "Unfinished";
+    private static final String BUILT_IN = Reconciled.UNFINISHED;
     private static final Pattern NAME = Pattern.compile("[A-Z]\\w*(?:\\.\\w+)*");
 
     /// Their values name calls, not facts.

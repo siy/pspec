@@ -106,20 +106,39 @@ public record Scope(Order order,
 
     /// Whether `process` can fail and leave a change in place that cannot be undone, so that a person must finish it.
     public static boolean mayNeedAPerson(Process process) {
-        return scope(process).mayNeedAPersonIn(process.order());
+        return endings(process).map(Ending::undo)
+                      .anyMatch(Scope::needsAPerson);
     }
 
-    private boolean mayNeedAPersonIn(Order steps) {
+    /// `step` ends the process, and `undo` is what is undone then. When it fails inside another specification, `step` is the
+    /// one that runs it.
+    public record Ending(Step step, Undo undo) {
+        public static Ending ending(Step step, Undo undo) {
+            return new Ending(step, undo);
+        }
+    }
+
+    /// Every way in which the process can fail, also inside a `For each` or another specification.
+    public static Stream<Ending> endings(Process process) {
+        return scope(process).endings(process.order());
+    }
+
+    private Stream<Ending> endings(Order steps) {
         return steps.steps()
                     .stream()
-                    .anyMatch(step -> step.canFailProcess() && needsAPerson(undo(step)) || mayNeedAPersonInside(step));
+                    .flatMap(step -> Stream.concat(Stream.of(step)
+                                                         .filter(Step::canFailProcess)
+                                                         .map(one -> Ending.ending(one,
+                                                                                   undo(one))),
+                                                   endingsInside(step)));
     }
 
-    private boolean mayNeedAPersonInside(Step step) {
+    private Stream<Ending> endingsInside(Step step) {
         return switch (step.action()) {
-            case Action.ForEach each -> inside(step, each).mayNeedAPersonIn(each.steps());
-            case Action.Runs(_, Process inner) -> step.canFailProcess() && inside(step, inner).mayNeedAPersonIn(inner.order());
-            case Action.Calls _, Action.Applies _ -> false;
+            case Action.ForEach each -> inside(step, each).endings(each.steps());
+            case Action.Runs(_, Process inner) when step.canFailProcess() -> inside(step, inner).endings(inner.order()).map(ending -> Ending.ending(step,
+                                                                                                                                                    ending.undo()));
+            case Action.Runs _, Action.Calls _, Action.Applies _ -> Stream.empty();
         };
     }
 
