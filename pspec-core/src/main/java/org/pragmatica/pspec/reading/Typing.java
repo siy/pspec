@@ -245,11 +245,11 @@ record Typing(String file, Node root, Kinds kinds) {
             return Stream.empty();
         }
 
-        if (text.startsWith("not over ") || text.equals("not any")) {
+        if (text.startsWith("not over ") || text.startsWith("not at least ") || text.equals("not any")) {
             return Stream.of(wrong(line,
                                    text,
-                                   "cannot be asked; `not` takes a value, and what is not over a value is that value or less: "
-                                  + "in a first-match table, put it in a row after the one that says `over`"));
+                                   "cannot be asked; `not` takes a value. For what is not `over` or not `at least` a value, use a first-match table "
+                                  + "and put it in a later row"));
         }
 
         if (text.startsWith("not ")) {
@@ -258,11 +258,14 @@ record Typing(String file, Node root, Kinds kinds) {
                          text.substring("not ".length()));
         }
 
-        return text.startsWith("over ")
-               ? over(line,
-                      column,
-                      text.substring("over ".length()))
-               : value(line, column, text);
+        return Stream.of("over ", "at least ")
+                     .filter(text::startsWith)
+                     .findFirst()
+                     .map(asks -> ordered(line,
+                                          column,
+                                          asks,
+                                          text.substring(asks.length())))
+                     .orElseGet(() -> value(line, column, text));
     }
 
     private Stream<Refusal> answer(int line, Column column, String text) {
@@ -273,12 +276,12 @@ record Typing(String file, Node root, Kinds kinds) {
                : value(line, column, text);
     }
 
-    private Stream<Refusal> over(int line, Column column, String text) {
+    private Stream<Refusal> ordered(int line, Column column, String asks, String text) {
         return column.type()
                      .filter(type -> !Kinds.isOrdered(type))
                      .fold(() -> value(line, column, text),
                            _ -> Stream.of(wrong(line,
-                                                "over " + text,
+                                                asks + text,
                                                 "asks for an order, which " + column.name() + " does not have")));
     }
 

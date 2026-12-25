@@ -110,6 +110,7 @@ class ProofsTest {
     @ParameterizedTest
     @CsvSource(delimiter = ';', quoteCharacter = '~', textBlock = """
         rent-bike.md;     | 0.00 EUR  |;                             | -5.00 EUR |;                         DepositNotNegative;      MemberTier is gold
+        price-parcel.md;  | 1 | at least FreeFrom |;                  | 1 | over FreeFrom |;                   LargeOrdersFree;         OrderValue is 50.00 EUR
         issue-invoice.md; `net + vat`, exact;                         `net + vat`, rounded half up to 1;    TotalsAddUp;             InvoiceTotals: net is
         issue-invoice.md; `net + vat`, exact;                         `net + net * rate`, exact;            TotalsAddUp;             InvoiceTotals: net is
         issue-invoice.md; | 1 | business  | not Ruritania |;          | 1 | business  | any           |;    ReverseChargeOnlyAbroad; BuyerCountry is "RR"

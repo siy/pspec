@@ -36,6 +36,9 @@ class TypingTest {
         | 2 | gold       | 0.00 EUR  |;       | 2 | platinum | 0.00 EUR |;   PS122 `platinum` is none of the cases basic, gold
         | 2 | gold       | 0.00 EUR  |;       | 2 | not platinum | 0.00 EUR |; PS122 `platinum` is none of the cases basic, gold
         | 2 | gold       | 0.00 EUR  |;       | 2 | not over basic | 0.00 EUR |; PS122 `not over basic` cannot be asked; `not` takes a value
+        | 2 | gold       | 0.00 EUR  |;       | 2 | not at least basic | 0.00 EUR |; PS122 `not at least basic` cannot be asked; `not` takes a value
+        | 2 | gold       | 0.00 EUR  |;       | 2 | at least basic | 0.00 EUR |; PS122 `at least basic` asks for an order, which MemberTier does not have
+        | 2 | gold       | 0.00 EUR  |;       | 2 | gold       | at least 0.00 EUR |; PS122 `at least 0.00 EUR` is a question
         | 2 | gold       | 0.00 EUR  |;       | 2 | over basic | 0.00 EUR |; PS122 `over basic` asks for an order, which MemberTier does not have
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | MemberId |;       PS122 `MemberId` is no amount in EUR; write it like `15.00 EUR`
         | 2 | gold       | 0.00 EUR  |;       | 2 | gold | Nobody |;         PS114 Nobody is used here and declared nowhere

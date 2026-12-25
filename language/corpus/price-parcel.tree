@@ -1,0 +1,4 @@
+Price parcel
+├─ check the input: value, weight  ✗ InvalidInput
+├─ price  (by rule parcel postage)
+└─ result: postage

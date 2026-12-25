@@ -156,7 +156,7 @@ record FactRules(String file, Node root, Draft draft, Declared shared, Others ot
                                           .skip(1))
                    .flatMap(row -> Rules.cells(row.text())
                                         .stream()
-                                        .map(cell -> cell.replaceFirst("^(not|over) ",
+                                        .map(cell -> cell.replaceFirst("^(not|over|at least) ",
                                                                        ""))
                                         .filter(NAME.asMatchPredicate())
                                         .map(cell -> Use.use(Node.rootOf(cell),

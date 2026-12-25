@@ -61,6 +61,12 @@ class TabledTest {
         first-match table; Price;         over Limit / over 50.00 EUR / any;             ''
         first-match table; Price;         over 50.00 EUR / over Limit / any;             PS131 row 2 never decides: the rows above it take everything it fits
         first-match table; Price;         over 50.00 EUR / over 10.00 EUR / 10.00 EUR;   PS129 no row of SetFee fits when Price is under 10.00 EUR
+        first-match table; Price;         at least 50.00 EUR / over 50.00 EUR / any;     PS131 row 2 never decides: the rows above it take everything it fits
+        first-match table; Price;         over 50.00 EUR / at least 50.00 EUR / any;     ''
+        exclusive table;   Price;         at least 50.00 EUR / over 60.00 EUR;           PS129 no row of SetFee fits when Price is under 50.00 EUR|PS130 rows 1 and 2 both fit when Price is over 60.00 EUR
+        first-match table; Count;         over 2 / at least 3 / any;                     PS131 row 2 never decides: the rows above it take everything it fits
+        first-match table; Price;         at least Limit / at least 100.00 EUR / any;    PS131 row 2 never decides: the rows above it take everything it fits
+        first-match table; Price;         at least Cap / over 5.00 EUR;                  ''
         first-match table; Weight;        over 2 / 2 / 1 / over 1 / any;                 ''
         first-match table; Count;         over 2 / 2 / over 1 / any;                     PS131 row 3 never decides: the rows above it take everything it fits
         first-match table; Country;       Home / "DE";                                   PS129 no row of SetFee fits when Country is not "RR" or "DE"
@@ -74,7 +80,7 @@ class TabledTest {
         first-match table; Price;         over Cap / over 5.00 EUR;                      ''
         """)
     void read_looksAtEveryValue(String kind, String columns, String rows, String message) {
-        assertThat(messages(table(kind, List.of(columns.split(", ")), Stream.of(rows.split(" / ")).map(row -> List.of(row.split(","))).toList()))).isEqualTo(message);
+        assertThat(messages(table(kind, List.of(columns.split(", ")), Stream.of(rows.split(" / ")).map(row -> List.of(row.split(","))).toList()))).isEqualTo(message.replace('|', '\n'));
     }
 
     @ParameterizedTest
@@ -160,7 +166,7 @@ class TabledTest {
     private static String number(Random random) {
         int value = 1 + random.nextInt(3);
 
-        return List.of("any", "any", value + "", "not " + value, "over " + value).get(random.nextInt(5));
+        return List.of("any", "any", value + "", "not " + value, "over " + value, "at least " + value).get(random.nextInt(6));
     }
 
     /// Values are counted in halves.
@@ -171,6 +177,10 @@ class TabledTest {
 
         if (cell.startsWith("over ")) {
             return Integer.parseInt(value) > 2 * Integer.parseInt(cell.substring(5));
+        }
+
+        if (cell.startsWith("at least ")) {
+            return Integer.parseInt(value) >= 2 * Integer.parseInt(cell.substring(9));
         }
 
         var bare = cell.replace("not ", "");

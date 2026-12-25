@@ -203,12 +203,20 @@ record Tabled(String file, Node root, Kinds kinds, Set<Integer> wrong) {
                             column).map(Question.Not::not);
         }
 
-        return cell.startsWith("over ")
-               ? constant(cell.substring("over ".length()),
-                          column).filter(value -> value.rank()
-                                                       .isPresent())
-                         .map(Question.Over::over)
+        if (cell.startsWith("over ")) {
+            return bound(cell.substring("over ".length()),
+                         column).map(Question.Over::over);
+        }
+
+        return cell.startsWith("at least ")
+               ? bound(cell.substring("at least ".length()),
+                       column).map(Question.AtLeast::atLeast)
                : constant(cell, column).map(Question.Is::is);
+    }
+
+    private Option<Constant> bound(String text, String column) {
+        return constant(text, column).filter(value -> value.rank()
+                                                           .isPresent());
     }
 
     Option<Constant> constant(String text, String column) {

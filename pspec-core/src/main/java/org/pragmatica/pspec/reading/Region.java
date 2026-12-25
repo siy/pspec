@@ -49,8 +49,19 @@ sealed interface Region {
             }
         }
 
+        record AtLeast(Constant value) implements Question {
+            static AtLeast atLeast(Constant value) {
+                return new AtLeast(value);
+            }
+        }
+
         static Question any() {
             return new Any();
+        }
+
+        /// Whether it asks for an order, so that what lies between two values matters.
+        default boolean isOrdered() {
+            return this instanceof Over || this instanceof AtLeast;
         }
 
         default Stream<Constant> constants() {
@@ -59,6 +70,7 @@ sealed interface Region {
                 case Is(Constant value) -> Stream.of(value);
                 case Not(Constant value) -> Stream.of(value);
                 case Over(Constant value) -> Stream.of(value);
+                case AtLeast(Constant value) -> Stream.of(value);
             };
         }
     }
@@ -89,6 +101,7 @@ sealed interface Region {
             case Question.Is(Constant value) -> isAt(value);
             case Question.Not(Constant value) -> !isAt(value);
             case Question.Over(Constant value) -> isOver(value);
+            case Question.AtLeast(Constant value) -> isAt(value) || isOver(value);
         };
     }
 
@@ -138,7 +151,7 @@ sealed interface Region {
         }
 
         return questions.stream()
-                        .anyMatch(Question.Over.class::isInstance)
+                        .anyMatch(Question::isOrdered)
                ? ordered(constants.stream().sorted((one, other) -> one.isOver(other)
                                                                    ? 1
                                                                    : -1).toList(),

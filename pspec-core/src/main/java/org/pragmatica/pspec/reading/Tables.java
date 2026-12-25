@@ -19,6 +19,7 @@ record Tables(Names names, String given) {
     private static final String FAILS_WITH = "fails with ";
     private static final String NOT = "not ";
     private static final String OVER = "over ";
+    private static final String AT_LEAST = "at least ";
     private static final Pattern TUPLES = Pattern.compile("(\\([^()]*\\))(, *\\([^()]*\\))*");
     private static final Pattern TUPLE = Pattern.compile("\\(([^()]*)\\)");
     private static final Pattern COMMA = Pattern.compile(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
@@ -28,7 +29,7 @@ record Tables(Names names, String given) {
     }
 
     static boolean isQuestion(String cell) {
-        return cell.equals("any") || cell.startsWith(NOT) || cell.startsWith(OVER);
+        return cell.equals("any") || cell.startsWith(NOT) || cell.startsWith(OVER) || cell.startsWith(AT_LEAST);
     }
 
     static boolean isList(String cell) {
@@ -106,6 +107,11 @@ record Tables(Names names, String given) {
         if (text.startsWith(OVER)) {
             return Fields.NONE.with("over",
                                     names.value(text.substring(OVER.length())));
+        }
+
+        if (text.startsWith(AT_LEAST)) {
+            return Fields.NONE.with("atLeast",
+                                    names.value(text.substring(AT_LEAST.length())));
         }
 
         return TUPLES.matcher(text).matches()
