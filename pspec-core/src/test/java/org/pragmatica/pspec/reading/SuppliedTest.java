@@ -150,7 +150,31 @@ class SuppliedTest {
     void read_looks_atTheOutput() {
         assertThat(missing("- fee: Fee", steps("a fee, runs when: Tier is gold", "###"))).isEqualTo("the output uses Fee, which no step gives when Tier is basic");
         assertThat(missing("- fee: Fee", steps("a fee", "###"))).isEmpty();
-        assertThat(missing("- note: Note", steps("a fee", "###"))).isEmpty();
+        assertThat(missing("- note: Note", steps("a fee", "###"))).isEqualTo("the output uses Note, which the input may leave out");
+        assertThat(missing("- note: Note, optional", steps("a fee", "###"))).isEmpty();
+        assertThat(missing("- fee: Fee, optional", steps("a fee, runs when: Tier is gold", "###"))).isEmpty();
+    }
+
+    @Test
+    void read_refuses_optional_whenTheOutputAlwaysHasIt() {
+        assertThat(missing("- fee: Fee, optional", steps("a fee", "###"))).isEqualTo("the output says that Fee may be missing, and it is always there; leave `optional` out");
+        assertThat(missing("- tier: Tier, optional", steps("a fee", "###"))).isEqualTo("the output says that Tier may be missing, and it is always there; leave `optional` out");
+    }
+
+    @Test
+    void read_refuses_whenTheOutputItselfMayBeMissing() throws IOException {
+        var text = Files.readString(Path.of("..", "language", "corpus", "price-parcel.md"));
+        var parcel = Files.readString(Path.of("..", "language", "corpus", "send-parcel.md")).replaceFirst("(?s)- fact: SentParcel\n.*?\n\n", "- fact: %s\n\n");
+
+        assertThat(messages(text)).isEmpty();
+        assertThat(messages(text.replace("## Output\n- fact: Postage", "## Output\n- fact: Postge"))).contains("PS111 the output is Postge, which nothing gives; let a step give it, or say under it which fields it has");
+        assertThat(messages(parcel.formatted("Label"))).isEmpty();
+        assertThat(messages(parcel.formatted("NoteCard"))).contains("PS133 the output is NoteCard, which no step gives when DriverNote is missing; the caller must always get it");
+        assertThat(messages(parcel.formatted("DriverNote"))).contains("PS133 the output is DriverNote, which the input may leave out; the caller must always get it");
+    }
+
+    private static String messages(String text) {
+        return LANGUAGE.read("parcel.md", text, _ -> Option.none()).fold(Cause::message, _ -> "");
     }
 
     @Test

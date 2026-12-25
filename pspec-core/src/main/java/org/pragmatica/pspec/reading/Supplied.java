@@ -21,8 +21,8 @@ import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
 
-/// What a step uses must be there whenever the step runs, and what the output uses, always. Only what is certain is
-/// refused: that one answer to one question leaves the fact out, whatever the answers to the others are. Different facts
+/// What a step uses must be there whenever the step runs, and what the output uses, unless it says `optional`. Only what
+/// is certain is refused: that one answer to one question leaves the fact out, whatever the answers to the others are. Different facts
 /// may depend on each other in ways that nothing here says. `unsure` has the invariants that ask whether something is
 /// there, or are asked only under a condition.
 record Supplied(String file,
@@ -154,20 +154,63 @@ record Supplied(String file,
     }
 
     private Stream<Map.Entry<String, Refusal>> missingInOutput(List<Step> steps) {
-        return draft.result()
-                    .uses()
-                    .stream()
-                    .filter(use -> isFromSteps(use.name(),
-                                               steps))
-                    .flatMap(use -> Ways.ways(steps, names, absent)
-                                        .missing(use.name(),
-                                                 Option.none())
-                                        .stream()
-                                        .map(when -> Map.entry(use.name(),
-                                                               refusal(use.line(),
-                                                                       "the output uses " + use.name()
-                                                                      + ", which no step gives " + when
-                                                                      + "; let a step give it then too"))));
+        var result = draft.result();
+
+        return Stream.concat(result.uses().stream().flatMap(use -> missingInField(use, steps)),
+                             result.fact()
+                                   .stream()
+                                   .flatMap(fact -> missing(fact, steps).map(why -> entry(fact,
+                                                                                          result.line(),
+                                                                                          "the output is " + fact
+                                                                                         + ", " + why
+                                                                                         + "; the caller must always get it"))));
+    }
+
+    private Stream<Map.Entry<String, Refusal>> missingInField(Draft.Named use, List<Step> steps) {
+        return use.optional()
+               ? isAlwaysThere(use.name(), steps)
+                 ? Stream.of(entry(use.name(),
+                                   use.line(),
+                                   "the output says that " + use.name()
+                                  + " may be missing, and it is always there; leave `optional` out"))
+                 : Stream.empty()
+               : missing(use.name(), steps).map(why -> entry(use.name(),
+                                                             use.line(),
+                                                             "the output uses " + use.name()
+                                                            + ", " + why
+                                                            + "; let it be there every time, or say `, optional` after it"));
+    }
+
+    private Map.Entry<String, Refusal> entry(String fact, int line, String text) {
+        return Map.entry(fact, refusal(line, text));
+    }
+
+    /// Why it may be missing at the end, if that is certain.
+    private Stream<String> missing(String fact, List<Step> steps) {
+        return absent.contains(fact)
+               ? Stream.of("which the input may leave out")
+               : isFromSteps(fact, steps)
+                 ? Ways.ways(steps, names, absent)
+                       .missing(fact,
+                                Option.none())
+                       .stream()
+                       .map(when -> "which no step gives " + when)
+                 : Stream.empty();
+    }
+
+    private boolean isAlwaysThere(String fact, List<Step> steps) {
+        boolean isKnown = draft.known().given().contains(fact) || draft.known().named().contains(fact);
+
+        return isKnown
+               ? !absent.contains(fact)
+               : steps.stream()
+                      .filter(step -> step.gives()
+                                          .contains(fact))
+                      .anyMatch(step -> step.when()
+                                            .isEmpty()
+                                        && !step.fallback()
+                                        && step.instead()
+                                               .isEmpty());
     }
 
     private boolean isFromSteps(String fact, List<Step> steps) {

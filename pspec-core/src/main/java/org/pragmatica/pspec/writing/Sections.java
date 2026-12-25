@@ -199,7 +199,11 @@ record Sections(Fields model) {
 
     private static Stream<String> output(Fields output) {
         return Stream.concat(key("fact", text(output, "fact")),
-                             items(output, "fields").flatMap(field -> key(text(field, "name"), text(field, "from"))));
+                             items(output, "fields").flatMap(field -> key(text(field, "name"),
+                                                                          text(field, "from") + (isSaid(field,
+                                                                                                        "optional")
+                                                                                                 ? ", optional"
+                                                                                                 : ""))));
     }
 
     private static String failure(Fields failure) {

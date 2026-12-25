@@ -446,14 +446,24 @@ record Resolver(String file,
     private Stream<Refusal> outputs(Order order) {
         var known = known(order.steps());
 
-        return draft.result()
-                    .uses()
-                    .stream()
-                    .filter(use -> !known.contains(use.name()))
-                    .map(use -> refusal(Fault.OUTPUT_SOURCE,
-                                        use.line(),
-                                        "the output uses " + use.name()
-                                       + ", which nothing gives: no input, trigger, named value or step"));
+        return Stream.concat(draft.result()
+                                  .uses()
+                                  .stream()
+                                  .filter(use -> !known.contains(use.name()))
+                                  .map(use -> refusal(Fault.OUTPUT_SOURCE,
+                                                      use.line(),
+                                                      "the output uses " + use.name()
+                                                     + ", which nothing gives: no input, trigger, named value or step")),
+                             draft.result()
+                                  .fact()
+                                  .stream()
+                                  .filter(fact -> draft.result()
+                                                       .uses()
+                                                       .isEmpty() && !known.contains(fact))
+                                  .map(fact -> refusal(Fault.OUTPUT_SOURCE,
+                                                       draft.result().line(),
+                                                       "the output is " + fact
+                                                      + ", which nothing gives; let a step give it, or say under it which fields it has")));
     }
 
     // ---- other specifications

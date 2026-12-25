@@ -65,7 +65,7 @@ Sections stand in this order; one with nothing to say is left out.
 | Trigger | attributes | `started by`, `gives`, `aspect: <Name> gives <Name>` |
 | Input | one per field; `### Each <Item> of <field>` for list fields | `- field: <type>, required\|optional[, <check>, ...] becomes <Fact or Fact.field>`; or one `- fact: <Name>` for each fact that comes in as it is |
 | On invalid input | attributes | `fails with`, `problems reported` |
-| Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>` |
+| Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>`, or `- field: <Fact>, optional` when it may be missing |
 | Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
 | Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `handle`, `permission` |
 | Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
@@ -147,14 +147,19 @@ one, only when never both run: their conditions exclude each other, or one is th
 Kind is new` excludes `Source is open`: one part that cannot hold with the other is enough. A fallback runs only where the step
 that tries it was to run.
 
-**What a step uses is there whenever the step runs**, and what a step gives to the output is always there. A fact that is given only under
-a condition needs another step that gives it otherwise, or a user that runs only when it is there: `runs when: VatNumberStatus
-is present`. This is refused only when it is certain: when one answer, such as `VatNumber is missing`, is enough to leave the
-fact out. Two conditions on different facts may depend on each other, and two expressions are not compared.
+**What a step uses is there whenever the step runs**, and what the output uses is always there, unless it says
+`optional`. A fact that is given only under a condition needs another step that gives it otherwise, or a user that runs
+only when it is there: `runs when: VatNumberStatus is present`. This is refused only when it is certain: when one
+answer, such as `VatNumber is missing`, is enough to leave the fact out. Two conditions on different facts may depend on
+each other, and two expressions are not compared.
 
 The same holds for an `optional` input. A step that uses it runs only when it is there: `runs when: Note is present`. An
 invariant without `when` can also demand it: `must hold: Note is present`. A call that works either way says `can do without:
 Note`, and then it may be missing, whoever gives it.
+
+A field of the output that may be missing says `optional`: `- note: Note, optional`. That holds for an optional input that is
+passed on, and for a fact that a step gives only under a condition. A field that is always there does not say it. The output
+itself is always there.
 
 **Once a change that cannot be undone is in place, nothing more is undone.** Everything in place is recorded for a person.
 

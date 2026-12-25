@@ -1,0 +1,75 @@
+---
+ps: 1.0-pre.1
+kind: use case
+state: final
+origin: authored
+confirmed-by: nobody, design example
+---
+# Send a parcel
+
+The output has the note of the sender, who may have left it out.
+
+## Trigger
+- gives: RequestedAt
+
+## Input
+- address: text, required else AddressMissing becomes Address
+- note: text, optional becomes DriverNote
+
+## On invalid input
+- fails with: InvalidInput
+- problems reported: all of them
+
+## Output
+- fact: SentParcel
+- label: Label
+- note: DriverNote
+- card: NoteCard, optional
+
+## Failures
+- InvalidInput: carries problems
+- PrinterBroken
+- NoDriver
+
+## Facts
+- RequestedAt: value date and time in UTC
+- Address: value text
+- DriverNote: value text
+- Label: value text
+- NoteCard: handle
+- Pickup: handle
+
+## Contract
+
+### Adapter Printer
+#### label
+- takes: Address, DriverNote
+- can do without: DriverNote
+- gives: Label
+- can fail with: PrinterBroken
+- effect: none
+#### card
+- takes: DriverNote
+- gives: NoteCard
+- can fail with: PrinterBroken
+- effect: none
+
+### Adapter Drivers
+#### call
+- takes: Label, NoteCard
+- can do without: NoteCard
+- gives: Pickup
+- can fail with: NoDriver
+- effect: changes
+- inverse: cannot be undone
+- at most once per: Address, RequestedAt
+
+## Steps
+
+### printLabel
+- does: Printer.label
+### printCard
+- runs when: DriverNote is present
+- does: Printer.card
+### callDriver
+- does: Drivers.call
