@@ -217,7 +217,7 @@ record Undoing(Step failed,
         return steps.stream()
                     .filter(one -> !hasRun(one, chain)
                                    && steps.stream()
-                                           .noneMatch(other -> other != one && goesWithoutSaying(one, other, chain)))
+                                           .noneMatch(other -> other != one && isSaidBy(other, one, chain)))
                     .map(Undoing::whole)
                     .distinct()
                     .toList();
@@ -234,6 +234,11 @@ record Undoing(Step failed,
         return (isDoneBy(one, failed) || isDoneBy(one, other)) && (isKnown(one, other, chain) || isKnown(one,
                                                                                                          chain.getFirst(),
                                                                                                          chain));
+    }
+
+    /// When each of two goes without saying because of the other, the later one is said.
+    private boolean isSaidBy(Step other, Step one, List<Step> chain) {
+        return goesWithoutSaying(one, other, chain) && (!goesWithoutSaying(other, one, chain) || chain.indexOf(other) > chain.indexOf(one));
     }
 
     /// Whether there is an item for `one` whenever there is one for `other`. When a step between them takes or gives the list
