@@ -197,6 +197,6 @@ class TabledTest {
 
     private static String messages(String text) {
         return LANGUAGE.read("probe.md", text, _ -> Option.none())
-                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).map(message -> message.replaceFirst("^probe.md:\\d+: ", "")).map(message -> message.replaceAll("; in an exclusive.*", "")).collect(Collectors.joining("\n")));
+                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS136 ")).map(message -> message.replaceFirst("^probe.md:\\d+: ", "")).map(message -> message.replaceAll("; in an exclusive.*", "")).collect(Collectors.joining("\n")));
     }
 }

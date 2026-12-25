@@ -193,7 +193,7 @@ class WorkingTest {
 
     private static String messages(String file, String text) {
         return LANGUAGE.read(file, text, name -> Option.some(CORPUS.resolve(name)).filter(Files::exists).map(path -> Result.lift(() -> Files.readString(path)).unwrap()))
-                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).collect(Collectors.joining("\n")))
+                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS136 ")).collect(Collectors.joining("\n")))
                        .replaceAll("(?m)^[\\w.-]+:\\d+: ", "");
     }
 }

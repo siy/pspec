@@ -8,6 +8,8 @@ A person reads it as a document. A tool reads the same file, checks it, and work
 
 What a tool reads out of such a file is described in [the model](model.md).
 
+To write one step by step, start with [your first specification](first-specification.md).
+
 Complete examples: [buy a ticket](corpus/buy-ticket.md), [issue an invoice](corpus/issue-invoice.md),
 [reimburse an expense claim](corpus/reimburse-expense-claim.md). The smallest one is [rent a bike](corpus/rent-bike.md), and
 [book a trip](corpus/book-trip.md) runs another specification.
@@ -58,7 +60,8 @@ unknown or misplaced section or key, a missing frontmatter key. Anything else is
 
 ## 4. Sections and keys
 
-Sections stand in this order; one with nothing to say is left out.
+Sections stand in this order; one with nothing to say is left out. A use case always has steps, and a request that can have a
+problem always has `## On invalid input` with both of its keys.
 
 | `##` section | Items | Keys and forms |
 |---|---|---|

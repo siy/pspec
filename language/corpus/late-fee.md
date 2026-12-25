@@ -6,7 +6,21 @@ origin: authored
 ---
 # Charge late fee
 
-Every rounding mode, `days between`, a date plus a number of days, and a version chosen by a wrapped record's date.
+The fee for a book that came back late. Every rounding mode, `days between`, a date plus a number of days, and a version chosen by a wrapped record's date.
+
+## Input
+- fact: ReturnedAt
+- fact: Loan
+
+## On invalid input
+- fails with: InvalidInput
+- problems reported: all of them
+
+## Output
+- fact: LateFee
+
+## Failures
+- InvalidInput: carries problems
 
 ## Facts
 - ReturnedAt: value date and time in UTC
@@ -43,3 +57,12 @@ Every rounding mode, `days between`, a date plus a number of days, and a version
 
 ### ReturnedInTime
 - must hold: `day of ReturnedAt in LibraryZone <= Loan.dueOn + 14 days`
+- else: problem LostNotLate
+
+## Steps
+
+### findRate
+- does: FeeRate
+
+### workOutFee
+- does: LateFee

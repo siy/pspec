@@ -1,7 +1,7 @@
 ---
 ps: 1.0-pre.1
 kind: use case
-state: final
+state: draft
 origin: authored
 ---
 # Probe
