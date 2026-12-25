@@ -14,6 +14,8 @@ final class Words {
     static String words(String name) {
         return name.replaceAll("(?<=[a-z0-9])(?=[A-Z])",
                                " ")
+                   .replaceAll("(?<=\\w)\\.(?=\\w)",
+                               " ")
                    .toLowerCase(Locale.ROOT);
     }
 

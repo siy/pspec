@@ -21,13 +21,13 @@ Para         <- (NL0 / NL1) Rest
 Trigger      <- SecTrigger Para* TriggerKey+
 Input        <- SecInput Para* (InputFact / FieldDecl Para*)+ NestedInput*
 NestedInput  <- HEach Name KwOf Name Para* (FieldDecl Para*)+
-FieldDecl    <- Item0 Name Colon FieldType Problem? Comma NL1? Presence Problem? (Comma NL1? Constraint Problem?)* KwBecomes Path
+FieldDecl    <- FieldName FieldType Problem? Comma NL1? Presence Problem? (Comma NL1? Constraint Problem?)* KwBecomes Path
 Problem      <- KwElse Name
 FieldType    <- (!Comma !KwElse !LineStart InlineTok)+
 Presence     <- KwRequired / KwOptional
 Constraint   <- (!KwBecomes !KwElse !Comma !LineStart InlineTok)+
 OnInvalid    <- SecOnInvalidInput Para* OnInvalidKey+
-Output       <- SecOutput Para* OutputFact (Item0 Name Colon Path MayMiss? Para*)*
+Output       <- SecOutput Para* OutputFact (FieldName Path MayMiss? Para*)*
 MayMiss      <- Comma KwOptional
 Failures     <- SecFailures Para* (Item0 Name (Colon KwCarries Text)? Para*)+
 Facts        <- SecFacts Para* (FactDecl Para* CaseItem*)+
@@ -40,8 +40,8 @@ NamedValues  <- SecNamedValues Para* (Item0 Name Colon Text Para*)+
 
 # ---- rules
 Rules        <- SecRules Para* Rule+
-Rule         <- H3 Name Para* RuleKey* Formula* Para* Table? Para* Version* Examples?
-Formula      <- Item0 Name Colon Code Comma Rounding Para*
+Rule         <- H3 Name Para* (!Formula RuleKey)* Formula* Para* Table? Para* Version* Examples?
+Formula      <- FieldName Code Comma Rounding Para*
 Rounding     <- KwExact / KwRounded (KwHalf (KwUp / KwEven) / KwUp / KwDown) KwTo Number
 Version      <- HValid Text Para* Formula* Table Para*
 Examples     <- HExamples4 Para* Table Para*
@@ -101,6 +101,9 @@ UndoKey      <- (KInverse Inverse / KAtMostOncePer PathList) Para*
 EntryKey     <- (KOperations PathList / KGuarantee Text / KMechanism Text) Para*
 FailureMode  <- KProcessCrash / KNodeLoss / KNetworkPartition / KMessageLoss / KMessageDuplication
               / KMessageReordering / KClockSkew / KStorageUnavailable
+FieldName    <- Item0 Name Colon / KGives / KAspect / KKind / KDriver / KFrom / KReconciliation / KTakes / KEffect
+              / KInverse / KReplaces / KRestores / KOf / KAfter / KCalling / KMust / KFor / KWhen / KElse / KDoes
+              / KNeeds / KOperations / KGuarantee / KMechanism
 # end: keys
 
 # ---- shared value pieces

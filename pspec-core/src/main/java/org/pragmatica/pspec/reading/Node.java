@@ -115,11 +115,22 @@ record Node(CstArray tree, int index) {
         return Option.from(all(kind).findFirst());
     }
 
-    /// The text of the first child of this kind; the grammar guarantees there is one where this is used.
+    /// The first name or name of a field in it; the grammar guarantees there is one where this is used.
     String name() {
-        return Option.from(children("Name").stream().findFirst())
-                     .map(Node::text)
+        return Option.from(children().stream()
+                                   .filter(child -> child.kind()
+                                                         .equals("Name") || child.kind()
+                                                                                 .equals("FieldName"))
+                                   .findFirst())
+                     .map(Node::named)
                      .or("");
+    }
+
+    /// `- kind:` names the field `kind`.
+    String named() {
+        return kind().equals("FieldName")
+               ? text().replaceAll("^- |\\s*:$", "")
+               : text();
     }
 
     Node parent() {

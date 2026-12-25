@@ -65,6 +65,9 @@ def regions(v):
             continue
         keys += choice(rule, [("(" if i == 0 else "") + f"{k} {val}" + (") Para*" if i == len(items) - 1 else "")
                               for i, (k, val) in enumerate(items)])
+    # A field may be called like a key of one word; only `fact` means itself wherever fields stand.
+    keys += choice("FieldName", ["Item0 Name Colon"] + [token("K", k) for k in dict.fromkeys(k for _, k, _ in v["key"])
+                                                       if " " not in k and k != "fact"])
     starts = [line_start(t, text.replace("_", " ")) for t, text in v["heading"]]
     starts += [line_start(token("Sec", s), "## " + s) for (s,) in v["section"]]
     starts += [line_start(token("K", k), f"- {k}:") for k in dict.fromkeys(k for _, k, _ in v["key"])]

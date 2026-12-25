@@ -291,9 +291,9 @@ A final file with an open question is refused. The finished file is [lend a book
 
 ## What next
 
+- The same for each item of a list, tables and totals: [the second guide](lists-and-totals.md).
 - A step can run only under a condition, and another can be tried when one fails: [send a parcel](corpus/send-parcel.md),
   [buy a ticket](corpus/buy-ticket.md).
 - Prices and decisions belong in tables: [rent a bike](corpus/rent-bike.md).
-- The same can be done for each item of a list: [book a group](corpus/book-group.md).
 - One specification can run another: [book a trip](corpus/book-trip.md).
 - Everything else is in [the language](language.md).
