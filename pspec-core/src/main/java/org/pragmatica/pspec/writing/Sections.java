@@ -47,6 +47,10 @@ record Sections(Fields model) {
                                  own("steps").flatMap(Sections::part)),
                          section("Undo",
                                  undo(fields(model, "undo"))),
+                         section("States",
+                                 texts(model, "states").map(name -> "- " + name)),
+                         section("Transitions",
+                                 own("transitions").map(Sections::transition)),
                          section("Facts",
                                  own("facts").flatMap(Sections::fact)),
                          section("Named values",
@@ -59,10 +63,6 @@ record Sections(Fields model) {
                                  own("adapterGuarantees").flatMap(Sections::adapterGuarantee)),
                          section("Invariants",
                                  own("invariants").flatMap(one -> invariant("###", one))),
-                         section("States",
-                                 texts(model, "states").map(name -> "- " + name)),
-                         section("Transitions",
-                                 own("transitions").map(Sections::transition)),
                          section("Entries",
                                  own("guarantees").flatMap(Sections::entry)))
                      .flatMap(lines -> lines)
@@ -478,7 +478,17 @@ record Sections(Fields model) {
     }
 
     private static String transition(Fields transition) {
-        return "- " + text(transition, "name") + ": " + text(transition, "from") + " to " + text(transition, "to");
+        var after = fields(transition, "after");
+        var when = condition(transition, "when");
+
+        return "- " + text(transition, "name")
+             + ": " + text(transition, "from")
+             + " to " + text(transition, "to") + (after.fields()
+                                                       .isEmpty()
+                                                  ? ""
+                                                  : ", after " + Phrases.moment(after)) + (when.isEmpty()
+                                                                                           ? ""
+                                                                                           : ", when " + when);
     }
 
     private static Stream<String> entry(Fields entry) {

@@ -88,7 +88,7 @@ record Contents(Node root, Names names, Expressions expressions) {
                                                       .map(Value.Text::text)
                                                       .toList()))
                      .withItems("transitions",
-                                items("Transitions", Contents::transitions))
+                                items("Transitions", this::transitions))
                      .withItems("guarantees",
                                 root.all("Entry").map(this::guarantee).toList());
     }
@@ -688,16 +688,32 @@ record Contents(Node root, Names names, Expressions expressions) {
                                      keys.list("at most once per"));
     }
 
-    private static List<Fields> transitions(Node section) {
-        return Invariants.grouped(section.children(),
-                                  "SpecRef")
-                         .stream()
-                         .map(group -> Fields.one("name",
-                                                  group.getFirst().text())
-                                             .with("from",
-                                                   group.get(1).text())
-                                             .with("to",
-                                                   group.get(2).text()))
-                         .toList();
+    private List<Fields> transitions(Node section) {
+        return section.children("Transition")
+                      .stream()
+                      .map(this::transition)
+                      .toList();
+    }
+
+    private Fields transition(Node node) {
+        var states = node.children("Name");
+
+        return Fields.one("name",
+                          node.children("SpecRef").getFirst().text())
+                     .with("from",
+                           states.getFirst().text())
+                     .with("to",
+                           states.getLast().text())
+                     .with("after",
+                           node.first("After").map(this::after))
+                     .withItems("when",
+                                tests(node.first("Condition")));
+    }
+
+    private Fields after(Node node) {
+        return Fields.NONE.with("time",
+                                expressions.moment(node))
+                          .with("zone",
+                                node.first("ZoneRef").map(zone -> names.value(zone.text())));
     }
 }

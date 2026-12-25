@@ -67,7 +67,7 @@ class CorpusTest {
     void examples_showTheTreesAsTheyAre() throws IOException {
         var shown = Pattern.compile("(?ms)^```\\n(.*?)^```\\n\\n\\[The specification]\\(corpus/(.*?)\\.ps\\.md\\)").matcher(Files.readString(CORPUS.resolveSibling("examples.md"))).results().toList();
 
-        assertThat(shown).hasSize(4);
+        assertThat(shown).hasSize(5);
         for (var tree : shown) {
             assertThat(tree.group(1)).isEqualTo(Files.readString(CORPUS.resolve(tree.group(2) + ".tree")));
         }

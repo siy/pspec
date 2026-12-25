@@ -70,6 +70,17 @@ seat, or nobody does. Seats are held first and confirmed at the end, so some may
     │          RefundRejected), for each passenger from the last (hold seat
     │          unless confirm seat is done)
 
+A thing can also live longer than one process. [A copy of a book](language/corpus/copy-of-a-book.ps.md) is lent, comes back, or is
+forgotten by its reader, and then time starts the next process:
+
+    ├─ lent
+    │  ├─ after loan due on in library zone: send reminder  → overdue
+    │  └─ return book
+    │     ├─ returned condition is good  → available
+    │     └─ returned condition is bad  → damaged
+
+Leave out what happens to a damaged copy, and `pspec check` refuses the file.
+
 `pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
 [issue an invoice](language/corpus/issue-invoice.ps.md) no longer asks whether the buyer is abroad:
 

@@ -155,6 +155,18 @@ final class Phrases {
         };
     }
 
+    /// A time that something waits for.
+    static String moment(Fields after) {
+        var time = fields(after, "time");
+        var isName = isSaid(time, "fact") || isSaid(time, "named");
+
+        return (isName
+                ? value(time)
+                : code(time)) + (isSaid(after, "zone")
+                                 ? " in " + zone(fields(after, "zone"))
+                                 : "");
+    }
+
     static String scope(Fields scope) {
         if (isSaid(scope, "each")) {
             return "each " + text(scope, "each") + " of " + text(scope, "of");

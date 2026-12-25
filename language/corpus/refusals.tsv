@@ -18,6 +18,7 @@ fact-not-always-there.refuse.ps.md	PS133
 fact-redeclared.refuse.ps.md	PS106
 fallback-never-tried.refuse.ps.md	PS134
 fallback-of-two-steps.refuse.ps.md	PS134
+forgotten-result.refuse.ps.md	PS141
 frontmatter-key.refuse.ps.md	PS003 PS202
 guarantee-mode-missing.refuse.ps.md	PS108
 input-rule-without-problem.refuse.ps.md	PS109
@@ -41,6 +42,8 @@ seat-used-up-twice.refuse.ps.md	PS128
 section-order.refuse.ps.md	PS004
 shared-fact-without-zone.refuse.ps.md	PS101
 specification-missing.refuse.ps.md	PS208
+starts-with-what-is-not-known.refuse.ps.md	PS142
+state-nothing-leads-to.refuse.ps.md	PS140
 step-waits-for-itself.refuse.ps.md	PS207
 table-gap.refuse.ps.md	PS129
 table-row-never-decides.refuse.ps.md	PS131

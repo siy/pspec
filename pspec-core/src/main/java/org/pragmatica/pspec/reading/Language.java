@@ -138,6 +138,16 @@ public record Language(Vocabulary vocabulary) {
 
     // ---- other specifications
     private Result<Opened> open(String name, Fn1<Option<String>, String> sibling, List<String> open) {
+        return checked(name, sibling, open).flatMap(checked -> opened(name, checked));
+    }
+
+    private Result<Machine.Part> part(String name, Fn1<Option<String>, String> sibling, List<String> open) {
+        return checked(name, sibling, open).flatMap(checked -> opened(name, checked).map(opened -> Machine.Part.part(opened,
+                                                                                                                     checked.spec()
+                                                                                                                            .content())));
+    }
+
+    private Result<Checked> checked(String name, Fn1<Option<String>, String> sibling, List<String> open) {
         if (open.contains(name)) {
             return Causes.cause("that specification runs itself: " + String.join(" runs ", open) + " runs " + name).result();
         }
@@ -151,8 +161,7 @@ public record Language(Vocabulary vocabulary) {
                                                                Stream.of(name)).toList()).mapError(why -> Causes.cause("it cannot be used before it is right: " + why.message()
                                                                                                                                                                      .lines()
                                                                                                                                                                      .findFirst()
-                                                                                                                                                                     .orElse(""))))
-                      .flatMap(checked -> opened(name, checked));
+                                                                                                                                                                     .orElse(""))));
     }
 
     private static Result<Opened> opened(String name, Checked checked) {
@@ -237,12 +246,21 @@ public record Language(Vocabulary vocabulary) {
         var shared = sharedRoot.map(Declared::declared).or(Declared.NOTHING);
         var draft = Draft.draft(root);
         var types = types(root, sharedRoot);
-        var kinds = Typing.typing(file, root, sharedRoot).kinds();
+        var content = content(root, sharedRoot);
+        var machine = Machine.machine(file,
+                                      root,
+                                      content,
+                                      Typing.typing(file, root, sharedRoot).kinds(),
+                                      name -> part(name, sibling, open));
+        var kinds = machine.kinds();
         var others = Others.others(draft,
                                    draft.declared().callsWith(shared),
                                    name -> open(name, sibling, open),
                                    name -> outline(name, sibling));
-        var onValues = Stream.concat(FactRules.factRules(file, root, draft, shared, others).refusals().stream(),
+        var onNames = machine.isThere()
+                      ? machine.refusals()
+                      : FactRules.factRules(file, root, draft, shared, others).refusals();
+        var onValues = Stream.concat(onNames.stream(),
                                      Typing.typing(file, root, sharedRoot).refusals().stream())
                              .toList();
         var onTables = Tabled.tabled(file, root, kinds, onValues).refusals();
@@ -311,11 +329,7 @@ public record Language(Vocabulary vocabulary) {
 
         return refused
                ? Refused.refused(all).result()
-               : Result.success(Checked.checked(Spec.spec(draft.title(),
-                                                          !isFinal,
-                                                          all,
-                                                          resolved.process(),
-                                                          content(root, sharedRoot)),
+               : Result.success(Checked.checked(Spec.spec(draft.title(), !isFinal, all, resolved.process(), content),
                                                 draft,
                                                 types,
                                                 others));

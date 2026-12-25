@@ -1,0 +1,14 @@
+A copy of a book
+├─ available
+│  └─ lend book  → lent
+├─ lent
+│  ├─ after loan due on in library zone: send reminder  → overdue
+│  └─ return book
+│     ├─ returned condition is good  → available
+│     └─ returned condition is bad  → damaged
+├─ overdue
+│  └─ return book
+│     ├─ returned condition is good  → available
+│     └─ returned condition is bad  → damaged
+└─ damaged
+   └─ repair copy  → available

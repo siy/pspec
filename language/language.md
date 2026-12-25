@@ -54,7 +54,7 @@ first four are required, in a draft too.
 | `kind` | Body |
 |---|---|
 | `use case` | the sections of section 4 |
-| `workflow` | the same, or `## States` and `## Transitions` |
+| `workflow` | the same, or `## States`, `## Transitions` and `## Named values` (section 10) |
 | `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
 
 `state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
@@ -80,6 +80,8 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
 | Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
 | Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
+| States | one per state, the first is where it begins | `- <State>` |
+| Transitions | one per process, state and result | `- <spec>: <State> to <State>`, then `, after <time>` and `, when <Fact> is <case>` where needed |
 | Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `reference, <what it is>`, `permission` |
 | Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
@@ -350,7 +352,54 @@ the other step runs. When it has finished and the outer process fails later, it 
 - one that `replaces` a fact it was given on some ways through and not on others;
 - using up its output when it has used that up itself. It may still give it, because the number of a sold seat is worth knowing.
 
-## 10. Versions of the language
+## 10. States, and what time starts
+
+A thing that lives longer than one process has states. A `workflow` lists them, and says which process leads from which
+state to which: [a copy of a book](corpus/copy-of-a-book.ps.md) is lent, comes back, and may have to be repaired.
+
+```
+## States
+- available
+- lent
+- overdue
+- damaged
+
+## Transitions
+- lend-book: available to lent
+- send-reminder: lent to overdue, after Loan.dueOn in LibraryZone
+- return-book: lent to available, when Returned.condition is good
+- return-book: lent to damaged, when Returned.condition is bad
+```
+
+**A transition runs a specification**, a file beside this one, with everything that section 9 asks of it. The first
+state is where it begins, and some way must lead from there to every other. A name that goes in or out of two of these
+specifications is declared alike in both.
+
+**A failure leads nowhere.** A process that fails undoes what it did, so the state stays as it was, apart from what is
+left for a person. That is why failures are not written here.
+
+**`when` says which result leads where.** It asks for cases of what the process gives, as `runs when` does:
+`Returned.condition is good`, or `is present` and `is missing` for an output that is `optional`. Every result must lead
+to one state and not to two, so a forgotten case is refused. An expression between backticks cannot stand here: whether
+two of them leave something out could not be told for certain. Let a rule of the process turn it into a choice. A result
+that changes nothing is written `lent to lent`.
+
+**`after` says that time starts it.** It takes a date and time, or a date with a zone, and then the end of that day
+there is meant. `` after `Loan.dueOn + 3 days` in LibraryZone `` counts on from it.
+
+- What it counts from must be known in that state: the output of a process on every way that leads there. The same goes
+  for every fact the process needs, because nobody is there to supply it. What its own `## Trigger` gives comes with the
+  start.
+- It never starts before that time, nor when the state was left before. How soon after that it starts is not promised
+  here.
+- When it fails, the state is as it was and the time has passed, so it is started again.
+- When somebody returns the book just as the reminder starts, only one of them may make its change.
+
+The last three are demands on whatever runs the specification. `pspec check` cannot see whether they are met.
+
+`after` comes before `when` if a transition has both. A repeated start, such as every night, cannot be said yet.
+
+## 11. Versions of the language
 
 `ps` in the frontmatter names the version a file is written in, so a new version never breaks an old file. A major version
 changes how specs are written. A minor version changes one element incompatibly. A patch is compatible. Something that goes

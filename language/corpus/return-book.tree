@@ -1,0 +1,5 @@
+Return a book
+├─ check the input: condition  ✗ InvalidInput
+├─ work out fee  (by rule late fee)
+├─ close loan  (cannot be undone)
+└─ result: returned

@@ -88,8 +88,33 @@ Buy ticket
 
 [The specification](corpus/buy-ticket.ps.md)
 
+### A copy of a book
+
+Not one process but what happens to one copy over time: its states, which result of a process leads to which, and a reminder that
+nobody asks for.
+
+```
+A copy of a book
+├─ available
+│  └─ lend book  → lent
+├─ lent
+│  ├─ after loan due on in library zone: send reminder  → overdue
+│  └─ return book
+│     ├─ returned condition is good  → available
+│     └─ returned condition is bad  → damaged
+├─ overdue
+│  └─ return book
+│     ├─ returned condition is good  → available
+│     └─ returned condition is bad  → damaged
+└─ damaged
+   └─ repair copy  → available
+```
+
+[The specification](corpus/copy-of-a-book.ps.md)
+
 ## One thing at a time
 
+- [Return a book](corpus/return-book.ps.md) ([tree](corpus/return-book.tree)): a fee for each day after the due date.
 - [Lend a class set](corpus/lend-class-set.ps.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
 - [Book a group](corpus/book-group.ps.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
 - [Invite guests](corpus/invite-guests.ps.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.
@@ -108,5 +133,5 @@ limits, a manager's approval and a payout.
 
 ## What is refused
 
-Each file `corpus/<name>.refuse.md` has one mistake. [refusals.tsv](corpus/refusals.tsv) says with which code `pspec check`
+Each file `corpus/<name>.refuse.ps.md` has one mistake. [refusals.tsv](corpus/refusals.tsv) says with which code `pspec check`
 answers. The other files test one form of the language each.
