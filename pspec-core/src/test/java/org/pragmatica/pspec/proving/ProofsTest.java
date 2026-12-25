@@ -175,6 +175,72 @@ class ProofsTest {
         assertThat(findings("chrono.md", text)).contains("PickupThisCentury: never refuses anything");
     }
 
+    /// The largest is one of the items and none is above it, whatever kind of value it is.
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '~', textBlock = """
+        record of price amount in EUR; amount in EUR; max of Bids.price; Best = max of Bids.price; Best = min of Bids.price
+        record of price amount in EUR; amount in EUR; max of Bids.price - min of Bids.price; Best >= 0.00 EUR; Best > 0.00 EUR
+        record of on date; date; max of Bids.on; Best >= min of Bids.on; Best > min of Bids.on
+        record of n whole number; whole number; max of Bids.n; Best * count of Bids >= sum of Bids.n; Best > sum of Bids.n
+        value amount in EUR; amount in EUR; min of Bids; Best <= max of Bids; Best >= max of Bids
+        """)
+    void proofs_knowTheSmallestAndTheLargest(String bid, String best, String formula, String right, String wrong) {
+        assertThat(findings("bids.md", bids(bid, best, formula, right, wrong, "")))
+            .contains("Right: proved for lists of up to 3 items")
+            .contains("Wrong: can break\n    Best is ");
+    }
+
+    /// Where only the step sees to it that there is an item, an empty list is no case. A case with an item is one.
+    @Test
+    void proofs_doNotTakeAnEmptyListForACase() {
+        var text = bids("record of price amount in EUR", "amount in EUR", "max of Bids.price", "Best >= min of Bids.price", "Best > min of Bids.price", "- runs when: `count of Bids > 0`\n");
+        var onlyTheStep = text.replaceAll("(?s)### Some\n.*?(?=### Right)", "");
+
+        assertThat(findings("bids.md", onlyTheStep)).contains("Right: may break\n    unless this rules it out: an empty list has no `max of Bids.price`").contains("Wrong: can break");
+    }
+
+    /// `at least one` in the input is enough.
+    @Test
+    void proofs_knowThatTheInputHasAnItem() throws IOException {
+        var offers = corpus("compare-offers.md").replace("## Steps\n", "## Invariants\n### InOrder\n- must hold: `Comparison.lowest <= max of Offers.price`\n\n## Steps\n");
+
+        assertThat(findings("compare-offers.md", offers)).isEqualTo("InOrder: proved for lists of up to 3 items");
+    }
+
+    private static String bids(String bid, String best, String formula, String right, String wrong, String step) {
+        return """
+            ---
+            ps: 1.0-pre.1
+            kind: use case
+            state: draft
+            origin: authored
+            ---
+            # Pick
+            ## Input
+            - fact: Bids
+            ## Facts
+            - Bids: list of Bid
+            - Bid: %s
+            - Best: value %s
+            ## Rules
+            ### Pick
+            - kind: formulas
+            - gives: Best
+            - Best: `%s`, exact
+            ## Invariants
+            ### Some
+            - must hold: `count of Bids > 0`
+            - else: problem NoBids
+            ### Right
+            - must hold: `%s`
+            ### Wrong
+            - must hold: `%s`
+            ## Steps
+            ### pick
+            %s- does: Pick
+            """.formatted(bid, best, formula, right, wrong, step);
+    }
+
     @Test
     void solver_saysHowToGetOne_whenThereIsNone() {
         assertThat(Solver.installed("no-such-solver").answer("(check-sat)").fold(org.pragmatica.lang.Cause::message, text -> text)).contains("`no-such-solver` cannot be run", "PSPEC_SOLVER");

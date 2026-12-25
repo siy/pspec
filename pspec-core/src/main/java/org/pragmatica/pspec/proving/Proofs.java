@@ -27,6 +27,7 @@ public record Proofs(Known known, Solver solver) {
 
     private static final Set<String> COUNTING = Set.of("count of", "sum of", "min of", "max of", "any of", "all of");
 
+    private static final Set<String> EXTREMES = Set.of("min of", "max of");
     private static final Set<Verdict> CASES = Set.of(Verdict.BROKEN, Verdict.MAY_BREAK);
     private static final String CHECK = "(check-sat)\n";
 
@@ -79,19 +80,29 @@ public record Proofs(Known known, Solver solver) {
     /// What follows without counting anything over a list follows for lists of any length, so that is tried first. A case
     /// with one item is easier to read than one with three, so short lists come before long ones.
     private Result<Finding> finding(Fields invariant) {
-        return finding(invariant, false, BOUND).flatMap(finding -> finding.verdict() == Verdict.PROVED
-                                                                   ? Result.success(finding)
-                                                                   : upTo(invariant, 1));
+        return finding(invariant, Encoding.encoding(known, BOUND, false), false).flatMap(finding -> finding.verdict() == Verdict.PROVED
+                                                                                                    ? Result.success(finding)
+                                                                                                    : withLists(invariant));
     }
 
-    private Result<Finding> upTo(Fields invariant, int items) {
-        return finding(invariant, true, items).flatMap(finding -> items == BOUND || CASES.contains(finding.verdict())
-                                                                  ? Result.success(finding)
-                                                                  : upTo(invariant, items + 1));
+    /// A case in which every list has an item is a case for certain, so those come first. But nothing is proved by them.
+    private Result<Finding> withLists(Fields invariant) {
+        return operators(known.model()).noneMatch(EXTREMES::contains)
+               ? upTo(invariant, 1, false)
+               : upTo(invariant, 1, true).flatMap(finding -> CASES.contains(finding.verdict())
+                                                             ? Result.success(finding)
+                                                             : upTo(invariant, 1, false));
     }
 
-    private Result<Finding> finding(Fields invariant, boolean withLists, int items) {
-        var encoding = Encoding.encoding(known, items);
+    private Result<Finding> upTo(Fields invariant, int items, boolean isFilled) {
+        var encoding = Encoding.encoding(known, items, isFilled);
+
+        return finding(invariant, encoding, true).flatMap(finding -> items == BOUND || CASES.contains(finding.verdict())
+                                                                     ? Result.success(finding)
+                                                                     : upTo(invariant, items + 1, isFilled));
+    }
+
+    private Result<Finding> finding(Fields invariant, Encoding encoding, boolean withLists) {
         var item = item(invariant);
         var there = there(invariant, encoding, 0);
         var when = encoding.all(tests(invariant, "when"), item);
@@ -255,9 +266,29 @@ public record Proofs(Known known, Solver solver) {
                                      .onPresent(path -> Known.each(field, "checks").forEach(check -> limit(path,
                                                                                                            check,
                                                                                                            encoding))));
+        items(input, encoding);
+    }
+
+    /// `at least one`, for a list.
+    private void items(Fields input, Encoding encoding) {
+        Known.each(input, "fields").forEach(field -> field.text("becomes")
+                                                          .filter(known::isList)
+                                                          .onPresent(list -> Known.each(field, "checks")
+                                                                                  .filter(check -> check.text("check")
+                                                                                                        .equals(Option.some("at least")))
+                                                                                  .flatMap(check -> Known.part(check,
+                                                                                                               "value")
+                                                                                                         .flatMap(value -> value.text("number"))
+                                                                                                         .stream())
+                                                                                  .forEach(number -> encoding.hasAtLeast(list,
+                                                                                                                         Integer.parseInt(number)))));
     }
 
     private void limit(String path, Fields check, Encoding encoding) {
+        if (known.isList(path)) {
+            return;
+        }
+
         var operator = switch (check.text("check").or("")) {
             case "at least" -> ">=";
             case "at most" -> "<=";
