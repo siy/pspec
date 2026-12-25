@@ -25,6 +25,9 @@ import org.pragmatica.pspec.refusal.Refused;
 public record Language(Vocabulary vocabulary) {
     private static final Pattern SHARED = Pattern.compile("(?m)^guarantees: (\\S+)$");
     private static final Pattern FINAL = Pattern.compile("\\A---\\n(?:(?!---\\n)[^\\n]*\\n)*?state: final\\n");
+
+    private static final Pattern ACTS = Pattern.compile("\\A---\\n(?:(?!---\\n)[^\\n]*\\n)*?(?=kind: (?:use case|workflow)\\n)");
+
     private static final Cause NO_RESOURCE = Causes.cause("the vocabulary is missing from the pspec jar");
 
     /// A parsed file: its text as the parser saw it, and what the parser made of it.
@@ -100,8 +103,26 @@ public record Language(Vocabulary vocabulary) {
                                          sharedRoot,
                                          onText,
                                          FINAL.matcher(text).find(),
+                                         withoutSteps(file, text, root),
                                          sibling,
                                          open));
+    }
+
+    /// A use case does something, and a workflow has steps or states.
+    private static List<Refusal> withoutSteps(String file, String text, Node root) {
+        if (Stream.of("Steps", "States").anyMatch(section -> root.all(section)
+                                                                 .findFirst()
+                                                                 .isPresent())) {
+            return List.of();
+        }
+
+        return ACTS.matcher(text)
+                   .results()
+                   .map(before -> Refusal.refusal(Fault.NO_STEPS,
+                                                  file,
+                                                  (int) before.group().lines().count() + 1,
+                                                  "nothing says what the process does; write its steps under `## Steps`"))
+                   .toList();
     }
 
     private static Option<String> guarantees(String text) {
@@ -204,6 +225,7 @@ public record Language(Vocabulary vocabulary) {
                                   Option<Node> sharedRoot,
                                   List<Refusal> onText,
                                   boolean isFinal,
+                                  List<Refusal> withoutSteps,
                                   Fn1<Option<String>, String> sibling,
                                   List<String> open) {
         var shared = sharedRoot.map(Declared::declared).or(Declared.NOTHING);
@@ -220,41 +242,47 @@ public record Language(Vocabulary vocabulary) {
         var onTables = Tabled.tabled(file, root, kinds, onValues).refusals();
         var onFormulas = Calculations.calculations(file, root, kinds).refusals();
         var resolved = Resolver.resolver(file, draft, shared, others, types).resolve();
-        var all = Refused.inFileOrder(Stream.of(onText,
-                                                TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
-                                                onValues,
-                                                onFormulas,
-                                                onTables,
-                                                Exampled.exampled(file,
-                                                                  root,
-                                                                  Tabled.tabled(file,
+        var found = Refused.inFileOrder(Stream.of(onText,
+                                                  TreeRules.treeRules(file, root, draft, shared, vocabulary).refusals(),
+                                                  onValues,
+                                                  onFormulas,
+                                                  onTables,
+                                                  Exampled.exampled(file,
+                                                                    root,
+                                                                    Tabled.tabled(file,
+                                                                                  root,
+                                                                                  kinds,
+                                                                                  Stream.of(onValues,
+                                                                                            onTables,
+                                                                                            onFormulas)
+                                                                                        .flatMap(List::stream)
+                                                                                        .toList()))
+                                                          .refusals(),
+                                                  Once.once(file,
+                                                            draft,
+                                                            Stream.concat(sharedRoot.stream(),
+                                                                          Stream.of(root)))
+                                                      .refusals(resolved.process()),
+                                                  Contradictions.contradictions(file,
                                                                                 root,
-                                                                                kinds,
-                                                                                Stream.of(onValues, onTables, onFormulas)
-                                                                                      .flatMap(List::stream)
-                                                                                      .toList()))
-                                                        .refusals(),
-                                                Once.once(file,
-                                                          draft,
-                                                          Stream.concat(sharedRoot.stream(),
-                                                                        Stream.of(root)))
-                                                    .refusals(resolved.process()),
-                                                Contradictions.contradictions(file,
-                                                                              root,
-                                                                              draft,
-                                                                              draft.declared().callsWith(shared))
-                                                              .refusals(resolved.process()),
-                                                Supplied.supplied(file,
-                                                                  Stream.concat(sharedRoot.stream(),
-                                                                                Stream.of(root))
-                                                                        .toList(),
-                                                                  draft,
-                                                                  kinds.names(),
-                                                                  others)
-                                                        .refusals(resolved.process()),
-                                                resolved.refusals())
-                                            .flatMap(List::stream)
-                                            .toList());
+                                                                                draft,
+                                                                                draft.declared().callsWith(shared))
+                                                                .refusals(resolved.process()),
+                                                  Supplied.supplied(file,
+                                                                    Stream.concat(sharedRoot.stream(),
+                                                                                  Stream.of(root))
+                                                                          .toList(),
+                                                                    draft,
+                                                                    kinds.names(),
+                                                                    others)
+                                                          .refusals(resolved.process()),
+                                                  resolved.refusals())
+                                              .flatMap(List::stream)
+                                              .toList());
+        // Said only when nothing else is wrong: until then the steps are not what is missing.
+        var all = found.isEmpty()
+                  ? withoutSteps
+                  : found;
         var refused = !all.isEmpty() && (isFinal || all.stream()
                                                        .anyMatch(refusal -> refusal.fault()
                                                                                    .reach() == Fault.Reach.FILE));

@@ -10,6 +10,10 @@ origin: authored
 - country: text, required, not empty else CountryMissing becomes Country
 - taxId: text, optional becomes TaxId
 
+## On invalid input
+- fails with: InvalidInput
+- problems reported: all of them
+
 ## Facts
 - Country: value text
 - TaxId: value text

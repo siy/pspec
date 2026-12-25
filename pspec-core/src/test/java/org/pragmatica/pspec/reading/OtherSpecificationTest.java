@@ -175,7 +175,7 @@ class OtherSpecificationTest {
 
     @Test
     void tree_saysWhatIsUndone_whenTheOtherOneRefusesItsInput() {
-        var inner = INNER.replace("- fact: Order\n", "- order: text, required else OrderMissing becomes Order\n\n## On invalid input\n- fails with: InvalidInput\n").replace("## Failures\n", "## Failures\n- InvalidInput\n");
+        var inner = INNER.replace("- fact: Order\n", "- order: text, required else OrderMissing becomes Order\n\n## On invalid input\n- fails with: InvalidInput\n- problems reported: all of them\n").replace("## Failures\n", "## Failures\n- InvalidInput\n");
 
         assertThat(tree(OUTER.replace("## Failures\n", "## Failures\n- InvalidInput\n"), inner)).contains("""
             │  ├─ check the input: order  ✗ InvalidInput
@@ -196,7 +196,7 @@ class OtherSpecificationTest {
 
     @Test
     void read_refuses_whenItHasNoSteps() {
-        assertThat(check(OUTER, HEAD.formatted("Empty") + "## Facts\n- Order: value text\n")).contains("PS208 step pay runs pay-order: it has no steps");
+        assertThat(check(OUTER, HEAD.formatted("Empty") + "## Facts\n- Order: value text\n")).contains("PS208 step pay runs pay-order: it cannot be used before it is right: pay-order.md:3: PS136 nothing says what the process does");
     }
 
     @Test

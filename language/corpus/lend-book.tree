@@ -1,0 +1,7 @@
+Lend a book
+├─ check the input: member, title  ✗ InvalidInput
+├─ hold copy                       ✗ NoCopyLeft
+├─ take deposit                    ✗ DepositDeclined
+│  └─ when it fails, undo hold copy
+├─ record loan  (cannot be undone)
+└─ result: loan

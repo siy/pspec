@@ -150,6 +150,6 @@ class CalculationTest {
 
     private static String messages(String text) {
         return LANGUAGE.read("probe.md", text, _ -> Option.none())
-                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS110 ")).collect(Collectors.joining("\n")));
+                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS110 ") && !message.contains(" PS136 ")).collect(Collectors.joining("\n")));
     }
 }

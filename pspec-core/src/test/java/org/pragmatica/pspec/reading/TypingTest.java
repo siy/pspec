@@ -135,6 +135,6 @@ class TypingTest {
     /// The open questions of a draft count too.
     private static String messages(String file, String text) {
         return LANGUAGE.read(file, text, name -> Option.some(CORPUS.resolve(name)).filter(Files::exists).map(path -> Result.lift(() -> Files.readString(path)).unwrap()))
-                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).collect(java.util.stream.Collectors.joining("\n")));
+                       .fold(Cause::message, spec -> spec.questions().stream().map(Cause::message).filter(message -> !message.contains(" PS136 ")).collect(java.util.stream.Collectors.joining("\n")));
     }
 }

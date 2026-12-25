@@ -42,7 +42,8 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                          tables(),
                          repeatedKeys(root),
                          transactions(),
-                         draft.invariants().stream().flatMap(this::inputRule))
+                         draft.invariants().stream().flatMap(this::inputRule),
+                         unreported())
                      .flatMap(refusals -> refusals)
                      .toList();
     }
@@ -235,6 +236,29 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                : Stream.of(refusal(Fault.FAILURE_MODE,
                                    entry.line(),
                                    entry.name() + " does not say what happens under: " + String.join(", ", missing)));
+    }
+
+    /// Whoever sends a request that is refused hears of it as a failure, and of one problem or of all.
+    private Stream<Refusal> unreported() {
+        var said = root.all("OnInvalidKey").map(Node::pair).map(Node.Pair::key).toList();
+        var missing = Stream.of("fails with: <Failure>", "problems reported: all of them")
+                            .filter(item -> !said.contains(item.substring(0,
+                                                                          item.indexOf(':'))))
+                            .map(item -> "`- " + item + "`")
+                            .collect(Collectors.joining(" and "));
+        var problems = Stream.concat(root.all("Problem").map(Node::line),
+                                     draft.invariants()
+                                          .stream()
+                                          .filter(invariant -> invariant.problem()
+                                                                        .isPresent())
+                                          .map(Invariant::line));
+
+        return problems.limit(1)
+                       .filter(_ -> !missing.isEmpty())
+                       .map(line -> refusal(Fault.INPUT_RULE,
+                                            line,
+                                            "a request with a problem is refused; how does the caller hear of it? Write " + missing
+                                           + " under `## On invalid input`"));
     }
 
     /// A rule over the request alone is a check of the request, so it names its problem. A rule over anything made
