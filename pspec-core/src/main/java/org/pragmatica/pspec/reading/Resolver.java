@@ -108,11 +108,7 @@ record Resolver(String file,
     }
 
     private Stream<Refusal> repetitions(Order order) {
-        return Repetitions.repetitions(file,
-                                       draft,
-                                       order,
-                                       calls,
-                                       others.oneByOne())
+        return Repetitions.repetitions(file, draft, order, calls)
                           .refusals()
                           .stream();
     }

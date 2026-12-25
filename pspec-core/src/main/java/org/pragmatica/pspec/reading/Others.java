@@ -51,16 +51,6 @@ record Others(Map<String, Result<Opened>> opened, Map<String, Option<String>> ou
         return new Others(opened, Map.copyOf(outputs), Map.copyOf(undoing));
     }
 
-    /// The lists whose items each of them uses up one after another.
-    Map<String, Set<String>> oneByOne() {
-        return opened.values()
-                     .stream()
-                     .flatMap(Result::stream)
-                     .collect(Collectors.toMap(one -> one.call()
-                                                         .name(),
-                                               Opened::oneByOne));
-    }
-
     static boolean isSpecification(String name) {
         return name.contains(WORDS);
     }

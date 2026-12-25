@@ -9,7 +9,7 @@ as definitions that a computer can run and prove things about.
   refuses otherwise (PS126, PS127, PS128, PS134, and the order of the steps).
 - `Right.lean`: the proof that a reader is told what is done.
 - `Each.lean`: `For each`. A plan names each step once; it does what the process does that has the steps written out for every
-  item. A reader is told of each step once, and the text holds for every item.
+  item. A reader is told of each step once, and the text holds for every item. `losesNoItem` is what `pspec` refuses with PS120.
 - `EachRight.lean`: the proof that this is so.
 - `RandomPlans.lean` makes random plans, and `TryEach.lean` compares the two for them, with random lists and ways through them.
 - `EachRuns.lean`: a step in a `For each` that runs another specification, and a step that runs one with a `For each`.
@@ -30,7 +30,10 @@ as definitions that a computer can run and prove things about.
 - `derivation_is_right`: what a reader takes from the undo that was worked out in advance is what undoing does: the same
   steps, in the same order, and the same ones left to a person. This holds for every well-formed process, in every world,
   after everything that can have happened, also when steps failed and their fallbacks ran, and whichever inverse fails.
-- `plan_is_right`: the same for plans with `For each`, whatever the length of the lists, also when they are empty.
+- `plan_is_right`: the same for plans with `For each`, whatever the length of the lists, also when they are empty. A list can be
+  given item by item or by one call, and either way be used up item by item.
+- `no_item_stays_behind`: when one call gave the whole list and items were used up one by one, the call is undone after all,
+  unless something was done that cannot be undone, or undoing something fails.
 - `transactions_are_right`: the same for processes with transactions. One change may give several facts, and different steps
   may use them up and give them back; it is whole again only when all of them are back.
 - `half_is_nothing`: as long as one call of a transaction has not ended, nothing of the transaction is in place, undone, or
@@ -49,8 +52,7 @@ as definitions that a computer can run and prove things about.
 - `running_may_end`: when a step fails while others run, letting them end is the same as if they had ended before. So
   everything said about undoing holds for them too.
 
-**Left out so far**: items used up one by one that one call gave as a whole, a step in a `For each` that
-runs a specification which has a `For each` itself, `must follow`, and values.
+**Left out so far**: a step in a `For each` that runs a specification which has a `For each` itself, `must follow`, and values.
 
 **Compared but not proved**: `nested_is_right` takes for granted that the steps of both specifications are well-formed
 together. `pspec` looks at each file alone, and at what goes in and out. In every random process so far that was enough.

@@ -7,6 +7,7 @@ import Nested
 
 #print axioms PS.derivation_is_right
 #print axioms PS.plan_is_right
+#print axioms PS.no_item_stays_behind
 #print axioms PS.transactions_are_right
 #print axioms PS.half_is_nothing
 #print axioms PS.nested_is_right

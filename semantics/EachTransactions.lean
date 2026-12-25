@@ -50,6 +50,9 @@ def wellFormed (p : PlannedCalls) (through : List (Nat × Fact) := []) : Bool :=
       && c.call.step.conditions == (p.calls.commit name).conditions
       && p.all fun d => d.call.within != some name || d.loop == c.loop
 
+def accepted (p : PlannedCalls) (through : List (Nat × Fact) := []) : Bool :=
+  p.wellFormed through && (p.committed through).losesNoItem
+
 end PlannedCalls
 
 /-- The reader is told what is done, for lists of any length, also with transactions in a `For each`. -/

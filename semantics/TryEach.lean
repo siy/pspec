@@ -67,6 +67,9 @@ def coverage (first count : Nat) : List (String × Nat) := Id.run do
     ("used up in the same loop", some? fun t i j => users t i j && t.inLoop i && t.loop i == t.loop j),
     ("used up in the next loop", some? fun t i j => users t i j && t.inLoop i && t.inLoop j && t.loop i != t.loop j),
     ("used up behind the loop", some? fun t i j => users t i j && t.inLoop i && !t.inLoop j),
+    ("used up one by one", some? fun t i j => users t i j && !t.inLoop i && t.inLoop j && at? t.steps i (·.changes)),
+    ("used up one by one, and then behind the loop", some? fun t i j => users t i j && !t.inLoop i && t.inLoop j && at? t.steps i (·.changes)
+      && (List.range t.length).any fun k => users t j k && !t.inLoop k),
     ("given back in the next loop", some? fun t i j => both? t.steps j i (fun r s => meet r.restores s.gives) && t.inLoop i && t.inLoop j && t.loop i != t.loop j),
     ("fallback in a loop", some? fun t i j => tries t.steps i j && t.inLoop i),
     ("asks for the item", some? fun t i _ => at? t.steps i fun s => !isShared s)]

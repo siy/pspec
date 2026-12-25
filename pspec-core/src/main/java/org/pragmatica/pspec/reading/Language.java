@@ -134,11 +134,7 @@ public record Language(Vocabulary vocabulary) {
                                                     checked.draft(),
                                                     process,
                                                     checked.spec().draft(),
-                                                    checked.types(),
-                                                    Repetitions.oneByOne(process.order(),
-                                                                         process.calls(),
-                                                                         checked.others().oneByOne(),
-                                                                         checked.draft().known().asked())))
+                                                    checked.types()))
                       .toResult(Causes.cause(checked.spec()
                                                     .questions()
                                                     .stream()

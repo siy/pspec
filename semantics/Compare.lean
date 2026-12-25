@@ -329,13 +329,13 @@ def differsEach (seed : Nat) (t : Plan) (told : List (Nat × Told)) : Try.Gen (N
 def through (loops : List (Nat × Fact × Fact)) : List (Nat × Fact) := loops.map fun (number, x, _) => (number, x)
 
 def comparedEach (seed : Nat) (t : PlannedCalls) (loops : List (Nat × Fact × Fact)) : Answer → Verdict
-  | .refused codes => if t.wellFormed (through loops) then .onlyToolRefuses codes else .bothRefuse
+  | .refused codes => if t.accepted (through loops) then .onlyToolRefuses codes else .bothRefuse
   | .accepted order _ told =>
     let calls : PlannedCalls := order.filterMap fun name => t.find? (·.call.step.name == name)
     let placed := calls.committed (through loops)
     let position name := (List.range placed.length).find? fun i => at? placed.steps i (·.name == name)
     if calls.length != t.length then .wrong s!"not all steps have a place: {order}"
-    else if !calls.wellFormed (through loops) then .wrong s!"accepted, but not well-formed: {order}"
+    else if !calls.accepted (through loops) then .wrong s!"accepted, but not well-formed: {order}"
     else if (calls.filter (·.call.step.instead.isNone)).any fun c => told.all (·.1 != c.call.step.name) then .wrong "a step can fail, and nothing is said of it"
     else match told.mapM fun (name, said) => do return (← position name, ← said.told position) with
       | none => .wrong s!"a name that no step has: {repr told}"
@@ -363,8 +363,9 @@ def Own.readEach (o : Own) (a : Nat) (t : Plan) (count : Nat → Nat) (done : Li
   | .undo parts stops =>
     if done.any fun n => stops.contains n.1 then none
     else
+      let items := itemsOf t count
       let tried := (nodes t count).reverse.filter fun n =>
-        (!o.own.contains n.1 || n.2 == a) && parts.any fun r => r.step == n.1 && r.holds t done fails n.2
+        (!o.own.contains n.1 || n.2 == a) && parts.any fun r => r.step == n.1 && (t.views items n).all (r.holds t done fails ·)
       some (tried.filter (!fails ·), tried.filter fails)
 
 /-- Opened for at most one item, and only failures of the steps in `inner`. -/
@@ -395,7 +396,7 @@ def differsRuns (seed : Nat) (t : Plan) (list : Option Nat) (told : List (Nat ×
   return (checked, none)
 
 def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
-  | .refused codes => if r.plan.wellFormed r.through then .onlyToolRefuses codes else .bothRefuse
+  | .refused codes => if r.plan.wellFormed r.through && r.plan.losesNoItem r.through then .onlyToolRefuses codes else .bothRefuse
   | .accepted order inner told =>
     let n := r.plan
     let placed (p : Plan) (order : List String) (through : List (Nat × Fact)) : Plan :=
@@ -422,7 +423,7 @@ def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
     let missing := (outer.any fun s => s.step.instead.isNone && s.step.name != name && parts.all (·.1 != [s.step.name]))
       || m.inner.any fun s => s.step.instead.isNone && parts.all (·.1.getLast? != some s.step.name)
     if outer.length != n.outer.length || m.inner.length != n.inner.length then .wrong s!"not all steps have a place: {order}, {inner}"
-    else if !m.wellFormed r.through then .wrong s!"accepted, but not well-formed: {order}, inside {inner}"
+    else if !(m.wellFormed r.through && m.losesNoItem r.through) then .wrong s!"accepted, but not well-formed: {order}, inside {inner}"
     else if missing then .wrong "a step can fail, and nothing is said of it"
     else match ours, theirs with
       | some ours, some theirs =>

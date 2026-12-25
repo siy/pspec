@@ -109,6 +109,9 @@ where
 /-- Never both with success. -/
 def either (p : Process) (i j : Nat) : Bool := insteadOf p i j || insteadOf p j i
 
+/-- `k` gives the change of `i` back when it is undone. -/
+def givesBack (p : Process) (k i : Nat) : Bool := usesUp p k i && both? p k i fun s t => meet s.restores t.gives
+
 /-- What the tool refuses, or sees to by putting the steps in order. For every two steps `s` and `t`, at `i` and `j`:
 
 - who gives a fact stands before who uses it, unless never both run; and before who uses it up, unless their conditions exclude

@@ -59,8 +59,21 @@ public record Scope(Order order,
         return step.instead()
                    .isPresent()
                ? scope(process)
-               : find(step).map(outer -> opened(outer, step, process))
-                     .or(scope(process));
+               : opened(step, process);
+    }
+
+    /// The same, also when another step is tried after `step`.
+    Scope opened(Step step, Process process) {
+        return find(step).map(outer -> opened(outer, step, process))
+                   .or(scope(process));
+    }
+
+    /// What a step of the innermost specification is called here.
+    String nameOf(Placed placed) {
+        return placed.loop()
+                     .map(loop -> items.get(level.names().apply(loop.name())))
+                     .or(level.names())
+                     .apply(placed.step().name());
     }
 
     /// The scope of the steps inside `step`, which does `each`.
@@ -100,7 +113,7 @@ public record Scope(Order order,
         return order.find(level.names().apply(step.name()));
     }
 
-    private List<Repeat> repeatsOf(Step step) {
+    List<Repeat> repeatsOf(Step step) {
         return repeats.getOrDefault(step.name(), List.of());
     }
 
