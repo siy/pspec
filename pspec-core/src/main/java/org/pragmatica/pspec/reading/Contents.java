@@ -233,7 +233,7 @@ record Contents(Node root, Names names, Expressions expressions) {
     }
 
     private Fields output(Node section) {
-        var fields = section.children("Name");
+        var fields = section.children("FieldName");
         var sources = section.children("Path");
 
         return Fields.NONE.withText("fact",
@@ -243,7 +243,7 @@ record Contents(Node root, Names names, Expressions expressions) {
                                      IntStream.range(0,
                                                      fields.size())
                                               .mapToObj(i -> Fields.one("name",
-                                                                        fields.get(i).text())
+                                                                        fields.get(i).named())
                                                                    .with("from",
                                                                          sources.get(i).text())
                                                                    .withFlag("optional",

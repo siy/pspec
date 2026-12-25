@@ -1,0 +1,24 @@
+Lend a class set
+├─ check the input: teacher, books                                      ✗ InvalidInput
+│  └─ each book request: title, kind
+├─ at the same time:
+│  ├─ for each book request collected as copy holds ─────────────────┐
+│  │  ├─ hold copy                                                   │  ✗ NoCopyLeft
+│  │  │  └─ when it fails, undo for each book request from the last  │
+│  │  │       (pack copy if done, hold copy if done)                 │
+│  │  └─ pack copy  (if book request kind is rare)                   │  ✗ NoBoxLeft
+│  │     └─ when it fails, undo for each book request from the last  │
+│  │          (pack copy if done, hold copy if done)                 │
+│  └─ in this order:                                                 │
+│     ├─ for each book request collected as book deposits            │
+│     │  └─ price book  (ordinary: 0.00 EUR, rare: 25.00 EUR)        │
+│     └─ total deposit  (by rule deposit for all) ───────────────────┤
+│                                                                    └─ gives copy holds, deposit total
+├─ take deposit  (if DepositTotal.amount > 0.00 EUR)                    ✗ DepositDeclined
+│  └─ when it fails, undo for each book request from the last (pack copy
+│       if done, hold copy)
+├─ record loan  (cannot be undone)                                      ✗ LoanNotRecorded
+│  └─ when it fails, undo in this order: take deposit if done (may fail:
+│       DepositNotReturned), for each book request from the last (pack
+│       copy if done, hold copy)
+└─ result: class loan

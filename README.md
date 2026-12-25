@@ -94,6 +94,7 @@ Building needs Java 25 and Maven: `mvn verify`. `build/native.sh pspec` builds t
 ## Read on
 
 - [Your first specification](language/first-specification.md), from an empty file to a finished one
+- [Lists, conditions and totals](language/lists-and-totals.md), the second one
 - [The language](language/language.md)
 - [The model](language/model.md), the JSON form
 - [What `prove` proves](language/proving.md)

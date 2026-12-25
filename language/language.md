@@ -169,6 +169,8 @@ The same holds for an `optional` input. A step that uses it runs only when it is
 invariant without `when` can also demand it: `must hold: Note is present`. A call that works either way says `can do without:
 Note`, and then it may be missing, whoever gives it.
 
+A field may be called like a key, such as `kind`, `from` or `when`; only `fact` is taken.
+
 A field of the output that may be missing says `optional`: `- note: Note, optional`. That holds for an optional input that is
 passed on, and for a fact that a step gives only under a condition. A field that is always there does not say it. The output
 itself is always there.
