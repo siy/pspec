@@ -186,7 +186,7 @@ public record Scope(Order order,
                         .steps()
                         .stream()
                         .map(step -> collected(to.renamed(step,
-                                                          Option.none()),
+                                                          loop.when()),
                                                loop,
                                                to.facts().apply(each.element())))
                         .toList();

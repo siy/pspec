@@ -78,7 +78,7 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
 
     // ---- an item that does not come back
     private Stream<String> lost(Step step) {
-        return isRepeated(step) && !step.isIrreversible() && isNew(step)
+        return ! step.isIrreversible() && isNew(step)
                ? step.change()
                      .stream()
                      .flatMap(call -> call.replaces()
@@ -115,7 +115,7 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
         return scope.order()
                     .steps()
                     .stream()
-                    .filter(step -> !isRepeated(step)
+                    .filter(step -> isFurtherIn(user, step)
                                     && !user.excludes(step)
                                     && step.gives()
                                            .contains(list))
@@ -124,23 +124,20 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
     }
 
     // ---- items of one list that became those of another
-    /// `step` stands outside and uses up what a `For each` gave, and what came of that is used up in one again.
+    /// `step` stands outside a `For each` and uses up what that gave, and what came of that is used up in one again.
     private Stream<String> mixed(Step step) {
-        return isRepeated(step)
-               ? Stream.empty()
-               : scope.order()
-                      .steps()
-                      .stream()
-                      .filter(this::isRepeated)
-                      .filter(giver -> changes.replaces(step, giver))
-                      .flatMap(giver -> repeatedAfter(step).filter(user -> isNew(giver) || isNew(step) || isNew(user)))
-                      .map(user -> "uses up what a `For each` gave, and step " + shown(user.name())
-                                  + " uses up the items of what it gives one after another; it is not known which items these were before, so give each item what was given for it in the same `For each`");
+        return scope.order()
+                    .steps()
+                    .stream()
+                    .filter(giver -> isFurtherIn(giver, step) && changes.replaces(step, giver))
+                    .flatMap(giver -> repeatedAfter(step).filter(user -> isNew(giver) || isNew(step) || isNew(user)))
+                    .map(user -> "uses up what a `For each` gave, and step " + shown(user.name())
+                                + " uses up the items of what it gives one after another; it is not known which items these were before, so give each item what was given for it in the same `For each`");
     }
 
     private Stream<Step> repeatedAfter(Step step) {
         return changes.users(step)
-                      .flatMap(user -> isRepeated(user)
+                      .flatMap(user -> isFurtherIn(user, step)
                                        ? Stream.of(user)
                                        : repeatedAfter(user));
     }
@@ -149,9 +146,11 @@ public record OneByOne(Scope scope, Changes changes, Set<String> inner) {
         return inner.isEmpty() || inner.contains(step.name());
     }
 
-    private boolean isRepeated(Step step) {
-        return ! scope.repeatsOf(step)
-                      .isEmpty();
+    /// Whether `step` runs for each item of what `other` does once.
+    private boolean isFurtherIn(Step step, Step other) {
+        return scope.repeatsOf(step)
+                    .size() > scope.repeatsOf(other)
+                                   .size();
     }
 
     private static String shown(String name) {

@@ -15,7 +15,6 @@ import org.pragmatica.pspec.content.Difference;
 import org.pragmatica.pspec.content.Json;
 import org.pragmatica.pspec.content.Model;
 import org.pragmatica.pspec.model.Spec;
-import org.pragmatica.pspec.process.Unproved;
 import org.pragmatica.pspec.proving.Finding;
 import org.pragmatica.pspec.proving.Proofs;
 import org.pragmatica.pspec.proving.Solver;
@@ -94,16 +93,7 @@ record Command(Language language, Solver solver) {
                        ? "draft, open questions: " + spec.questions()
                                                          .size()
                        : "valid")
-             + "\n" + questions(spec) + notes(spec);
-    }
-
-    private static String notes(Spec spec) {
-        return spec.process()
-                   .map(Unproved::notes)
-                   .or(List.of())
-                   .stream()
-                   .map(text -> "  " + text + "\n")
-                   .collect(Collectors.joining());
+             + "\n" + questions(spec);
     }
 
     private static String questions(Spec spec) {

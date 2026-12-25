@@ -172,8 +172,7 @@ Each item has its own facts. So inside `For each`
   item, because then everything is left to a person;
 - the list may not come from a step that itself used up what another `For each` gave;
 - the calls of a transaction are all in the same `For each`, once for each item, or all outside;
-- no other `For each` can stand. A step can run a specification that has one. That the undo shown for this is right has not
-  been proved, and `pspec check` says so.
+- no other `For each` can stand. A step can run a specification that has one.
 
 **Failures** lists what the caller can get, no more and no less. A failure that some `try` handles, or that only an inverse
 can have, is not in it.

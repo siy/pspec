@@ -4,8 +4,8 @@ import Each
 /-!
 # A reader is told what is done, also with `For each`
 
-`plan_is_right`: for every well-formed plan and lists of any length, what a reader takes from the text, which names each step
-once, is what undoing does when the steps are written out for every item.
+`plan_is_right`: for every well-formed plan, also with one `For each` in another, and lists of any length, what a reader takes from the
+text, which names each step once, is what undoing does when the steps are written out for every item.
 
 A step uses up only what belongs to its own item, so a change can be followed from one item alone, as `Right.lean` does it for a
 flat process. That holds for each item, and the text says the same for all of them.
@@ -13,52 +13,187 @@ flat process. That holds for each item, and the text says the same for all of th
 
 namespace PS
 
+/-! ## Lists from the start -/
+
+section
+variable [DecidableEq α]
+
+theorem shared_take : ∀ {a b : List α} {d : Nat}, d ≤ shared a b → a.take d = b.take d
+  | [], _, d, h => by simp [shared] at h; simp [h]
+  | _ :: _, [], d, h => by simp [shared] at h; simp [h]
+  | x :: a, y :: b, 0, _ => rfl
+  | x :: a, y :: b, d + 1, h => by
+    unfold shared at h
+    split at h
+    · rename_i e
+      rw [e, List.take_succ_cons, List.take_succ_cons, shared_take (Nat.le_of_succ_le_succ h)]
+    · omega
+
+theorem le_shared : ∀ {a b : List α} {d : Nat}, d ≤ a.length → d ≤ b.length → a.take d = b.take d → d ≤ shared a b
+  | _, _, 0, _, _, _ => Nat.zero_le _
+  | [], _, d + 1, h, _, _ => by simp at h
+  | _ :: _, [], d + 1, _, h, _ => by simp at h
+  | x :: a, y :: b, d + 1, ha, hb, h => by
+    rw [List.take_succ_cons, List.take_succ_cons, List.cons.injEq] at h
+    unfold shared
+    rw [ite_eq_left h.1]
+    exact Nat.succ_le_succ (le_shared (Nat.le_of_succ_le_succ ha) (Nat.le_of_succ_le_succ hb) h.2)
+
+theorem shared_le : ∀ {a b : List α}, shared a b ≤ a.length ∧ shared a b ≤ b.length
+  | [], _ => by simp [shared]
+  | _ :: _, [] => by simp [shared]
+  | x :: a, y :: b => by
+    unfold shared
+    have := shared_le (a := a) (b := b)
+    split <;> simp <;> omega
+
+theorem shared_comm {a b : List α} : shared a b = shared b a :=
+  Nat.le_antisymm (le_shared shared_le.2 shared_le.1 (shared_take (Nat.le_refl _)).symm)
+    (le_shared shared_le.2 shared_le.1 (shared_take (Nat.le_refl _)).symm)
+
+end
+
+/-- One item is the other, or stands in it. -/
+def Meets (a b : Items) : Prop := a <+: b ∨ b <+: a
+
+theorem take_meets {a b : Items} (h : Meets a b) {d : Nat} (ha : d ≤ a.length) (hb : d ≤ b.length) : a.take d = b.take d := by
+  rcases h with ⟨_, rfl⟩ | ⟨_, rfl⟩
+  · exact (List.take_append_of_le_length ha).symm
+  · exact List.take_append_of_le_length hb
+
+theorem meets_of_prefix {a b c : Items} (ha : a <+: c) (hb : b <+: c) : Meets a b := List.prefix_or_prefix_of_prefix ha hb
+
+/-! ## The items that there are -/
+
+/-- An item of each list, and the lists have it. -/
+def Fits : Count → List Nat → Items → Prop
+  | _, [], [] => True
+  | count, l :: lists, a :: items => (1 ≤ a ∧ a ≤ count [] l) ∧ Fits (count.within l a) lists items
+  | _, _, _ => False
+
+theorem fits_length : ∀ {count : Count} {lists : List Nat} {items : Items}, Fits count lists items → items.length = lists.length
+  | _, [], [], _ => rfl
+  | _, [], _ :: _, h => by simp [Fits] at h
+  | _, _ :: _, [], h => by simp [Fits] at h
+  | _, _ :: _, _ :: _, h => by simp [fits_length h.2]
+
+theorem fits_take : ∀ {count : Count} {lists : List Nat} {items : Items} (d : Nat), Fits count lists items →
+    Fits count (lists.take d) (items.take d)
+  | _, _, _, 0, _ => by simp [Fits]
+  | _, [], [], _ + 1, _ => by simp [Fits]
+  | _, [], _ :: _, _, h => by simp [Fits] at h
+  | _, _ :: _, [], _, h => by simp [Fits] at h
+  | _, _ :: _, _ :: _, d + 1, h => ⟨h.1, fits_take d h.2⟩
+
+theorem mem_itemsFor : ∀ {count : Count} {lists : List Nat} {items : Items}, items ∈ itemsFor count lists ↔ Fits count lists items
+  | _, [], [] => by simp [itemsFor, Fits]
+  | _, [], _ :: _ => by simp [itemsFor, Fits]
+  | count, l :: lists, [] => by simp [itemsFor, Fits]
+  | count, l :: lists, a :: items => by
+    simp only [itemsFor, Fits, List.mem_flatMap, List.mem_range, List.mem_map, List.cons.injEq]
+    constructor
+    · rintro ⟨b, hb, _, h, rfl, rfl⟩
+      exact ⟨⟨by omega, by omega⟩, mem_itemsFor.mp h⟩
+    · rintro ⟨⟨h1, h2⟩, h⟩
+      have e : a - 1 + 1 = a := by omega
+      exact ⟨a - 1, by omega, items, mem_itemsFor.mpr (by rw [e]; exact h), e, rfl⟩
+
+theorem itemsFor_nodup : ∀ {count : Count} {lists : List Nat}, (itemsFor count lists).Nodup
+  | _, [] => by simp [itemsFor]
+  | count, l :: lists => by
+    unfold itemsFor List.Nodup
+    rw [List.pairwise_flatMap]
+    constructor
+    · intro a _
+      rw [List.pairwise_map]
+      exact itemsFor_nodup.imp fun h e => h (List.cons.inj e).2
+    · refine List.pairwise_lt_range.imp ?_
+      intro a b hab x hx y hy e
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp hy
+      have := (List.cons.inj e).1
+      omega
+
+theorem mem_allOf : ∀ {count : Count} {own lists : List Nat} {items : Items}, own <+: lists → Fits count own items →
+    items ∈ allOf count lists
+  | _, [], [], [], _, _ => by simp [allOf]
+  | _, [], _ :: _, [], _, _ => by simp [allOf]
+  | _, [], _, _ :: _, _, h => by simp [Fits] at h
+  | _, _ :: _, _, [], _, h => by simp [Fits] at h
+  | _, _ :: _, [], _ :: _, h, _ => by simp at h
+  | count, k :: own, l :: lists, a :: items, hp, h => by
+    obtain ⟨rfl, hq⟩ := List.cons_prefix_cons.mp hp
+    simp only [allOf, List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map]
+    have e : a - 1 + 1 = a := by have := h.1; omega
+    exact .inr ⟨a - 1, by have := h.1; omega, items, by rw [e]; exact mem_allOf hq h.2, by rw [e]⟩
+
+/-- Of the items of a list, those are meant that stand in the item of the step. -/
+theorem mem_meantBy : ∀ {count : Count} {own lists : List Nat} {items b : Items}, own <+: lists → Fits count own items →
+    (b ∈ meantBy count own items lists ↔ items <+: b ∧ b ∈ allOf count lists)
+  | _, [], _, [], _, _, _ => by simp [meantBy]
+  | _, [], _, _ :: _, _, _, h => by simp [Fits] at h
+  | _, _ :: _, _, [], _, _, h => by simp [Fits] at h
+  | _, _ :: _, [], _ :: _, _, h, _ => by simp at h
+  | count, k :: own, l :: lists, a :: items, b, hp, h => by
+    obtain ⟨rfl, hq⟩ := List.cons_prefix_cons.mp hp
+    have e : a - 1 + 1 = a := by have := h.1; omega
+    simp only [meantBy, ite_true, allOf, List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map]
+    constructor
+    · rintro ⟨c, hc, rfl⟩
+      have ⟨h1, h2⟩ := (mem_meantBy hq h.2).mp hc
+      exact ⟨List.cons_prefix_cons.mpr ⟨rfl, h1⟩, .inr ⟨a - 1, by have := h.1; omega, c, by rw [e]; exact h2, by rw [e]⟩⟩
+    · rintro ⟨h1, rfl | ⟨c, hc, d, hd, rfl⟩⟩
+      · simp at h1
+      · obtain ⟨rfl, h3⟩ := List.cons_prefix_cons.mp h1
+        exact ⟨d, (mem_meantBy hq h.2).mpr ⟨h3, hd⟩, rfl⟩
+
 /-! ## The rules of a plan, one at a time -/
 
 theorem steps_get {t : Plan} {i : Nat} {s : Step} : t.steps[i]? = some s ↔ ∃ q, t[i]? = some q ∧ q.step = s := by
   simp [Plan.steps]
 
-theorem loop_of {t : Plan} {i : Nat} {q : Planned} (h : t[i]? = some q) : t.loop i = q.loop := by
-  simp [Plan.loop, h]
+theorem loops_of {t : Plan} {i : Nat} {q : Planned} (h : t[i]? = some q) : t.loops i = q.loops := by
+  simp [Plan.loops, h]
+
+theorem lists_of {t : Plan} {i : Nat} {q : Planned} (h : t[i]? = some q) : t.lists i = q.lists := by
+  simp [Plan.lists, Planned.lists, loops_of h]
+
+theorem lists_length {t : Plan} {i : Nat} : (t.lists i).length = t.depth i := by simp [Plan.lists, Plan.depth]
 
 /-- Everything a step says about facts of an item is about its own. -/
 structure Keeps (q : Planned) : Prop where
-  gives : q.loop ≠ none → ∀ x ∈ q.step.gives, x.list = q.loop.map (·.list)
-  ends : ∀ x ∈ q.step.ends, x.list = q.loop.map (·.list)
-  fallback : ∀ x, q.step.fallback = some x → x.list = q.loop.map (·.list) ∧ x.item = 0
-  instead : ∀ x, q.step.instead = some x → x.list = q.loop.map (·.list) ∧ x.item = 0
-  replaces : q.loop ≠ none → ∀ x ∈ q.step.replaces, x.list = q.loop.map (·.list)
-  condition : ∀ c ∈ q.step.conditions, (c.fact.list = none ∨ c.fact.list = q.loop.map (·.list)) ∧ c.fact.item = 0
+  gives : ∀ x ∈ q.step.gives, q.lists <+: x.lists
+  replaces : ∀ x ∈ q.step.replaces, q.lists <+: x.lists
+  ends : ∀ x ∈ q.step.ends, x.lists = q.lists
+  fallback : ∀ x, q.step.fallback = some x → x.lists = q.lists ∧ x.items = []
+  instead : ∀ x, q.step.instead = some x → x.lists = q.lists ∧ x.items = []
+  condition : ∀ c ∈ q.step.conditions, c.fact.lists <+: q.lists ∧ c.fact.items = []
   plain : ∀ x, x ∈ q.step.uses ∨ x ∈ q.step.gives ∨ x ∈ q.step.replaces ∨ x ∈ q.step.restores ∨ x ∈ q.step.ends ∨
-    x ∈ q.step.waits → x.item = 0
+    x ∈ q.step.waits → x.items = []
 
 theorem keeps_of {q : Planned} (h : q.keepsToItsItem = true) : Keeps q := by
   unfold Planned.keepsToItsItem at h
-  simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq, Option.all_eq_true, Bool.or_eq_true, List.mem_append,
-    Option.isNone_iff_eq_none, Option.mem_toList, List.mem_map] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.isPrefixOf_iff_prefix, List.mem_append,
+    Option.mem_toList, List.mem_map] at h
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   exact {
-    gives := fun hl => h1.resolve_left hl
-    ends := h2
-    fallback := fun x hx => ⟨h3 x hx, h8 x (.inl (.inl hx))⟩
-    instead := fun x hx => ⟨h4 x hx, h8 x (.inl (.inr hx))⟩
-    replaces := fun hl => h5.resolve_left hl
-    condition := fun c hc => ⟨h6 c hc, h8 _ (.inr ⟨c, hc, rfl⟩)⟩
-    plain := fun x hx => h7 x (by
+    gives := fun x hx => h1 x (.inl hx)
+    replaces := fun x hx => h1 x (.inr hx)
+    ends := fun x hx => h2 x (.inl (.inl hx))
+    fallback := fun x hx => ⟨h2 x (.inl (.inr hx)), h4 x (.inl (.inl (.inr hx)))⟩
+    instead := fun x hx => ⟨h2 x (.inr hx), h4 x (.inl (.inr hx))⟩
+    condition := fun c hc => ⟨h3 c hc, h4 _ (.inr ⟨c, hc, rfl⟩)⟩
+    plain := fun x hx => h4 x (by
       rcases hx with h | h | h | h | h | h <;> simp [h]) }
 
 structure WfPlan (t : Plan) : Prop where
-  stays : ∀ {i j}, usesUp t.steps j i = true → t.inLoop i = true → t.inLoop j = false → t.staysOutside t.length j = true
+  stays : ∀ {i j}, usesUp t.steps j i = true → t.depth j < t.depth i → t.goesNoDeeper t.length j = true
   steps : Wf t.steps
   keeps : ∀ {i : Nat} {q : Planned}, t[i]? = some q → Keeps q
-  tries : ∀ {i j}, tries t.steps i j = true → t.loop i = t.loop j
+  tries : ∀ {i j}, tries t.steps i j = true → t.loops i = t.loops j
   feeds : ∀ {i j}, feeds t.steps i j = true → i < j
-  waitsApart : ∀ {i j}, both? t.steps i j (fun r s => meet r.ends s.waits) = true → t.together i j = false
-  between : ∀ {i j k}, i < k → k < j → t.inLoop i = true → t.loop i = t.loop j → k < t.length → j < t.length → t.loop k = t.loop i
-  waits : ∀ {i j k}, before t.steps i j = true → t.together i j = false → t.together j k = true → k < t.length →
-    both? t.steps i k (fun r s => meet r.ends s.waits) = true
-  waits' : ∀ {i j k}, before t.steps i j = true → t.together i j = false → t.together i k = true → k < t.length →
-    both? t.steps k j (fun r s => meet r.ends s.waits) = true
+  waits : ∀ {i j}, before t.steps i j = true → both? t.steps i j (fun r s => meet r.ends s.waits) = true
+  between : ∀ {i j k}, i < k → k < j → j < t.length → t.sharedBy i j ≤ t.sharedBy i k
 
 theorem feeds_lt_length {p : Process} {i j : Nat} (h : feeds p i j = true) : i < p.length ∧ j < p.length := by
   unfold feeds at h
@@ -87,13 +222,11 @@ theorem wfPlan_of {t : Plan} (h : wellFormedPlan t = true) : WfPlan t := by
   have len := steps_length t
   have pair : ∀ {i j}, i < t.length → j < t.length → _ := fun {i j} hi hj =>
     List.all_eq_true.mp (List.all_eq_true.mp h3 i (List.mem_range.mpr hi)) j (List.mem_range.mpr hj)
-  have three : ∀ {i j k}, i < t.length → j < t.length → k < t.length → _ := fun {i j k} hi hj hk =>
-    List.all_eq_true.mp (Bool.and_eq_true _ _ ▸ pair hi hj).2 k (List.mem_range.mpr hk)
   constructor
-  · intro i j hu hi hj
+  · intro i j hu hd
     have ⟨lj, li⟩ := both?_lt hu
     have := List.all_eq_true.mp (List.all_eq_true.mp h0 i (List.mem_range.mpr (len ▸ li))) j (List.mem_range.mpr (len ▸ lj))
-    simpa [hu, hi, hj] using this
+    simpa [hu, Nat.not_le.mpr hd] using this
   · exact wf_of_wellFormed h1
   · exact fun hq => keeps_of (List.all_eq_true.mp h2 _ (List.mem_of_getElem? hq))
   · intro i j h
@@ -107,194 +240,172 @@ theorem wfPlan_of {t : Plan} (h : wellFormedPlan t = true) : WfPlan t := by
     simp only [Bool.and_eq_true, h, Bool.not_true, Bool.false_or, decide_eq_true_eq] at this
     exact this.1.1.2
   · intro i j h
-    have ⟨hi, hj⟩ := both?_lt h
+    have ⟨hi, hj⟩ := before_lt_length _ i j h
     have := pair (len ▸ hi) (len ▸ hj)
-    simp only [Bool.and_eq_true, h, Bool.not_true, Bool.false_or, Bool.not_eq_true'] at this
+    simp only [Bool.and_eq_true, h, Bool.not_true, Bool.false_or] at this
     exact this.1.2
-  · intro i j k hik hkj hl he hk hj
-    have := three (by omega) hj hk (i := i)
-    simp only [Bool.and_eq_true] at this
-    have := this.1.1
-    simpa [hik, hkj, hl, he] using this
-  · intro i j k hb hn ht hk
-    have ⟨hi, hj⟩ := before_lt_length _ i j hb
-    have := three (len ▸ hi) (len ▸ hj) hk
-    simp only [Bool.and_eq_true] at this
-    simpa [hb, hn, ht] using this.1.2
-  · intro i j k hb hn ht hk
-    have ⟨hi, hj⟩ := before_lt_length _ i j hb
-    have := three (len ▸ hi) (len ▸ hj) hk
-    simp only [Bool.and_eq_true] at this
-    simpa [hb, hn, ht] using this.2
+  · intro i j k hik hkj hj
+    have := List.all_eq_true.mp (Bool.and_eq_true _ _ ▸ pair (by omega : i < t.length) hj).2 k (List.mem_range.mpr (by omega))
+    simpa [hik, hkj] using this
+
+theorem lt_of_before {t : Plan} (wf : WfPlan t) : ∀ n i j, before.go t.steps n i j = true → i < j := by
+  intro n
+  induction n with
+  | zero => intro i j h; simp [before.go] at h
+  | succ n ih =>
+    intro i j h
+    unfold before.go at h
+    rw [Bool.or_eq_true, List.any_eq_true] at h
+    rcases h with h | ⟨k, _, h⟩
+    · exact wf.feeds h
+    · rw [Bool.and_eq_true] at h
+      exact Nat.lt_trans (wf.feeds h.1) (ih k j h.2)
 
 /-! ## The list of nodes -/
 
 /-- The step is there for this item. -/
-def Valid (t : Plan) (count : Nat → Nat) (n : Node) : Prop :=
-  n.1 < t.length ∧ match t.loop n.1 with
-    | none => n.2 = 0
-    | some l => 1 ≤ n.2 ∧ n.2 ≤ count l.list
+def Valid (t : Plan) (count : Count) (n : Node) : Prop := n.1 < t.length ∧ Fits count (t.lists n.1) n.2
 
-theorem first_of (t : Plan) (l : Loop) : ∀ n i, i < n → t.loop i = some l →
-    ∃ j, j ≤ i ∧ t.loop j = some l ∧ ∀ k, k < j → t.loop k ≠ some l := by
-  intro n
-  induction n with
-  | zero => intro i h; omega
-  | succ n ih =>
-    intro i hi h
-    by_cases e : ∃ k, k < i ∧ t.loop k = some l
-    · obtain ⟨k, hk, hl⟩ := e
-      obtain ⟨j, hj, r⟩ := ih k (by omega) hl
-      exact ⟨j, by omega, r⟩
-    · exact ⟨i, Nat.le_refl i, h, fun k hk hl => e ⟨k, hk, hl⟩⟩
+section
+variable {t : Plan} {count : Count}
 
-/-- The nodes that are listed where `i` stands. -/
-def nodesAt (t : Plan) (count : Nat → Nat) (i : Nat) : List Node :=
-  match t.loop i with
-  | none => [(i, 0)]
-  | some l =>
-    if (List.range i).any fun j => t.loop j == some l then []
-    else (List.range (count l.list)).flatMap fun a =>
-      ((List.range t.length).filter fun j => t.loop j == some l).map (·, a + 1)
+theorem nodes_perm : (nodes t count).Perm ((List.range t.length).flatMap fun i => (itemsFor count (t.lists i)).map (i, ·)) :=
+  List.mergeSort_perm _ _
 
-theorem nodes_eq (t : Plan) (count : Nat → Nat) : nodes t count = (List.range t.length).flatMap (nodesAt t count) := rfl
-
-theorem mem_nodesAt {t : Plan} {count : Nat → Nat} {i : Nat} {n : Node} :
-    n ∈ nodesAt t count i ↔ (t.loop i = none ∧ n = (i, 0)) ∨
-      ∃ l, t.loop i = some l ∧ (∀ k, k < i → t.loop k ≠ some l) ∧ t.loop n.1 = some l ∧ n.1 < t.length ∧ 1 ≤ n.2 ∧
-        n.2 ≤ count l.list := by
-  unfold nodesAt
-  cases hl : t.loop i with
-  | none => simp
-  | some l =>
-    by_cases h : ∃ k, k < i ∧ t.loop k = some l
-    · obtain ⟨k, hk, he⟩ := h
-      have : ((List.range i).any fun j => t.loop j == some l) = true :=
-        List.any_eq_true.mpr ⟨k, List.mem_range.mpr hk, by simp [he]⟩
-      simp only [this, ite_true, List.not_mem_nil, false_iff]
-      rintro (⟨h, _⟩ | ⟨l', h, hn, _⟩)
-      · cases h
-      · cases h; exact hn k hk he
-    · have hn : ∀ k, k < i → t.loop k ≠ some l := fun k hk he => h ⟨k, hk, he⟩
-      have : ((List.range i).any fun j => t.loop j == some l) = false := by
-        rw [← Bool.not_eq_true]; intro h
-        obtain ⟨k, hk, he⟩ := List.any_eq_true.mp h
-        exact hn k (List.mem_range.mp hk) (beq_iff_eq.mp he)
-      obtain ⟨j, b⟩ := n
-      simp only [this, Bool.false_eq_true, ite_false, List.mem_flatMap, List.mem_range, List.mem_map, List.mem_filter,
-        beq_iff_eq, Prod.mk.injEq]
-      constructor
-      · rintro ⟨a, ha, k, ⟨hk, he⟩, rfl, rfl⟩
-        exact .inr ⟨l, rfl, hn, he, hk, by omega, by omega⟩
-      · rintro (⟨h, _⟩ | ⟨l', h, _, he, hk, h1, h2⟩)
-        · cases h
-        · cases h
-          exact ⟨b - 1, by omega, j, ⟨hk, he⟩, rfl, by omega⟩
-
-theorem mem_nodes {t : Plan} {count : Nat → Nat} {n : Node} : n ∈ nodes t count ↔ Valid t count n := by
-  rw [nodes_eq, List.mem_flatMap]
+theorem mem_nodes {n : Node} : n ∈ nodes t count ↔ Valid t count n := by
+  rw [nodes_perm.mem_iff, List.mem_flatMap]
   unfold Valid
   constructor
   · rintro ⟨i, hi, h⟩
-    rcases mem_nodesAt.mp h with ⟨hl, rfl⟩ | ⟨l, _, _, hl, hn, h⟩
-    · exact ⟨List.mem_range.mp hi, by simp [hl]⟩
-    · exact ⟨hn, by rw [hl]; exact h⟩
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp h
+    exact ⟨List.mem_range.mp hi, mem_itemsFor.mp ha⟩
   · rintro ⟨hn, h⟩
-    cases hl : t.loop n.1 with
-    | none =>
-      rw [hl] at h
-      exact ⟨n.1, List.mem_range.mpr hn, mem_nodesAt.mpr (.inl ⟨hl, Prod.ext rfl h⟩)⟩
-    | some l =>
-      rw [hl] at h
-      obtain ⟨j, hj, he, hf⟩ := first_of t l _ n.1 (Nat.lt_succ_self _) hl
-      exact ⟨j, List.mem_range.mpr (by omega), mem_nodesAt.mpr (.inr ⟨l, he, hf, hl, hn, h⟩)⟩
+    exact ⟨n.1, List.mem_range.mpr hn, List.mem_map.mpr ⟨n.2, mem_itemsFor.mpr h, rfl⟩⟩
 
-/-- `m` may stand before `n`: it is another node, and not one that must stand behind. -/
-def MayPrecede (t : Plan) (m n : Node) : Prop :=
-  m ≠ n ∧ ¬(n.1 < m.1 ∧ (t.loop n.1 ≠ t.loop m.1 ∨ t.loop n.1 = none ∨ n.2 = m.2))
-
-theorem nodes_ordered {t : Plan} (wf : WfPlan t) (count : Nat → Nat) : (nodes t count).Pairwise (MayPrecede t) := by
-  rw [nodes_eq, List.pairwise_flatMap]
+theorem nodes_nodup : (nodes t count).Nodup := by
+  rw [nodes_perm.nodup_iff]
+  unfold List.Nodup
+  rw [List.pairwise_flatMap]
   constructor
   · intro i _
-    unfold nodesAt
-    split
-    · simp
-    · split
-      · exact .nil
-      · rename_i l _ _
-        rw [List.pairwise_flatMap]
-        constructor
-        · intro a _
-          rw [List.pairwise_map]
-          refine (List.pairwise_lt_range.filter _).imp ?_
-          intro x y h
-          refine ⟨fun e => ?_, fun ⟨h', _⟩ => ?_⟩
-          · have := congrArg Prod.fst e; simp only at this; omega
-          · simp only at h'; omega
-        · refine List.pairwise_lt_range.imp ?_
-          intro a b hab x hx y hy
-          obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
-          obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy
-          have hj := beq_iff_eq.mp (List.mem_filter.mp hj).2
-          have hk := beq_iff_eq.mp (List.mem_filter.mp hk).2
-          refine ⟨fun e => ?_, fun ⟨_, h⟩ => ?_⟩
-          · have := congrArg Prod.snd e; simp only at this; omega
-          · simp only [hj, hk, ne_eq, not_true, false_or, reduceCtorEq] at h; omega
-  · refine List.pairwise_lt_range.imp_of_mem ?_
-    intro i j _ hj hij x hx y hy
-    have hj := List.mem_range.mp hj
-    -- `y` stands in the group that starts at `j`, `x` in the one that starts at `i`
-    have hy' : t.loop y.1 = t.loop j ∧ j ≤ y.1 ∧ (t.loop j = none → y.1 = j) ∧ (∀ l, t.loop j = some l → t.loop i ≠ some l) := by
-      rcases mem_nodesAt.mp hy with ⟨hl, rfl⟩ | ⟨l, hl, hf, he, _⟩
-      · exact ⟨rfl, Nat.le_refl _, fun _ => rfl, fun l h => by rw [hl] at h; cases h⟩
-      · refine ⟨by rw [he, hl], ?_, fun h => (by rw [hl] at h; cases h), fun l' h => ?_⟩
-        · exact Nat.le_of_not_lt fun h => hf _ h he
-        · rw [hl] at h; cases h; exact hf i hij
-    have hx' : (t.loop i = none ∧ x.1 = i) ∨ ∃ l, t.loop i = some l ∧ t.loop x.1 = some l ∧ i ≤ x.1 ∧ x.1 < t.length := by
-      rcases mem_nodesAt.mp hx with ⟨hl, rfl⟩ | ⟨l, hl, hf, he, hn, _⟩
-      · exact .inl ⟨hl, rfl⟩
-      · exact .inr ⟨l, hl, he, Nat.le_of_not_lt fun h => hf _ h he, hn⟩
-    have lt : x.1 < y.1 := by
-      rcases hx' with ⟨_, h⟩ | ⟨l, hl, he, hi, hn⟩
-      · omega
-      · refine Nat.lt_of_lt_of_le (Nat.lt_of_not_le fun h => ?_) hy'.2.1
-        have hjx : j ≠ x.1 := by
-          rintro rfl
-          exact hy'.2.2.2 l he hl
-        have := wf.between hij (by omega : j < x.1) (by simp [Plan.inLoop, hl]) (by rw [hl, he]) hj hn
-        exact hy'.2.2.2 l (by rw [this, hl]) hl
-    exact ⟨fun e => by rw [e] at lt; omega, fun ⟨h, _⟩ => by omega⟩
+    rw [List.pairwise_map]
+    exact itemsFor_nodup.imp fun h e => h (congrArg Prod.snd e)
+  · refine List.pairwise_lt_range.imp ?_
+    intro i j hij x hx y hy e
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp hy
+    have := congrArg Prod.fst e
+    simp only at this; omega
 
-section
-variable {t : Plan} {count : Nat → Nat}
+/-- From the start on, all stand in the same `For each`. -/
+theorem start_spec (i d : Nat) : t.start i d ≤ i ∧ (d < t.depth i → d < t.sharedBy (t.start i d) i) ∧ ∀ k, k < t.start i d → ¬d < t.sharedBy k i := by
+  unfold Plan.start
+  cases h : (List.range i).find? fun j => d < t.sharedBy j i with
+  | none =>
+    refine ⟨Nat.le_refl _, fun h => ?_, fun k hk => ?_⟩
+    · exact le_shared h h rfl
+    · have := List.find?_eq_none.mp h k (List.mem_range.mpr hk)
+      simpa using this
+  | some j =>
+    obtain ⟨hj, hi, hf⟩ := List.find?_range_eq_some.mp h
+    refine ⟨Nat.le_of_lt (List.mem_range.mp hi), fun _ => by simpa using hj, fun k hk => by simpa using hf k hk⟩
 
-theorem node_unique (wf : WfPlan t) {h k : Nat} {n : Node} (hh : (nodes t count)[h]? = some n)
-    (hk : (nodes t count)[k]? = some n) : h = k := by
-  have ord := List.pairwise_iff_getElem.mp (nodes_ordered wf count)
+theorem sharedBy_trans {i j k d : Nat} (h1 : d < t.sharedBy i j) (h2 : d < t.sharedBy j k) : d < t.sharedBy i k := by
+  have l1 := shared_le (a := t.loops i) (b := t.loops j)
+  have l2 := shared_le (a := t.loops j) (b := t.loops k)
+  exact le_shared (by unfold Plan.sharedBy at h1; omega) (by unfold Plan.sharedBy at h2; omega) ((shared_take h1).trans (shared_take h2))
+
+theorem sharedBy_comm {i j : Nat} : t.sharedBy i j = t.sharedBy j i := shared_comm
+
+theorem start_same {i j d : Nat} (h : d < t.sharedBy i j) : t.start i d = t.start j d := by
+  have li := shared_le (a := t.loops i) (b := t.loops j)
+  have ⟨_, a1, a2⟩ := start_spec (t := t) i d
+  have ⟨_, b1, b2⟩ := start_spec (t := t) j d
+  have a1 := a1 (by unfold Plan.sharedBy at h; unfold Plan.depth; omega)
+  have b1 := b1 (by unfold Plan.sharedBy at h; unfold Plan.depth; omega)
+  rcases Nat.lt_trichotomy (t.start i d) (t.start j d) with l | l | l
+  · exact absurd (sharedBy_trans a1 h) (b2 _ l)
+  · exact l
+  · exact absurd (sharedBy_trans b1 (sharedBy_comm ▸ h)) (a2 _ l)
+
+/-- What stands later and not in the same `For each` stands behind the whole of it. -/
+theorem lt_start (wf : WfPlan t) {i j d : Nat} (hij : i < j) (hj : j < t.length) (hd : ¬d < t.sharedBy i j) (hl : d < t.depth j) :
+    i < t.start j d := by
+  have ⟨le, h1, _⟩ := start_spec (t := t) j d
+  have h1 := h1 hl
+  rcases Nat.lt_trichotomy i (t.start j d) with l | l | l
+  · exact l
+  · exact absurd (l ▸ h1) hd
+  · exact absurd (sharedBy_trans (sharedBy_comm ▸ Nat.lt_of_lt_of_le h1 (wf.between l hij hj)) h1) hd
+
+theorem place_lt (wf : WfPlan t) {i j : Nat} (hij : i < j) (hj : j < t.length) : ∀ (a b : Items) (d : Nat), a.length + d = t.depth i →
+    b.length + d = t.depth j → d ≤ t.sharedBy i j → a.take (t.sharedBy i j - d) = b.take (t.sharedBy i j - d) →
+    t.place i d a < t.place j d b := by
+  intro a
+  induction a with
+  | nil =>
+    intro b d ha hb hd _
+    have li := (shared_le (a := t.loops i) (b := t.loops j)).1
+    cases b with
+    | nil => exact List.cons_lt_cons_iff.mpr (.inl hij)
+    | cons y b =>
+      refine List.cons_lt_cons_iff.mpr (.inl (lt_start wf hij hj ?_ ?_))
+      · unfold Plan.sharedBy; simp at ha; unfold Plan.depth at ha; omega
+      · simp at hb; omega
+  | cons x a ih =>
+    intro b d ha hb hd he
+    have lj := (shared_le (a := t.loops i) (b := t.loops j)).2
+    have first := (start_spec (t := t) i d).1
+    simp at ha
+    by_cases h : d < t.sharedBy i j
+    · cases b with
+      | nil => simp at hb; unfold Plan.sharedBy at h; unfold Plan.depth at hb; omega
+      | cons y b =>
+        simp at hb
+        obtain ⟨r, hr⟩ : ∃ r, t.sharedBy i j - d = r + 1 := ⟨t.sharedBy i j - d - 1, by omega⟩
+        rw [hr, List.take_succ_cons, List.take_succ_cons, List.cons.injEq] at he
+        refine List.cons_lt_cons_iff.mpr (.inr ⟨start_same h, List.cons_lt_cons_iff.mpr (.inr ⟨he.1, ?_⟩)⟩)
+        exact ih b (d + 1) (by omega) (by omega) h (by rw [show t.sharedBy i j - (d + 1) = r by omega]; exact he.2)
+    · cases b with
+      | nil => exact List.cons_lt_cons_iff.mpr (.inl (by omega))
+      | cons y b =>
+        simp at hb
+        exact List.cons_lt_cons_iff.mpr (.inl (Nat.lt_of_le_of_lt first (lt_start wf hij hj h (by omega))))
+
+theorem nodes_ordered : (nodes t count).Pairwise fun m n => t.place m.1 0 m.2 ≤ t.place n.1 0 n.2 := by
+  refine (List.pairwise_mergeSort (fun a b c h1 h2 => ?_) (fun a b => ?_) _).imp of_decide_eq_true
+  · exact decide_eq_true (List.le_trans (of_decide_eq_true h1) (of_decide_eq_true h2))
+  · rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+    exact List.le_total _ _
+
+theorem node_unique {h k : Nat} {n : Node} (hh : (nodes t count)[h]? = some n) (hk : (nodes t count)[k]? = some n) : h = k := by
+  have ord := List.pairwise_iff_getElem.mp (nodes_nodup (t := t) (count := count))
   obtain ⟨lh, eh⟩ := List.getElem?_eq_some_iff.mp hh
   obtain ⟨lk, ek⟩ := List.getElem?_eq_some_iff.mp hk
   rcases Nat.lt_trichotomy h k with h' | h' | h'
-  · exact absurd (eh.trans ek.symm) (ord h k lh lk h').1
+  · exact absurd (eh.trans ek.symm) (ord h k lh lk h')
   · exact h'
-  · exact absurd (ek.trans eh.symm) (ord k h lk lh h').1
+  · exact absurd (ek.trans eh.symm) (ord k h lk lh h')
 
 theorem node_lt (wf : WfPlan t) {h k : Nat} {m n : Node} (hh : (nodes t count)[h]? = some m)
-    (hk : (nodes t count)[k]? = some n) (hlt : m.1 < n.1)
-    (hn : t.loop m.1 ≠ t.loop n.1 ∨ t.loop m.1 = none ∨ m.2 = n.2) : h < k := by
-  have ord := List.pairwise_iff_getElem.mp (nodes_ordered wf count)
+    (hk : (nodes t count)[k]? = some n) (hlt : m.1 < n.1) (same : m.2.take (t.sharedBy m.1 n.1) = n.2.take (t.sharedBy m.1 n.1)) : h < k := by
+  have ord := List.pairwise_iff_getElem.mp (nodes_ordered (t := t) (count := count))
+  have ⟨_, vm⟩ := mem_nodes.mp (List.mem_of_getElem? hh)
+  have ⟨ln, vn⟩ := mem_nodes.mp (List.mem_of_getElem? hk)
+  have lt := place_lt wf hlt ln m.2 n.2 0 (by rw [fits_length vm, lists_length]; rfl) (by rw [fits_length vn, lists_length]; rfl)
+    (Nat.zero_le _) same
   obtain ⟨lh, eh⟩ := List.getElem?_eq_some_iff.mp hh
   obtain ⟨lk, ek⟩ := List.getElem?_eq_some_iff.mp hk
   rcases Nat.lt_trichotomy h k with h' | h' | h'
   · exact h'
   · subst h'; rw [eh] at ek; subst ek; omega
-  · have := (ord k h lk lh h').2
+  · have := ord k h lk lh h'
     rw [eh, ek] at this
-    exact absurd ⟨hlt, hn⟩ this
+    exact absurd lt (List.not_lt.mpr this)
 
 /-- A step of the written-out process, and what it was made from. -/
 theorem written_get {k : Nat} {s : Step} : (writtenOut t count)[k]? = some s ↔
-    ∃ n q, (nodes t count)[k]? = some n ∧ t[n.1]? = some q ∧ s = q.forItem count n.2 := by
+    ∃ n q, (nodes t count)[k]? = some n ∧ t[n.1]? = some q ∧ s = q.forItem t count n.2 := by
   unfold writtenOut
   rw [List.getElem?_map]
   constructor
@@ -313,81 +424,43 @@ end
 
 /-! ## From the plan to an item -/
 
-theorem fact_eq {x y : Fact} (n : x.name = y.name) (l : x.list = y.list) (i : x.item = y.item) : x = y := by
+theorem fact_eq {x y : Fact} (n : x.name = y.name) (l : x.lists = y.lists) (i : x.items = y.items) : x = y := by
   cases x; cases y; simp_all
 
-theorem ofItem_some {a l : Nat} {x : Fact} (h : x.list = some l) : ofItem a x = { x with item := a } := by simp [ofItem, h]
-
-theorem ofItem_none {a : Nat} {x : Fact} (h : x.list = none) : ofItem a x = x := by simp [ofItem, h]
-
 /-- Two facts of the plan that mean the same for some items are the same, and so are the items. -/
-theorem ofItem_inj {a b : Nat} {x y : Fact} (hx : x.item = 0) (hy : y.item = 0) (h : ofItem a x = ofItem b y) :
-    x = y ∧ (x.list = none ∨ a = b) := by
-  cases hl : x.list with
-  | none =>
-    cases hm : y.list with
-    | none => rw [ofItem_none hl, ofItem_none hm] at h; exact ⟨h, .inl rfl⟩
-    | some m =>
-      rw [ofItem_none hl, ofItem_some hm] at h
-      have := congrArg Fact.list h
-      simp only [hl, hm] at this; cases this
-  | some l =>
-    cases hm : y.list with
-    | none =>
-      rw [ofItem_some hl, ofItem_none hm] at h
-      have := congrArg Fact.list h
-      simp only [hl, hm] at this; cases this
-    | some m =>
-      rw [ofItem_some hl, ofItem_some hm] at h
-      have h1 := congrArg Fact.name h
-      have h2 := congrArg Fact.list h
-      have h3 := congrArg Fact.item h
-      exact ⟨fact_eq h1 h2 (by rw [hx, hy]), .inr h3⟩
+theorem ofItem_inj {a b : Items} {x y : Fact} (hx : x.items = []) (hy : y.items = []) (h : ofItem a x = ofItem b y) :
+    x = y ∧ a.take x.lists.length = b.take x.lists.length := by
+  have h1 : x.name = y.name := by have := congrArg Fact.name h; exact this
+  have h2 : x.lists = y.lists := by have := congrArg Fact.lists h; exact this
+  have h3 : a.take x.lists.length = b.take y.lists.length := by have := congrArg Fact.items h; exact this
+  exact ⟨fact_eq h1 h2 (hx.trans hy.symm), by rw [h3, h2]⟩
 
-theorem mem_ofAll {count : Nat → Nat} {a : Nat} {x y : Fact} (hx : x.item = 0) (hy : y.item = 0) :
-    ofItem a x ∈ ofAll count y ↔ x = y ∧ ∀ l, x.list = some l → a ≤ count l := by
-  unfold ofAll
-  cases hl : y.list with
-  | none =>
-    simp only [List.mem_singleton]
-    constructor
-    · intro h
-      have ⟨e, _⟩ := ofItem_inj (b := a) hx hy (h.trans (ofItem_none hl).symm)
-      exact ⟨e, fun l h => by rw [e, hl] at h; cases h⟩
-    · rintro ⟨rfl, _⟩; exact ofItem_none hl
-  | some l =>
-    simp only [List.mem_cons, List.mem_map, List.mem_range]
-    constructor
-    · rintro (h | ⟨b, hb, h⟩)
-      · have h : ofItem 0 y = ofItem a x := by
-          rw [h, ofItem_some hl]
-          exact fact_eq rfl rfl hy.symm
-        have ⟨e, i⟩ := ofItem_inj hy hx h
-        subst e
-        refine ⟨rfl, fun m hm => ?_⟩
-        have := i.resolve_left (by simp [hl])
-        omega
-      have h : ofItem (b + 1) y = ofItem a x := by rw [ofItem_some hl, ← h, hl]
-      have ⟨e, i⟩ := ofItem_inj hy hx h
-      subst e
-      refine ⟨rfl, fun m hm => ?_⟩
-      rw [hl] at hm; cases hm
-      have := i.resolve_left (by simp [hl])
-      omega
-    · rintro ⟨rfl, h⟩
-      have := h l hl
-      by_cases ha : a = 0
-      · subst ha
-        refine .inl ?_
-        rw [ofItem_some hl]
-        exact fact_eq rfl rfl hx.symm
-      · have e : a - 1 + 1 = a := by omega
-        exact .inr ⟨a - 1, by omega, by rw [ofItem_some hl, e, hl]⟩
+/-- For which items a fact is meant. -/
+theorem mem_meant {count : Count} {own : List Nat} {a b : Items} {x y : Fact} (hx : x.items = []) (hy : y.items = []) :
+    { x with items := b } ∈ meant count own a y ↔ x = y ∧ b ∈ meantBy count own a y.lists := by
+  unfold meant
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨c, hc, h⟩
+    have h1 : y.name = x.name := by have := congrArg Fact.name h; exact this
+    have h2 : y.lists = x.lists := by have := congrArg Fact.lists h; exact this
+    have h3 : c = b := by have := congrArg Fact.items h; exact this
+    exact ⟨fact_eq h1.symm h2.symm (hx.trans hy.symm), h3 ▸ hc⟩
+  · rintro ⟨rfl, h⟩
+    exact ⟨b, h, rfl⟩
+
+/-- What a fact means for some item is a fact of some item. -/
+theorem meant_form {count : Count} {own : List Nat} {a : Items} {x y : Fact} (h : x ∈ meant count own a y) :
+    ∃ b, x = { y with items := b } := by
+  obtain ⟨b, _, h⟩ := List.mem_map.mp h
+  exact ⟨b, h.symm⟩
+
+section
+variable {t : Plan} {count : Count} {q r : Planned} {a b : Items}
 
 /-- Two steps exclude each other for the items that concern each other when they do so in the plan. -/
-theorem excludes_seen {count : Nat → Nat} {q r : Planned} (kq : Keeps q) (kr : Keeps r) {a b : Nat}
-    (h : ∀ l, q.loop.map (·.list) = some l → r.loop.map (·.list) = some l → a = b) :
-    (r.forItem count b).excludes (q.forItem count a) = r.step.excludes q.step := by
+theorem excludes_out (kq : Keeps q) (kr : Keeps r) (ha : a.length = q.lists.length) (hb : b.length = r.lists.length) (h : Meets a b) :
+    (r.forItem t count b).excludes (q.forItem t count a) = r.step.excludes q.step := by
   rw [Bool.eq_iff_iff]
   constructor
   · intro he
@@ -398,145 +471,60 @@ theorem excludes_seen {count : Nat → Nat} {q r : Planned} (kq : Keeps q) (kr :
   · intro he
     obtain ⟨d, hd, c, hc, same, ne⟩ := excludes_iff.mp he
     refine excludes_iff.mpr ⟨_, List.mem_map.mpr ⟨d, hd, rfl⟩, _, List.mem_map.mpr ⟨c, hc, rfl⟩, ?_, ne⟩
+    have hq := (kq.condition c hc).1.length_le
+    have hr := (kr.condition d hd).1.length_le
     show ofItem _ d.fact = ofItem _ c.fact
-    rw [same]
-    cases hl : c.fact.list with
-    | none => rw [ofItem_none hl, ofItem_none hl]
-    | some l =>
-      have hq := (kq.condition c hc).1.resolve_left (by simp [hl])
-      have hr := (kr.condition d hd).1.resolve_left (by simp [same, hl])
-      rw [h l (by rw [← hq, hl]) (by rw [← hr, same, hl])]
+    rw [same] at hr ⊢
+    unfold ofItem
+    rw [take_meets h (by omega) (by omega)]
 
-theorem mem_meant {count : Nat → Nat} {loop : Option Loop} {a b : Nat} {x y : Fact} (hx : x.item = 0) (hy : y.item = 0) :
-    ofItem b x ∈ meant count loop a y ↔ x = y ∧
-      ∀ l, x.list = some l → if loop.map (·.list) = some l then b = a else b ≤ count l := by
-  unfold meant
-  by_cases h : (y.list.isSome && y.list == loop.map (·.list)) = true
-  · rw [ite_eq_left h]
-    simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp h.1
-    simp only [List.mem_singleton]
-    constructor
-    · intro e
-      have ⟨e, i⟩ := ofItem_inj hx hy e
-      subst e
-      refine ⟨rfl, fun m hm => ?_⟩
-      rw [ite_eq_left (by rw [← h.2, hm])]
-      exact i.resolve_left (by simp [hl])
-    · rintro ⟨rfl, i⟩
-      have := i l hl
-      rw [ite_eq_left (by rw [← h.2, hl])] at this
-      rw [this]
-  · rw [ite_eq_right h, mem_ofAll hx hy]
-    constructor
-    · rintro ⟨rfl, i⟩
-      refine ⟨rfl, fun l hl => ?_⟩
-      rw [ite_eq_right (fun e => h (by simp [hl, e]))]
-      exact i l hl
-    · rintro ⟨rfl, i⟩
-      refine ⟨rfl, fun l hl => ?_⟩
-      have := i l hl
-      rwa [ite_eq_right (fun e => h (by simp [hl, e]))] at this
-
-/-- What a fact means for some item is a fact of some item. -/
-theorem meant_form {count : Nat → Nat} {loop : Option Loop} {a : Nat} {x y : Fact} (hy : y.item = 0) (h : x ∈ meant count loop a y) :
-    ∃ b, x = ofItem b y := by
-  unfold meant at h
-  split at h
-  · exact ⟨a, List.mem_singleton.mp h⟩
-  · unfold ofAll at h
-    cases hl : y.list with
-    | none => rw [hl] at h; exact ⟨0, by rw [List.mem_singleton.mp h, ofItem_none hl]⟩
-    | some l =>
-      rw [hl] at h
-      rcases List.mem_cons.mp h with h | h
-      · exact ⟨0, by rw [h, ofItem_some hl]; exact fact_eq rfl rfl hy⟩
-      · obtain ⟨b, _, h⟩ := List.mem_map.mp h
-        exact ⟨b + 1, by rw [← h, ofItem_some hl, hl]⟩
-
-section
-variable {count : Nat → Nat} {q r : Planned} {a b : Nat}
-
-theorem changes_forItem : (q.forItem count a).changes = q.step.changes := by
+theorem changes_forItem : (q.forItem t count a).changes = q.step.changes := by
   unfold Planned.forItem Step.changes
   cases q.step.effect <;> rfl
 
-theorem forGood_forItem : (q.forItem count a).isForGood = q.step.isForGood := by
+theorem forGood_forItem : (q.forItem t count a).isForGood = q.step.isForGood := by
   unfold Planned.forItem Step.isForGood
   cases q.step.effect <;> rfl
 
-theorem restores_forItem : (q.forItem count a).restores = q.step.restores.flatMap (meant count q.loop a) := by
+theorem restores_forItem : (q.forItem t count a).restores = q.step.restores.flatMap (meant count q.lists a) := by
   unfold Planned.forItem Step.restores
   cases q.step.effect <;> rfl
 
 /-- What a step uses up or gives back, met with what another one gives. -/
-theorem meet_out {ys zs : List Fact} (hy : ∀ y ∈ ys, y.item = 0 ∧ (q.loop ≠ none → y.list = q.loop.map (·.list)))
-    (hz : ∀ z ∈ zs, z.item = 0 ∧ (r.loop ≠ none → z.list = r.loop.map (·.list))) (ha : ∀ l, q.loop = some l → a ≤ count l.list)
-    (hb : ∀ l, r.loop = some l → b ≤ count l.list) :
-    meet (ys.flatMap (meant count q.loop a)) (zs.flatMap (meant count r.loop b)) = true ↔
-      meet ys zs = true ∧ (r.loop ≠ none → q.loop ≠ none → a = b) := by
+theorem meet_out {ys zs : List Fact} (hy : ∀ y ∈ ys, y.items = [] ∧ q.lists <+: y.lists) (hz : ∀ z ∈ zs, z.items = [] ∧ r.lists <+: z.lists)
+    (ha : Fits count q.lists a) (hb : Fits count r.lists b) :
+    meet (ys.flatMap (meant count q.lists a)) (zs.flatMap (meant count r.lists b)) = true ↔ meet ys zs = true ∧ Meets a b := by
   rw [meet_iff, meet_iff]
   constructor
   · rintro ⟨x, h1, h2⟩
     obtain ⟨y, my, h1⟩ := List.mem_flatMap.mp h1
     obtain ⟨z, mz, h2⟩ := List.mem_flatMap.mp h2
-    obtain ⟨c, rfl⟩ := meant_form (hz z mz).1 h2
-    obtain ⟨e, i⟩ := (mem_meant (hz z mz).1 (hy y my).1).mp h1
-    obtain ⟨_, i'⟩ := (mem_meant (hz z mz).1 (hz z mz).1).mp h2
+    obtain ⟨c, rfl⟩ := meant_form h2
+    obtain ⟨e, h1⟩ := (mem_meant (hz z mz).1 (hy y my).1).mp h1
+    obtain ⟨_, h2⟩ := (mem_meant (hz z mz).1 (hz z mz).1).mp h2
     subst e
-    refine ⟨⟨z, my, mz⟩, fun hr hl => ?_⟩
-    obtain ⟨l, hl'⟩ := Option.ne_none_iff_exists'.mp hl
-    have own := (hy z my).2 hl
-    have own' := (hz z mz).2 hr
-    rw [hl', Option.map_some] at own
-    have h1 := i l.list own
-    have h2 := i' l.list own
-    rw [ite_eq_left (by rw [hl', Option.map_some])] at h1
-    rw [ite_eq_left (by rw [← own', own])] at h2
-    exact h1.symm.trans h2
+    exact ⟨⟨z, my, mz⟩, meets_of_prefix ((mem_meantBy (hy z my).2 ha).mp h1).1 ((mem_meantBy (hz z mz).2 hb).mp h2).1⟩
   · rintro ⟨⟨x, my, mz⟩, h⟩
-    have xi := (hy x my).1
-    -- the item in which both have a part
-    by_cases hr : r.loop = none
-    · refine ⟨ofItem (if q.loop = none then 0 else a) x, List.mem_flatMap.mpr ⟨x, my, (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩⟩,
-        List.mem_flatMap.mpr ⟨x, mz, (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩⟩⟩
-      · split
-        · rename_i e
-          rw [ite_eq_right (by intro h; rw [h] at e; cases e)]
-        · rename_i e
-          by_cases hq : q.loop = none
-          · simp [hq]
-          · exact absurd ((hy x my).2 hq ▸ hl) e
-      · rw [ite_eq_right (by rw [hr]; simp)]
-        split
-        · omega
-        · rename_i hq
-          obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.mp hq
-          have := (hy x my).2 hq
-          rw [hl, hm, Option.map_some, Option.some.injEq] at this
-          exact this ▸ ha m hm
-    · refine ⟨ofItem b x, List.mem_flatMap.mpr ⟨x, my, (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩⟩,
-        List.mem_flatMap.mpr ⟨x, mz, (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩⟩⟩
-      · split
-        · rename_i e
-          exact (h hr (by rintro h; rw [h] at e; cases e)).symm
-        · have := (hz x mz).2 hr
-          rw [hl] at this
-          obtain ⟨m, hm, e⟩ := Option.map_eq_some_iff.mp this.symm
-          exact e ▸ hb m hm
-      · have := (hz x mz).2 hr
-        rw [ite_eq_left (by rw [← this, hl])]
+    have ⟨xi, hq⟩ := hy x my
+    have hr := (hz x mz).2
+    have here : ∀ c, a <+: c → b <+: c → c ∈ allOf count x.lists →
+        ∃ x, x ∈ ys.flatMap (meant count q.lists a) ∧ x ∈ zs.flatMap (meant count r.lists b) := fun c h1 h2 h3 =>
+      ⟨{ x with items := c }, List.mem_flatMap.mpr ⟨x, my, (mem_meant xi xi).mpr ⟨rfl, (mem_meantBy hq ha).mpr ⟨h1, h3⟩⟩⟩,
+        List.mem_flatMap.mpr ⟨x, mz, (mem_meant xi xi).mpr ⟨rfl, (mem_meantBy hr hb).mpr ⟨h2, h3⟩⟩⟩⟩
+    rcases h with h | h
+    · exact here b h (List.prefix_refl _) (mem_allOf hr hb)
+    · exact here a (List.prefix_refl _) h (mem_allOf hq ha)
 
 end
 
 section
-variable {t : Plan} {count : Nat → Nat} {h k : Nat} {m n : Node}
+variable {t : Plan} {count : Count} {h k : Nat} {m n : Node}
 
 /-- A node, with its step. -/
-structure NodeAt (t : Plan) (count : Nat → Nat) (k : Nat) (n : Node) (q : Planned) : Prop where
+structure NodeAt (t : Plan) (count : Count) (k : Nat) (n : Node) (q : Planned) : Prop where
   node : (nodes t count)[k]? = some n
   step : t[n.1]? = some q
-  out : (writtenOut t count)[k]? = some (q.forItem count n.2)
+  out : (writtenOut t count)[k]? = some (q.forItem t count n.2)
   valid : Valid t count n
 
 theorem nodeAt (hk : (nodes t count)[k]? = some n) : ∃ q, NodeAt t count k n q := by
@@ -544,87 +532,60 @@ theorem nodeAt (hk : (nodes t count)[k]? = some n) : ∃ q, NodeAt t count k n q
   have hq := List.getElem?_eq_getElem hv.1
   exact ⟨_, hk, hq, written_get.mpr ⟨n, _, hk, hq, rfl⟩, hv⟩
 
-theorem NodeAt.inside {q : Planned} (nk : NodeAt t count k n q) : ∀ l, q.loop = some l → 1 ≤ n.2 ∧ n.2 ≤ count l.list := by
-  intro l hl
-  have := nk.valid.2
-  rw [loop_of nk.step, hl] at this
-  exact this
+theorem NodeAt.fits {q : Planned} (nk : NodeAt t count k n q) : Fits count q.lists n.2 := lists_of nk.step ▸ nk.valid.2
 
-theorem NodeAt.outside {q : Planned} (nk : NodeAt t count k n q) (hl : q.loop = none) : n.2 = 0 := by
-  have := nk.valid.2
-  rw [loop_of nk.step, hl] at this
-  exact this
+theorem NodeAt.length {q : Planned} (nk : NodeAt t count k n q) : n.2.length = q.lists.length := fits_length nk.fits
+
+theorem NodeAt.depth {q : Planned} (nk : NodeAt t count k n q) : n.2.length = t.depth n.1 :=
+  (fits_length nk.valid.2).trans lists_length
 
 theorem NodeAt.inPlan {q : Planned} (nk : NodeAt t count k n q) : t.steps[n.1]? = some q.step := steps_get.mpr ⟨q, nk.step, rfl⟩
 
-theorem at?_out {q : Planned} (nk : NodeAt t count k n q) {f : Step → Bool} (hf : f (q.forItem count n.2) = f q.step) :
+theorem at?_out {q : Planned} (nk : NodeAt t count k n q) {f : Step → Bool} (hf : f (q.forItem t count n.2) = f q.step) :
     at? (writtenOut t count) k f = at? t.steps n.1 f := by
   unfold at?
   rw [nk.out, nk.inPlan]
   exact hf
 
 theorem both?_out {q r : Planned} (nh : NodeAt t count h m q) (nk : NodeAt t count k n r) {f : Step → Step → Bool} :
-    (both? (writtenOut t count) h k f = true ↔ f (q.forItem count m.2) (r.forItem count n.2) = true) ∧
+    (both? (writtenOut t count) h k f = true ↔ f (q.forItem t count m.2) (r.forItem t count n.2) = true) ∧
       (both? t.steps m.1 n.1 f = true ↔ f q.step r.step = true) := by
   unfold both?
   rw [nh.out, nk.out, nh.inPlan, nk.inPlan]
   simp
 
-theorem inLoop_iff {q : Planned} (nk : NodeAt t count k n q) : t.inLoop n.1 = true ↔ q.loop ≠ none := by
-  unfold Plan.inLoop
-  rw [loop_of nk.step, Option.isSome_iff_ne_none]
+theorem gives_plain {q : Planned} (kq : Keeps q) : ∀ z ∈ q.step.gives, z.items = [] ∧ q.lists <+: z.lists :=
+  fun z hz => ⟨kq.plain z (.inr (.inl hz)), kq.gives z hz⟩
 
-/-- Seen from `n`, the step of `m` is `m`. -/
-theorem seen_iff {q : Planned} (nh : NodeAt t count h m q) {a : Nat} : m = seenFrom t a m.1 ↔ (q.loop ≠ none → m.2 = a) := by
-  unfold seenFrom
-  by_cases hl : t.inLoop m.1 = true
-  · rw [ite_eq_left hl]
-    exact ⟨fun e _ => congrArg Prod.snd e, fun e => Prod.ext rfl (e ((inLoop_iff nh).mp hl))⟩
-  · rw [ite_eq_right hl]
-    have hn : q.loop = none := by
-      by_cases e : q.loop = none
-      · exact e
-      · exact absurd ((inLoop_iff nh).mpr e) hl
-    exact ⟨fun _ e => absurd hn e, fun _ => Prod.ext rfl (nh.outside hn)⟩
-
-theorem seen_self {q : Planned} (nh : NodeAt t count h m q) : seenFrom t m.2 m.1 = m := ((seen_iff nh).mpr fun _ => rfl).symm
-
-theorem gives_plain {q : Planned} (kq : Keeps q) : ∀ z ∈ q.step.gives, z.item = 0 ∧ (q.loop ≠ none → z.list = q.loop.map (·.list)) :=
-  fun z hz => ⟨kq.plain z (.inr (.inl hz)), fun hl => kq.gives hl z hz⟩
-
-/-- A step in a `For each` uses up what is of its own item. One outside may have given it for all. -/
-theorem concerns_iff {q r : Planned} (nh : NodeAt t count h m q) (nk : NodeAt t count k n r) :
-    (t.inLoop n.1 = true → m = seenFrom t n.2 m.1) ↔ (r.loop ≠ none → q.loop ≠ none → m.2 = n.2) := by
-  rw [seen_iff nh, inLoop_iff nk]
-
+/-- A step uses up what is of its own item, or of one that this stands in, or that stands in this. -/
 theorem usesUp_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n) :
-    usesUp (writtenOut t count) h k = true ↔ usesUp t.steps m.1 n.1 = true ∧ (t.inLoop n.1 = true → m = seenFrom t n.2 m.1) := by
+    usesUp (writtenOut t count) h k = true ↔ usesUp t.steps m.1 n.1 = true ∧ Meets m.2 n.2 := by
   obtain ⟨q, nh⟩ := nodeAt hh
   obtain ⟨r, nk⟩ := nodeAt hk
   have kq := wf.keeps nh.step
+  have kr := wf.keeps nk.step
   unfold usesUp
-  rw [(both?_out nh nk).1, (both?_out nh nk).2, concerns_iff nh nk, Bool.and_eq_true, Bool.and_eq_true]
-  have met : meet (q.forItem count m.2).replaces (r.forItem count n.2).gives = true ↔ _ :=
-    meet_out (fun y hy => ⟨kq.plain y (.inr (.inr (.inl hy))), fun hl => kq.replaces hl y hy⟩) (gives_plain (wf.keeps nk.step))
-      (fun l hl => (nh.inside l hl).2) (fun l hl => (nk.inside l hl).2)
+  rw [(both?_out nh nk).1, (both?_out nh nk).2, Bool.and_eq_true, Bool.and_eq_true]
+  have met : meet (q.forItem t count m.2).replaces (r.forItem t count n.2).gives = true ↔ _ :=
+    meet_out (fun y hy => ⟨kq.plain y (.inr (.inr (.inl hy))), kq.replaces y hy⟩) (gives_plain kr) nh.fits nk.fits
   rw [met]
   constructor
   · rintro ⟨⟨h1, h2⟩, h3⟩
-    exact ⟨⟨h1, by rwa [excludes_seen kq (wf.keeps nk.step) fun _ hl hl' => h2 (fun e => by simp [e] at hl') fun e => by simp [e] at hl] at h3⟩, h2⟩
+    exact ⟨⟨h1, by rwa [excludes_out kq kr nh.length nk.length h2] at h3⟩, h2⟩
   · rintro ⟨⟨h1, h3⟩, h2⟩
-    exact ⟨⟨h1, h2⟩, by rwa [excludes_seen kq (wf.keeps nk.step) fun _ hl hl' => h2 (fun e => by simp [e] at hl') fun e => by simp [e] at hl]⟩
+    exact ⟨⟨h1, h2⟩, by rwa [excludes_out kq kr nh.length nk.length h2]⟩
 
 theorem givesBack_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n) :
-    givesBack (writtenOut t count) h k = true ↔ givesBack t.steps m.1 n.1 = true ∧ (t.inLoop n.1 = true → m = seenFrom t n.2 m.1) := by
+    givesBack (writtenOut t count) h k = true ↔ givesBack t.steps m.1 n.1 = true ∧ Meets m.2 n.2 := by
   have used := usesUp_out wf hh hk
   obtain ⟨q, nh⟩ := nodeAt hh
   obtain ⟨r, nk⟩ := nodeAt hk
   have kq := wf.keeps nh.step
   unfold givesBack
-  rw [Bool.and_eq_true, Bool.and_eq_true, used, (both?_out nh nk).1, (both?_out nh nk).2, concerns_iff nh nk, restores_forItem]
+  rw [Bool.and_eq_true, Bool.and_eq_true, used, (both?_out nh nk).1, (both?_out nh nk).2, restores_forItem]
   have met := meet_out (count := count) (q := q) (r := r) (a := m.2) (b := n.2)
-    (fun y hy => ⟨kq.plain y (.inr (.inr (.inr (.inl hy)))), fun hl => kq.replaces hl y (wf.steps.restores nh.inPlan hy)⟩)
-    (gives_plain (wf.keeps nk.step)) (fun l hl => (nh.inside l hl).2) (fun l hl => (nk.inside l hl).2)
+    (fun y hy => ⟨kq.plain y (.inr (.inr (.inr (.inl hy)))), kq.replaces y (wf.steps.restores nh.inPlan hy)⟩)
+    (gives_plain (wf.keeps nk.step)) nh.fits nk.fits
   constructor
   · rintro ⟨⟨h1, h2⟩, h3⟩
     exact ⟨⟨h1, (met.mp h3).1⟩, h2⟩
@@ -652,10 +613,10 @@ theorem tries_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nod
       constructor
       · intro e
         have ⟨e, i⟩ := ofItem_inj xi yi e
-        refine ⟨e, i.elim (fun hn => ?_) id⟩
-        have hq : q.loop = none := by rw [xl] at hn; simpa using hn
-        have hr : r.loop = none := by rw [e, yl] at hn; simpa using hn
-        rw [nh.outside hq, nk.outside hr]
+        refine ⟨e, ?_⟩
+        have h1 : m.2.length ≤ x.lists.length := by rw [xl, nh.length]; exact Nat.le_refl _
+        have h2 : n.2.length ≤ x.lists.length := by rw [e, yl, nk.length]; exact Nat.le_refl _
+        rwa [List.take_of_length_le h1, List.take_of_length_le h2] at i
       · rintro ⟨rfl, e⟩; rw [e]
 
 /-- The rules for facts and changes hold for the written-out process. -/
@@ -678,10 +639,10 @@ theorem shape_out (wf : WfPlan t) : Shape (writtenOut t count) := by
     rw [restores_forItem] at h1 ⊢
     obtain ⟨y, hy, h1⟩ := List.mem_flatMap.mp h1
     obtain ⟨z, hz, h2⟩ := List.mem_flatMap.mp h2
-    obtain ⟨_, rfl⟩ := meant_form (gave z hz).1 h2
+    obtain ⟨_, rfl⟩ := meant_form h2
     obtain ⟨y', hy', h3⟩ := List.mem_flatMap.mp h3
     obtain ⟨z', hz', h4⟩ := List.mem_flatMap.mp h4
-    obtain ⟨_, rfl⟩ := meant_form (gave z' hz').1 h4
+    obtain ⟨_, rfl⟩ := meant_form h4
     obtain ⟨rfl, _⟩ := (mem_meant (gave z hz).1 (kq.plain y (.inr (.inr (.inr (.inl hy)))))).mp h1
     have h3' := h3
     obtain ⟨rfl, _⟩ := (mem_meant (gave z' hz').1 (kq.plain y' (.inr (.inr (.inl hy'))))).mp h3
@@ -692,184 +653,76 @@ theorem shape_out (wf : WfPlan t) : Shape (writtenOut t count) := by
     rw [changes_forItem]
     exact wf.steps.changes (steps_get.mpr ⟨q, hq, rfl⟩) hy
   · intro h k s s' x hs hs' hx hx' hn'
-    obtain ⟨m, q, hm, hq, rfl⟩ := written_get.mp hs
-    obtain ⟨n, r, hn, hr, rfl⟩ := written_get.mp hs'
+    obtain ⟨m, _, hm, _, _⟩ := written_get.mp hs
+    obtain ⟨n, _, hn, _, _⟩ := written_get.mp hs'
+    obtain ⟨q, nh⟩ := nodeAt hm
+    obtain ⟨r, nk⟩ := nodeAt hn
+    cases nh.out.symm.trans hs
+    cases nk.out.symm.trans hs'
+    have kq := wf.keeps nh.step
+    have kr := wf.keeps nk.step
     obtain ⟨z, hz, hx⟩ := List.mem_flatMap.mp hx
     obtain ⟨y, hy, hx'⟩ := List.mem_flatMap.mp hx'
-    have ⟨zi, zl⟩ := gives_plain (wf.keeps hq) z hz
-    obtain ⟨c, rfl⟩ := meant_form zi hx
+    have ⟨zi, zl⟩ := gives_plain kq z hz
+    obtain ⟨c, rfl⟩ := meant_form hx
     have i₀ := ((mem_meant zi zi).mp hx).2
-    obtain ⟨rfl, i⟩ := (mem_meant zi ((wf.keeps hr).plain y (.inr (.inr (.inl hy))))).mp hx'
-    rw [excludes_seen (wf.keeps hr) (wf.keeps hq) fun l h1 h2 => by
-      have own := (zl (by intro e; simp [e] at h2)).trans h2
-      have h3 := i l own
-      have h4 := i₀ l own
-      rw [ite_eq_left h1] at h3
-      rw [ite_eq_left h2] at h4
-      exact h3.symm.trans h4] at hn'
-    refine node_lt wf hm hn (wf.steps.order (steps_get.mpr ⟨q, hq, rfl⟩) (steps_get.mpr ⟨r, hr, rfl⟩) hz hy hn') ?_
-    by_cases e : t.loop m.1 = t.loop n.1
-    · refine .inr ?_
-      cases hl : t.loop m.1 with
-      | none => exact .inl rfl
-      | some l =>
-        have hq' := (loop_of hq).symm.trans hl
-        have hr' := (loop_of hr).symm.trans (e ▸ hl)
-        rw [hq', Option.map_some] at zl
-        have h1 := i l.list (zl (by simp))
-        have h2 := i₀ l.list (zl (by simp))
-        rw [ite_eq_left (by rw [hr', Option.map_some])] at h1
-        rw [ite_eq_left (by rw [hq', Option.map_some])] at h2
-        exact .inr (h2.symm.trans h1)
-    · exact .inl e
+    obtain ⟨rfl, i⟩ := (mem_meant zi (kr.plain y (.inr (.inr (.inl hy))))).mp hx'
+    have met : Meets m.2 n.2 := meets_of_prefix ((mem_meantBy zl nh.fits).mp i₀).1 ((mem_meantBy (kr.replaces z hy) nk.fits).mp i).1
+    rw [excludes_out kr kq nk.length nh.length met.symm] at hn'
+    refine node_lt wf hm hn (wf.steps.order nh.inPlan nk.inPlan hz hy hn') (take_meets met ?_ ?_)
+    · rw [nh.depth]; exact shared_le.1
+    · rw [nk.depth]; exact shared_le.2
 
-/-- Who waits for a step waits for it for every item. -/
-theorem waits_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n)
-    (hw : both? t.steps m.1 n.1 (fun r s => meet r.ends s.waits) = true) : before (writtenOut t count) h k = true := by
+/-- Who waits for a step waits for it for every item, or for its own in a `For each` that both stand in. -/
+theorem before_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n)
+    (hb : before t.steps m.1 n.1 = true) (same : m.2.take (t.sharedBy m.1 n.1) = n.2.take (t.sharedBy m.1 n.1)) :
+    before (writtenOut t count) h k = true := by
   obtain ⟨q, nh⟩ := nodeAt hh
   obtain ⟨r, nk⟩ := nodeAt hk
   have kq := wf.keeps nh.step
-  have apart := wf.waitsApart hw
-  obtain ⟨x, he, hw⟩ := meet_iff.mp ((both?_out nh nk).2.mp hw)
+  have hlt := lt_of_before wf _ _ _ hb
+  obtain ⟨x, he, hw⟩ := meet_iff.mp ((both?_out nh nk).2.mp (wf.waits hb))
   have xi := kq.plain x (.inr (.inr (.inr (.inr (.inl he)))))
+  have xl := kq.ends x he
   apply before_of_feeds
   unfold feeds
   rw [Bool.and_eq_true, Bool.or_eq_true]
   refine ⟨?_, .inl ((both?_out nh nk).1.mpr ?_)⟩
   · rw [bne_iff_ne]; rintro rfl
     rw [hh] at hk; cases hk
-    simp [Plan.together] at apart
+    omega
   · rw [Bool.or_eq_true]
+    have loops : t.sharedBy m.1 n.1 = shared q.loops r.loops := by unfold Plan.sharedBy; rw [loops_of nh.step, loops_of nk.step]
+    have lists : r.lists.take (shared q.loops r.loops) = q.lists.take (shared q.loops r.loops) := by
+      unfold Planned.lists
+      rw [← List.map_take, ← List.map_take, shared_take (Nat.le_refl _)]
+    rw [loops] at same
     refine .inr (meet_iff.mpr ⟨ofItem m.2 x, List.mem_map.mpr ⟨x, he, rfl⟩, List.mem_flatMap.mpr ⟨x, hw, ?_⟩⟩)
-    refine (mem_ofAll xi xi).mpr ⟨rfl, fun l hl => ?_⟩
-    rw [kq.ends x he] at hl
-    obtain ⟨l', hl', rfl⟩ := Option.map_eq_some_iff.mp hl
-    exact (nh.inside l' hl').2
-
-theorem before_out (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n)
-    (hb : before t.steps m.1 n.1 = true) (apart : t.together m.1 n.1 = false) : before (writtenOut t count) h k = true :=
-  waits_out wf hh hk (wf.waits hb apart (by simp [Plan.together]) (mem_nodes.mp (List.mem_of_getElem? hk)).1)
-
-theorem excludes_same {q r : Planned} (kq : Keeps q) (kr : Keeps r) {a : Nat}
-    (h : (q.forItem count a).excludes (r.forItem count a) = true) : q.step.excludes r.step = true := by
-  obtain ⟨_, h1, _, h2, e, ne⟩ := excludes_iff.mp h
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h1
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp h2
-  exact excludes_iff.mpr ⟨c, hc, d, hd, (ofItem_inj (kq.condition c hc).2 (kr.condition d hd).2 e).1, ne⟩
-
-theorem feeds_same (wf : WfPlan t) (hh : (nodes t count)[h]? = some m) (hk : (nodes t count)[k]? = some n)
-    (hl : t.inLoop m.1 = true) (he : t.loop m.1 = t.loop n.1) (hi : m.2 = n.2) (hf : feeds t.steps m.1 n.1 = true) :
-    feeds (writtenOut t count) h k = true := by
-  obtain ⟨q, nh⟩ := nodeAt hh
-  obtain ⟨r, nk⟩ := nodeAt hk
-  have kq := wf.keeps nh.step
-  have kr := wf.keeps nk.step
-  have hlt := node_lt wf hh hk (wf.feeds hf) (.inr (.inr hi))
-  unfold feeds at hf ⊢
-  rw [Bool.and_eq_true, Bool.or_eq_true] at hf ⊢
-  refine ⟨by simp; omega, ?_⟩
-  rcases hf.2 with hf | hf
-  · have hf := (both?_out nh nk).2.mp hf
-    rw [Bool.or_eq_true, Bool.and_eq_true] at hf
-    rcases hf with ⟨hg, hx⟩ | hw
-    · refine .inl ((both?_out nh nk).1.mpr ?_)
-      rw [Bool.or_eq_true, Bool.and_eq_true]
-      refine .inl ⟨?_, ?_⟩
-      · obtain ⟨x, h1, h2⟩ := meet_iff.mp hg
-        have ⟨xi, xl⟩ := gives_plain kq x h1
-        have xl := xl ((inLoop_iff nh).mp hl)
-        refine meet_iff.mpr ⟨ofItem m.2 x, List.mem_flatMap.mpr ⟨x, h1, ?_⟩, List.mem_flatMap.mpr ⟨x, h2, ?_⟩⟩
-        · refine (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩
-          rw [ite_eq_left (by rw [← hl, xl])]
-        · refine (mem_meant xi xi).mpr ⟨rfl, fun l hl => ?_⟩
-          rw [ite_eq_left (by rw [← hl, xl, ← loop_of nh.step, ← loop_of nk.step, he])]
-          exact hi
-      · simp only [Bool.not_eq_true', ← Bool.not_eq_true] at hx ⊢
-        exact fun h => hx (excludes_same kq kr (hi ▸ h))
-    · have := wf.waitsApart ((both?_out nh nk).2.mpr hw)
-      simp [Plan.together, hl, he] at this
-  · exact .inr ((tries_out wf hh hk).mpr ⟨hf, hi⟩)
-
-theorem lt_of_before (wf : WfPlan t) : ∀ n i j, before.go t.steps n i j = true → i < j := by
-  intro n
-  induction n with
-  | zero => intro i j h; simp [before.go] at h
-  | succ n ih =>
-    intro i j h
-    unfold before.go at h
-    rw [Bool.or_eq_true, List.any_eq_true] at h
-    rcases h with h | ⟨k, _, h⟩
-    · exact wf.feeds h
-    · rw [Bool.and_eq_true] at h
-      exact Nat.lt_trans (wf.feeds h.1) (ih k j h.2)
+    refine List.mem_flatMap.mpr ⟨q, List.mem_filter.mpr ⟨List.mem_of_getElem? nh.step, by simpa using he⟩, ?_⟩
+    refine (mem_meant xi xi).mpr ⟨rfl, ?_⟩
+    rw [xl, ← nh.length, List.take_length, lists, ← same]
+    exact (mem_meantBy (List.take_prefix _ _) (fits_take _ nh.fits)).mpr ⟨List.take_prefix _ _, mem_allOf (List.prefix_refl _) nh.fits⟩
 
 theorem index_of {n : Node} (h : Valid t count n) : ∃ k : Nat, (nodes t count)[k]? = some n :=
   List.getElem?_of_mem (mem_nodes.mpr h)
-
-/-- What comes before in one `For each` comes before for every item by itself. -/
-theorem before_same (wf : WfPlan t) : ∀ d i j a h k, before.go t.steps d i j = true → t.inLoop i = true → t.loop i = t.loop j →
-    (nodes t count)[h]? = some (i, a) → (nodes t count)[k]? = some (j, a) →
-    ∀ e, k - h ≤ e → before.go (writtenOut t count) e h k = true := by
-  intro d
-  induction d with
-  | zero => intro i j a h k hb; simp [before.go] at hb
-  | succ d ih =>
-    intro i j a h k hb hl he hh hk e hle
-    have hlt := node_lt wf hh hk (lt_of_before wf _ _ _ hb) (.inr (.inr rfl))
-    obtain ⟨e, rfl⟩ : ∃ e', e = e' + 1 := ⟨e - 1, by omega⟩
-    unfold before.go at hb ⊢
-    rw [Bool.or_eq_true, List.any_eq_true] at hb ⊢
-    rcases hb with hf | ⟨g, _, hb⟩
-    · exact .inl (feeds_same wf hh hk hl he rfl hf)
-    · rw [Bool.and_eq_true] at hb
-      have hg : t.loop i = t.loop g := by
-        by_cases eg : t.loop i = t.loop g
-        · exact eg
-        · have ig := wf.feeds hb.1
-          have apart : t.together i g = false := by simp [Plan.together, eg]; omega
-          have jl := before_lt_length _ _ _ hb.2
-          have := wf.waits' (before_of_feeds hb.1) apart (k := j) (by simp [Plan.together, hl, he]) (steps_length t ▸ jl.2)
-          have jg : j < g := wf.feeds (by
-            unfold feeds
-            rw [Bool.and_eq_true, Bool.or_eq_true]
-            have hne : j ≠ g := fun e => eg (e ▸ he)
-            refine ⟨by simpa using hne, .inl ?_⟩
-            obtain ⟨s, s', hs, hs', hm⟩ := both?_iff.mp this
-            exact both?_iff.mpr ⟨s, s', hs, hs', by rw [hm, Bool.or_true]⟩)
-          have := lt_of_before wf _ _ _ hb.2
-          omega
-      have vi := mem_nodes.mp (List.mem_of_getElem? hh)
-      have gl := (feeds_lt_length hb.1).2
-      rw [steps_length] at gl
-      obtain ⟨c, hc⟩ := index_of (t := t) (count := count) (n := (g, a)) ⟨gl, by
-        have := vi.2
-        simp only [← hg] at this ⊢
-        exact this⟩
-      have h1 := node_lt wf hh hc (wf.feeds hb.1) (.inr (.inr rfl))
-      have h2 := node_lt wf hc hk (lt_of_before wf _ _ _ hb.2) (.inr (.inr rfl))
-      refine .inr ⟨c, List.mem_range.mpr ?_, ?_⟩
-      · rw [written_length]; exact (List.getElem?_eq_some_iff.mp hc).1
-      · rw [Bool.and_eq_true]
-        exact ⟨feeds_same wf hh hc hl hg rfl hb.1,
-          ih g j a c k hb.2 (by unfold Plan.inLoop at hl ⊢; rw [← hg]; exact hl) (hg ▸ he) hc hk e (by omega)⟩
 
 end
 
 /-! ## Seen from one item -/
 
 section
-variable {t : Plan} {count : Nat → Nat} {w : World} {ended done : List Nat} {f : Nat} {m n : Node}
+variable {t : Plan} {count : Count} {w : World} {ended done : List Nat} {f : Nat} {m n : Node}
 
-/-- The step is there, seen from item `a`, and has the property in the written-out process. -/
-def Seen (t : Plan) (count : Nat → Nat) (a : Nat) (such : Nat → Prop) (i : Nat) : Prop :=
+/-- The step is there, seen from an item, and has the property in the written-out process. -/
+def Seen (t : Plan) (count : Count) (a : Items) (such : Nat → Prop) (i : Nat) : Prop :=
   ∃ k : Nat, (nodes t count)[k]? = some (seenFrom t a i) ∧ such k
 
-theorem seen_same_loop {i j a : Nat} (h : t.loop i = t.loop j) : (seenFrom t a i).2 = (seenFrom t a j).2 := by
-  unfold seenFrom Plan.inLoop
+theorem seen_same_loops {i j : Nat} {a : Items} (h : t.loops i = t.loops j) : (seenFrom t a i).2 = (seenFrom t a j).2 := by
+  unfold seenFrom Plan.depth
   rw [h]
 
 /-- The steps seen from one item run as those of a flat process do. -/
-theorem running_seen (wf : WfPlan t) (a : Nat) :
+theorem running_seen (wf : WfPlan t) (a : Items) :
     Running t.steps (Seen t count a fun k => runs (writtenOut t count) w k = true)
       (Seen t count a fun k => handsOver (writtenOut t count) w k = true) := by
   constructor
@@ -881,71 +734,47 @@ theorem running_seen (wf : WfPlan t) (a : Nat) :
     intro he
     refine out ((both?_out nh nk).1.mpr ?_)
     have he := (both?_out nh nk).2.mp he
-    obtain ⟨c, hc, d, hd, same, ne⟩ := excludes_iff.mp he
-    refine excludes_iff.mpr ⟨_, List.mem_map.mpr ⟨c, hc, rfl⟩, _, List.mem_map.mpr ⟨d, hd, rfl⟩, ?_, ne⟩
-    have kc := (wf.keeps nh.step).condition c hc
-    have kd := (wf.keeps nk.step).condition d hd
-    show ofItem _ c.fact = ofItem _ d.fact
-    rw [← same] at kd ⊢
-    cases hl : c.fact.list with
-    | none => rw [ofItem_none hl, ofItem_none hl]
-    | some l =>
-      have e : ∀ {k n q}, NodeAt t count k n q → (c.fact.list = none ∨ c.fact.list = q.loop.map (·.list)) →
-          t.inLoop n.1 = true := by
-        intro k n q nk h
-        refine (inLoop_iff nk).mpr fun hn => ?_
-        rw [hl, hn] at h; simp at h
-      have h1 := e nh kc.1
-      have h2 := e nk kd.1
-      simp only [seenFrom] at h1 h2
-      simp only [seenFrom, h1, h2, ite_true]
+    rwa [excludes_out (wf.keeps nk.step) (wf.keeps nh.step) nk.length nh.length (meets_of_prefix (List.take_prefix _ a) (List.take_prefix _ a))]
   · rintro i j ht ⟨k, hk, rk⟩
     have hl := wf.tries ht
     have vk := mem_nodes.mp (List.mem_of_getElem? hk)
     have li := (both?_lt ht).1
     rw [steps_length] at li
-    have items := seen_same_loop (a := a) hl
+    have items := seen_same_loops (a := a) hl
     obtain ⟨h, hh⟩ := index_of (t := t) (count := count) (n := seenFrom t a i) ⟨li, by
       have := vk.2
       rw [← items] at this
-      simpa only [seenFrom, hl] using this⟩
+      simpa only [seenFrom, Plan.lists, hl] using this⟩
     obtain ⟨g, lg, tg, og, rg⟩ := trier ((tries_out wf hh hk).mpr ⟨ht, items⟩) rk
     rw [written_length] at lg
     obtain ⟨tm, im⟩ := (tries_out wf (List.getElem?_eq_getElem lg) hk).mp tg
     have hm : (nodes t count)[g]? = some (seenFrom t a (nodes t count)[g].1) := by
       rw [List.getElem?_eq_getElem lg]
       congr 1
-      exact Prod.ext rfl (im.trans (seen_same_loop (wf.tries tm)).symm)
+      exact Prod.ext rfl (im.trans (seen_same_loops (wf.tries tm)).symm)
     exact ⟨_, tm, ⟨g, hm, og⟩, ⟨g, hm, rg⟩⟩
 
 /-- What is done, seen from item `a`. -/
-def doneFrom (t : Plan) (count : Nat → Nat) (done : List Nat) (a i : Nat) : Bool :=
+def doneFrom (t : Plan) (count : Count) (done : List Nat) (a : Items) (i : Nat) : Bool :=
   done.any fun k => (nodes t count)[k]? == some (seenFrom t a i)
 
-theorem doneFrom_iff {a i : Nat} : doneFrom t count done a i = true ↔
+theorem doneFrom_iff {a : Items} {i : Nat} : doneFrom t count done a i = true ↔
     ∃ k, k ∈ done ∧ (nodes t count)[k]? = some (seenFrom t a i) := by
   simp [doneFrom]
 
-theorem done_node (wf : WfPlan t) {k a : Nat} (hk : (nodes t count)[k]? = some n) (e : n = seenFrom t a n.1) :
+theorem done_node {k : Nat} {a : Items} (hk : (nodes t count)[k]? = some n) (e : n = seenFrom t a n.1) :
     doneFrom t count done a n.1 = true ↔ k ∈ done := by
   rw [doneFrom_iff]
   constructor
   · rintro ⟨h, hd, hh⟩
     rw [← e] at hh
-    exact node_unique wf hh hk ▸ hd
+    exact node_unique hh hk ▸ hd
   · exact fun h => ⟨k, h, by rw [hk, ← e]⟩
 
-theorem apart_symm {i j : Nat} (h : t.together i j = false) : t.together j i = false := by
-  rw [← Bool.not_eq_true] at h ⊢
-  intro e
-  apply h
-  unfold Plan.together Plan.inLoop at e ⊢
-  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at e ⊢
-  rcases e with e | ⟨e1, e2⟩
-  · exact .inl e.symm
-  · exact .inr ⟨e2 ▸ e1, e2.symm⟩
+theorem seen_whole {a : Items} (h : a.length ≤ t.depth n.1) (e : n.2 = a) : n = seenFrom t a n.1 :=
+  Prod.ext rfl (by rw [e]; exact (List.take_of_length_le h).symm)
 
-theorem replaced_loop (wf : WfPlan t) {i : Nat} : ∀ d j, isReplacedBy.go t.steps i d j = true → t.loop i = t.loop j := by
+theorem replaced_loops (wf : WfPlan t) {i : Nat} : ∀ d j, isReplacedBy.go t.steps i d j = true → t.loops i = t.loops j := by
   intro d
   induction d with
   | zero => intro j h; simp [isReplacedBy.go] at h
@@ -967,42 +796,37 @@ theorem possible_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs
   unfold possibleIn
   rw [List.mem_filter, List.mem_range, Bool.and_eq_true]
   refine ⟨nk.valid.1, hc, ?_⟩
-  by_cases same : (t.inLoop m.1 && t.together m.1 n.1) = true
+  by_cases same : 0 < t.sharedBy m.1 n.1
   · simp [same]
   · rw [Bool.or_eq_true]
     refine .inr ?_
+    have none : t.sharedBy m.1 n.1 = 0 := by omega
+    have alone : t.loops m.1 = t.loops n.1 → m.2 = [] ∧ n.2 = [] := by
+      intro e
+      have h0 : t.depth n.1 = 0 := by
+        have := le_shared (a := t.loops m.1) (b := t.loops n.1) (d := t.depth n.1) (by rw [e]; exact Nat.le_refl _) (Nat.le_refl _) (by rw [e])
+        unfold Plan.sharedBy at none; omega
+      have h1 : t.depth m.1 = 0 := by unfold Plan.depth at h0 ⊢; rw [e]; exact h0
+      exact ⟨List.eq_nil_of_length_eq_zero (nk.depth.trans h1), List.eq_nil_of_length_eq_zero (nf.depth.trans h0)⟩
     have ne : m.1 ≠ n.1 := by
       intro e
-      have hl : q.loop = none := by
-        by_cases h : q.loop = none
-        · exact h
-        · exact absurd (by rw [(inLoop_iff nk).mpr h, e]; simp [Plan.together]) same
-      have hr : r.loop = none := by rw [← loop_of nf.step, ← e, loop_of nk.step, hl]
-      have : m = n := Prod.ext e (by rw [nk.outside hl, nf.outside hr])
+      have ⟨h1, h2⟩ := alone (by rw [e])
+      have : m = n := Prod.ext e (h1.trans h2.symm)
       subst this
-      exact cs.new (node_unique wf hk hf ▸ hm)
-    have apart : t.together m.1 n.1 = false := by
-      rw [← Bool.not_eq_true]; intro h
-      by_cases hl : t.inLoop m.1 = true
-      · exact same (by rw [hl, h]; rfl)
-      · simp [Plan.together, ne, hl] at h
+      exact cs.new (node_unique hk hf ▸ hm)
     have h1 : before t.steps n.1 m.1 = false := by
       rw [← Bool.not_eq_true]; intro h
-      exact cs.new (hd.waits k hm (before_out wf hf hk h (apart_symm apart)) cs.works)
+      exact cs.new (hd.waits k hm (before_out wf hf hk h (by rw [sharedBy_comm, none]; rfl)) cs.works)
     have h2 : isReplacedBy t.steps m.1 n.1 = false := by
       rw [← Bool.not_eq_true]; intro h
-      have hl := replaced_loop wf _ _ h
-      have out : t.inLoop m.1 = false := by
-        rw [← Bool.not_eq_true]; intro h
-        simp [Plan.together, h, hl] at apart
-      have out' : t.inLoop n.1 = false := by unfold Plan.inLoop at out ⊢; rw [← hl]; exact out
-      have em : m = seenFrom t 0 m.1 := (seen_iff nk).mpr fun h => absurd ((inLoop_iff nk).mpr h) (by simp [out])
-      have en : n = seenFrom t 0 n.1 := (seen_iff nf).mpr fun h => absurd ((inLoop_iff nf).mpr h) (by simp [out'])
-      have := not_replaced wf.steps (running_seen (count := count) (w := w) wf 0) (i := m.1) (f := n.1)
+      have ⟨e1, e2⟩ := alone (replaced_loops wf _ _ h)
+      have em : m = seenFrom t [] m.1 := seen_whole (Nat.zero_le _) e1
+      have en : n = seenFrom t [] n.1 := seen_whole (Nat.zero_le _) e2
+      have := not_replaced wf.steps (running_seen (count := count) (w := w) wf []) (i := m.1) (f := n.1)
         ⟨k, em ▸ hk, rk⟩ (by
           rintro ⟨h, hh, oh⟩
           rw [← em] at hh
-          rw [node_unique wf hh hk, ok] at oh; cases oh) ⟨f, en ▸ hf, rf⟩
+          rw [node_unique hh hk, ok] at oh; cases oh) ⟨f, en ▸ hf, rf⟩
       rw [this] at h; cases h
     have h3 : (both? t.steps m.1 n.1 Step.excludes && at? t.steps m.1 isShared) = false := by
       rw [← Bool.not_eq_true, Bool.and_eq_true]
@@ -1016,13 +840,14 @@ theorem possible_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs
       rw [nk.inPlan] at e; cases e
       obtain ⟨c, hc, d, hd, same, ne⟩ := excludes_iff.mp he
       refine excludes_iff.mpr ⟨_, List.mem_map.mpr ⟨c, hc, rfl⟩, _, List.mem_map.mpr ⟨d, hd, rfl⟩, ?_, ne⟩
-      have hs := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hs c hc)
+      have hs := List.isEmpty_iff.mp (List.all_eq_true.mp hs c hc)
       show ofItem _ c.fact = ofItem _ d.fact
-      rw [← same, ofItem_none hs, ofItem_none hs]
+      rw [← same]
+      simp [ofItem, hs]
     simp [ne, h1, h2, h3]
 
 theorem view_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs : CanStart (writtenOut t count) w done f)
-    (hf : (nodes t count)[f]? = some n) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false) (a : Nat) :
+    (hf : (nodes t count)[f]? = some n) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false) (a : Items) :
     View t.steps (possibleIn t n.1) (doneFrom t count done a) := by
   constructor
   · intro i h hc
@@ -1034,14 +859,14 @@ theorem view_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs : C
     have := hn k hm
     rwa [at?_out nk forGood_forItem] at this
 
-/-- As long as only steps outside use up a change, it does not matter from which item one looks. -/
-theorem outside_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} {a b : Nat}
+/-- As long as only steps that stand no deeper use up a change, it does not matter from which item one looks further in. -/
+theorem no_deeper_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} {a b : Items}
     (va : View t.steps among (doneFrom t count done a)) (vb : View t.steps among (doneFrom t count done b)) :
-    ∀ d i, t.length ≤ d + i → t.inLoop i = false → t.staysOutside d i = true →
+    ∀ d i, t.length ≤ d + i → a.take (t.depth i) = b.take (t.depth i) → t.goesNoDeeper d i = true →
       (expected t.steps among (doneFrom t count done a) (fun k => fails (seenFrom t a k)) i = true ↔
         expected t.steps among (doneFrom t count done b) (fun k => fails (seenFrom t b k)) i = true) := by
-  have seen : ∀ {j}, t.inLoop j = false → seenFrom t a j = seenFrom t b j := fun h => by simp [seenFrom, h]
-  have same : ∀ {j}, t.inLoop j = false → doneFrom t count done a j = doneFrom t count done b j :=
+  have seen : ∀ {j}, a.take (t.depth j) = b.take (t.depth j) → seenFrom t a j = seenFrom t b j := fun h => by unfold seenFrom; rw [h]
+  have same : ∀ {j}, a.take (t.depth j) = b.take (t.depth j) → doneFrom t count done a j = doneFrom t count done b j :=
     fun h => by unfold doneFrom; rw [seen h]
   intro d
   induction d with
@@ -1061,42 +886,27 @@ theorem outside_same (wf : WfPlan t) {among : List Nat} {fails : Node → Bool} 
     · have lk := (both?_lt hu).1
       rw [steps_length] at lk
       have hs := List.all_eq_true.mp hs k (List.mem_range.mpr lk)
-      simp only [hu, Bool.not_true, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true'] at hs
+      simp only [hu, Bool.not_true, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at hs
       have := lt_of_usesUp wf.steps.toShape hu
-      rw [same hs.1, ih k (by omega) hs.1 hs.2, seen hs.1]
+      have hk : a.take (t.depth k) = b.take (t.depth k) := by
+        have := congrArg (List.take (t.depth k)) ho
+        rwa [List.take_take, List.take_take, Nat.min_eq_left hs.1] at this
+      rw [same hk, ih k (by omega) hk hs.2, seen hk]
     · simp [hu]
 
-/-- `Plan.views` with all items. -/
-def views (t : Plan) (count : Nat → Nat) (n : Node) : List Nat := t.views (itemsOf t count) n
+/-- What the reader expects of a node: whatever the items further in. -/
+def expectedAt (t : Plan) (count : Count) (among done : List Nat) (fails : Node → Bool) (n : Node) : Bool :=
+  (views (itemsOf t count) n).all fun a => expected t.steps among (doneFrom t count done a) (fun k => fails (seenFrom t a k)) n.1
 
-/-- What the reader expects of a node: of one outside, whatever the item. -/
-def expectedAt (t : Plan) (count : Nat → Nat) (among done : List Nat) (fails : Node → Bool) (n : Node) : Bool :=
-  (views t count n).all fun a => expected t.steps among (doneFrom t count done a) (fun k => fails (seenFrom t a k)) n.1
+theorem mem_views {a : Items} : a ∈ views (itemsOf t count) n ↔ (a = [] ∨ ∃ m ∈ nodes t count, m.2 = a) ∧ n.2 <+: a := by
+  simp only [views, itemsOf, List.mem_filter, List.mem_eraseDups, List.mem_cons, List.mem_map, List.isPrefixOf_iff_prefix]
 
-theorem views_inside {n : Node} (h : t.inLoop n.1 = true) : views t count n = [n.2] := by simp [views, Plan.views, h]
-
-/-- An item from which one looks at a step in a `For each` is one from which one looks at a step outside. -/
-theorem view_outside {n : Node} {a : Nat} (h : t.inLoop n.1 = false) (ha : a = 0 ∨ ∃ m ∈ nodes t count, m.2 = a) :
-    a ∈ views t count n := by
-  simp only [views, Plan.views, itemsOf, h, Bool.false_eq_true, ite_false, List.mem_eraseDups, List.mem_cons, List.mem_map]
-  exact ha
-
-theorem views_known {n : Node} {a : Nat} (hn : n ∈ nodes t count) (ha : a ∈ views t count n) : a = 0 ∨ ∃ m ∈ nodes t count, m.2 = a := by
-  unfold views Plan.views itemsOf at ha
-  split at ha
-  · exact .inr ⟨n, hn, (List.mem_singleton.mp ha).symm⟩
-  · simpa using ha
-
-theorem view_self {n : Node} (hn : n ∈ nodes t count) : n.2 ∈ views t count n := by
-  by_cases h : t.inLoop n.1 = true
-  · simp [views_inside h]
-  · exact view_outside (by simpa using h) (.inr ⟨n, hn, rfl⟩)
+theorem view_self (hn : n ∈ nodes t count) : n.2 ∈ views (itemsOf t count) n :=
+  mem_views.mpr ⟨.inr ⟨n, hn, rfl⟩, List.prefix_refl _⟩
 
 /-- From each of them, the step is the node itself. -/
-theorem view_seen {q : Planned} {k a : Nat} {n : Node} (nk : NodeAt t count k n q) (ha : a ∈ views t count n) : n = seenFrom t a n.1 := by
-  refine (seen_iff nk).mpr fun hl => ?_
-  rw [views_inside ((inLoop_iff nk).mpr hl), List.mem_singleton] at ha
-  exact ha.symm
+theorem view_seen {q : Planned} {k : Nat} {a : Items} (nk : NodeAt t count k n q) (ha : a ∈ views (itemsOf t count) n) : n = seenFrom t a n.1 :=
+  Prod.ext rfl (by unfold seenFrom; rw [← nk.depth]; exact List.prefix_iff_eq_take.mp (mem_views.mp ha).2)
 
 theorem follows_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs : CanStart (writtenOut t count) w done f)
     (hf : (nodes t count)[f]? = some n) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false)
@@ -1117,7 +927,7 @@ theorem follows_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs 
   | some m =>
     obtain ⟨q, nk⟩ := nodeAt hk
     have here := List.mem_of_getElem? hk
-    have self : ∀ {a}, a ∈ views t count m → m = seenFrom t a m.1 := fun h => view_seen nk h
+    have self : ∀ {a}, a ∈ views (itemsOf t count) m → m = seenFrom t a m.1 := fun h => view_seen nk h
     simp only [Option.any_some]
     unfold expectedAt
     rw [List.all_eq_true]
@@ -1126,57 +936,52 @@ theorem follows_out (wf : WfPlan t) (hd : Done (writtenOut t count) w done) (cs 
     constructor
     · intro h
       have mine := h m.2 (view_self here)
-      refine ⟨(done_node wf hk (self (view_self here))).mp mine.1, mine.2.1, ?_⟩
+      refine ⟨(done_node hk (self (view_self here))).mp mine.1, mine.2.1, ?_⟩
       intro j hj hu
       have hj' := List.getElem?_eq_getElem (lt j hj)
       generalize (nodes t count)[j]'(lt j hj) = g at hj'
       have ⟨h1, h2⟩ := (usesUp_out wf hj' hk).mp hu
       obtain ⟨_, ng⟩ := nodeAt hj'
       have there := List.mem_of_getElem? hj'
-      -- from any item that is one for both
-      have from_ : ∀ {a}, a ∈ views t count m → a ∈ views t count g → _ := fun {a} ha hb =>
-        (h a ha).2.2 g.1 ((done_node wf hj' (view_seen ng hb)).mpr hj) h1
-      have common : ∃ a, a ∈ views t count m ∧ a ∈ views t count g := by
-        by_cases hm : t.inLoop m.1 = true
-        · refine ⟨m.2, view_self here, ?_⟩
-          by_cases hg : t.inLoop g.1 = true
-          · have := congrArg Prod.snd (h2 hm)
-            simp only [seenFrom, hg, ite_true] at this
-            exact this ▸ view_self there
-          · exact view_outside (by simpa using hg) (.inr ⟨m, here, rfl⟩)
-        · exact ⟨g.2, view_outside (by simpa using hm) (.inr ⟨g, there, rfl⟩), view_self there⟩
-      obtain ⟨c, hc, hc'⟩ := common
-      have ⟨hb, he, hx⟩ := from_ hc hc'
-      refine ⟨(givesBack_out wf hj' hk).mpr ⟨hb, h2⟩, ?_, by rw [← same hj', view_seen ng hc']; exact hx⟩
-      rw [hj', Option.any_some, List.all_eq_true]
-      intro a ha
-      by_cases hg : t.inLoop g.1 = true
-      · rw [views_inside hg, List.mem_singleton] at ha hc'
-        rw [ha, ← hc']; exact he
-      · have hg : t.inLoop g.1 = false := by simpa using hg
-        by_cases hm : t.inLoop m.1 = true
-        · exact (outside_same wf (view a) (view c) t.length g.1 (by omega) hg (wf.stays h1 hm hg)).mpr he
-        · exact (from_ (view_outside (by simpa using hm) (views_known there ha)) ha).2.1
+      have from_ : ∀ {a}, a ∈ views (itemsOf t count) m → a ∈ views (itemsOf t count) g → _ := fun {a} ha hb =>
+        (h a ha).2.2 g.1 ((done_node hj' (view_seen ng hb)).mpr hj) h1
+      -- an item from which one sees both; and what is expected of `g` from there holds from any item in `g`
+      have ⟨hb, he, hx⟩ : givesBack t.steps g.1 m.1 = true ∧ expectedAt t count (possibleIn t n.1) done failing g = true ∧ failing g = false := by
+        by_cases deeper : m.2 <+: g.2
+        · have all : ∀ {a}, a ∈ views (itemsOf t count) g → a ∈ views (itemsOf t count) m := fun ha =>
+            mem_views.mpr ⟨(mem_views.mp ha).1, deeper.trans (mem_views.mp ha).2⟩
+          have own := view_self there
+          have ⟨hb, _, hx⟩ := from_ (all own) own
+          refine ⟨hb, List.all_eq_true.mpr fun a ha => (from_ (all ha) ha).2.1, ?_⟩
+          have := view_seen ng own
+          rw [this]; exact hx
+        · have further : g.2 <+: m.2 := h2.resolve_right deeper
+          have here' : m.2 ∈ views (itemsOf t count) g := mem_views.mpr ⟨.inr ⟨m, here, rfl⟩, further⟩
+          have ⟨hb, he, hx⟩ := from_ (view_self here) here'
+          refine ⟨hb, List.all_eq_true.mpr fun a ha => ?_, by have := view_seen ng here'; rw [this]; exact hx⟩
+          have shorter : t.depth g.1 < t.depth m.1 := by
+            rw [← nk.depth, ← ng.depth]
+            refine Nat.lt_of_le_of_ne further.length_le fun e => deeper ?_
+            rw [further.eq_of_length e]
+            exact List.prefix_refl _
+          refine (no_deeper_same wf (view a) (view m.2) t.length g.1 (by omega) ?_ (wf.stays h1 shorter)).mpr he
+          exact (congrArg Prod.snd (view_seen ng ha)).symm.trans (congrArg Prod.snd (view_seen ng here'))
+      exact ⟨(givesBack_out wf hj' hk).mpr ⟨hb, h2⟩, by rw [hj', Option.any_some]; exact he, by rw [← same hj']; exact hx⟩
     · intro h a ha
-      refine ⟨(done_node wf hk (self ha)).mpr h.1, h.2.1, ?_⟩
+      refine ⟨(done_node hk (self ha)).mpr h.1, h.2.1, ?_⟩
       intro j hj hu
       obtain ⟨g, hg, hh⟩ := doneFrom_iff.mp hj
-      have concerns : t.inLoop m.1 = true → seenFrom t a j = seenFrom t m.2 (seenFrom t a j).1 := by
-        intro hm
-        rw [views_inside hm, List.mem_singleton] at ha
-        rw [ha]; rfl
-      have ⟨hb, he, hx⟩ := h.2.2 g hg ((usesUp_out wf hh hk).mpr ⟨hu, concerns⟩)
-      rw [hh, Option.any_some, List.all_eq_true] at he
-      refine ⟨((givesBack_out wf hh hk).mp hb).1, he a ?_, by rw [same hh]; exact hx⟩
-      by_cases hl : t.inLoop j = true
-      · rw [views_inside (by exact hl)]; simp [seenFrom, hl]
-      · exact view_outside (by simpa [seenFrom] using hl) (views_known here ha)
+      have ⟨known, own⟩ := mem_views.mp ha
+      have ⟨hb, he, hx⟩ := h.2.2 g hg ((usesUp_out wf hh hk).mpr ⟨hu, meets_of_prefix (List.take_prefix _ a) own⟩)
+      rw [hh, Option.any_some] at he
+      exact ⟨((givesBack_out wf hh hk).mp hb).1, List.all_eq_true.mp he a (mem_views.mpr ⟨known, List.take_prefix _ a⟩),
+        by rw [same hh]; exact hx⟩
 
 /-! ## What is certain -/
 
-theorem doneBy_out {q r : Planned} {h : Nat} (nh : NodeAt t count h m q) (nf : NodeAt t count f n r)
+theorem doneBy_out (wf : WfPlan t) {q r : Planned} {h : Nat} (nh : NodeAt t count h m q) (nf : NodeAt t count f n r)
     (hw : both? t.steps m.1 n.1 Step.runsWith = true) (hb : before (writtenOut t count) h f = true)
-    (hs : isShared q.step = true ∨ m.2 = n.2) : isDoneBy (writtenOut t count) h f = true := by
+    (hs : isShared q.step = true ∨ m.2 <+: n.2) : isDoneBy (writtenOut t count) h f = true := by
   unfold isDoneBy
   rw [Bool.and_eq_true]
   refine ⟨hb, (both?_out nh nf).1.mpr ?_⟩
@@ -1186,10 +991,12 @@ theorem doneBy_out {q r : Planned} {h : Nat} (nh : NodeAt t count h m q) (nf : N
   refine ⟨⟨by simp [Planned.forItem, hw.1.1], by simp [Planned.forItem, hw.1.2]⟩, fun x hx => ?_⟩
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx
   refine List.mem_map.mpr ⟨c, hw.2 c hc, ?_⟩
+  have short := ((wf.keeps nh.step).condition c hc).1.length_le
   rcases hs with hs | hs
-  · have hs := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hs c hc)
-    simp only [ofItem_none hs]
-  · rw [hs]
+  · have hs := List.isEmpty_iff.mp (List.all_eq_true.mp hs c hc)
+    simp [ofItem, hs]
+  · unfold ofItem
+    rw [take_meets (.inr hs) (by have := hs.length_le; have := nh.length; omega) (by rw [nh.length]; exact short)]
 
 theorem done_for_all (wf : WfPlan t) (cs : CanStart (writtenOut t count) w done f) (hf : (nodes t count)[f]? = some n)
     (hc : isDoneForAll t m.1 n.1 = true) {k : Nat} (hk : (nodes t count)[k]? = some m) : k ∈ done := by
@@ -1199,59 +1006,32 @@ theorem done_for_all (wf : WfPlan t) (cs : CanStart (writtenOut t count) w done 
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
   obtain ⟨_, e, hs⟩ := at?_iff.mp hc.2
   rw [nk.inPlan] at e; cases e
-  exact isDone_of_isDoneBy cs (doneBy_out nk nf hc.1.1.2 (before_out wf hk hf hc.1.1.1 hc.1.2) (.inl hs))
+  have none : t.sharedBy m.1 n.1 = 0 := by
+    have := hc.1.2
+    simp only [Plan.together, Bool.or_eq_false_iff, decide_eq_false_iff_not] at this
+    omega
+  exact isDone_of_isDoneBy cs (doneBy_out wf nk nf hc.1.1.2 (before_out wf hk hf hc.1.1.1 (by rw [none]; rfl)) (.inl hs))
 
 theorem done_for_sure (wf : WfPlan t) (cs : CanStart (writtenOut t count) w done f) (hf : (nodes t count)[f]? = some n) {i : Nat}
     (hc : isDoneForSure t i n.1 = true) : ∃ k a, k ∈ done ∧ (nodes t count)[k]? = some (i, a) := by
   obtain ⟨r, nf⟩ := nodeAt hf
   unfold isDoneForSure isDoneBy at hc
-  simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at hc
+  simp only [Bool.and_eq_true, List.isPrefixOf_iff_prefix] at hc
   obtain ⟨⟨hb, hw⟩, hl⟩ := hc
-  have hlt := lt_of_before wf _ _ _ hb
   have li := (both?_lt hw).1
   rw [steps_length] at li
-  by_cases ho : t.inLoop i = true
-  · have together := hl.resolve_left (by simp [ho])
-    have he : t.loop i = t.loop n.1 := by
-      simp only [Plan.together, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at together
-      exact together.elim (fun e => by omega) And.right
-    obtain ⟨k, hk⟩ := index_of (t := t) (count := count) (n := (i, n.2)) ⟨li, by
-      have := nf.valid.2
-      simp only [← he] at this ⊢
-      exact this⟩
-    obtain ⟨q, nk⟩ := nodeAt hk
-    have hb' : before (writtenOut t count) k f = true := before_same wf _ i n.1 n.2 k f hb ho he hk hf _ (by
-      have := (List.getElem?_eq_some_iff.mp nf.out).1
-      omega)
-    exact ⟨k, n.2, isDone_of_isDoneBy cs (doneBy_out nk nf hw hb' (.inr rfl)), hk⟩
-  · have hn : t.loop i = none := by simpa [Plan.inLoop] using ho
-    obtain ⟨k, hk⟩ := index_of (t := t) (count := count) (n := (i, 0)) ⟨li, by simp [hn]⟩
-    obtain ⟨q, nk⟩ := nodeAt hk
-    have apart : t.together i n.1 = false := by simp [Plan.together, ho]; omega
-    refine ⟨k, 0, isDone_of_isDoneBy cs (doneBy_out nk nf hw (before_out wf hk hf hb apart) (.inl ?_)), hk⟩
-    refine List.all_eq_true.mpr fun c hc => ?_
-    have := ((wf.keeps nk.step).condition c hc).1
-    rw [← loop_of nk.step, hn] at this
-    simpa using this
+  have lists : t.lists i = (t.lists n.1).take (t.depth i) := by
+    unfold Plan.lists Plan.depth
+    rw [← List.map_take, ← List.prefix_iff_eq_take.mp hl]
+  obtain ⟨k, hk⟩ := index_of (t := t) (count := count) (n := (i, n.2.take (t.depth i))) ⟨li, by
+    show Fits count (t.lists i) _
+    rw [lists]; exact fits_take _ nf.valid.2⟩
+  obtain ⟨q, nk⟩ := nodeAt hk
+  have own : n.2.take (t.depth i) <+: n.2 := List.take_prefix _ _
+  exact ⟨k, _, isDone_of_isDoneBy cs (doneBy_out wf nk nf hw (before_out wf hk hf hb
+    (take_meets (.inl own) (by rw [nk.depth]; exact shared_le.1) (by rw [nf.depth]; exact shared_le.2))) (.inr own)), hk⟩
 
 end
-
-theorem stays_less {t : Plan} : ∀ {n i}, t.staysOutside (n + 1) i = true → t.staysOutside n i = true := by
-  intro n
-  induction n with
-  | zero => intro i _; rfl
-  | succ n ih =>
-    intro i h
-    unfold Plan.staysOutside at h ⊢
-    refine List.all_eq_true.mpr fun j hj => ?_
-    have := List.all_eq_true.mp h j hj
-    rw [Bool.or_eq_true, Bool.and_eq_true] at this ⊢
-    exact this.imp id fun h => ⟨h.1, ih h.2⟩
-
-theorem stays_le {t : Plan} {n m i : Nat} (h : n ≤ m) (hs : t.staysOutside m i = true) : t.staysOutside n i = true := by
-  induction h with
-  | refl => exact hs
-  | step _ ih => exact ih (stays_less hs)
 
 theorem on_way {p : Process} {among : List Nat} : ∀ d i, ∀ way ∈ removals.go p among d i, ∀ k ∈ way, k < p.length := by
   intro d
@@ -1269,55 +1049,6 @@ theorem on_way {p : Process} {among : List Nat} : ∀ d i, ∀ way ∈ removals.
       exact (List.mem_cons.mp hk).elim (fun e => e ▸ lj) (ih j rest hr k)
     · rw [List.mem_singleton.mp hw, List.mem_singleton] at hk
       exact hk ▸ lj
-
-/-- What can be on a way from a step in a `For each` is there for the same item. -/
-theorem ways_valid {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {among : List Nat} {a : Nat} :
-    ∀ d i, d ≤ t.length → (∀ l, t.loop i = some l → 1 ≤ a ∧ a ≤ count l.list) → (t.inLoop i = false → t.staysOutside d i = true) →
-      ∀ way ∈ removals.go t.steps among d i, ∀ k ∈ way, ∀ l, t.loop k = some l → 1 ≤ a ∧ a ≤ count l.list := by
-  intro d
-  induction d with
-  | zero => intro i _ _ _ way h; simp [removals.go] at h
-  | succ d ih =>
-    intro i hd hi ho way hw k hk
-    unfold removals.go at hw
-    obtain ⟨j, hj, hw⟩ := List.mem_flatMap.mp hw
-    have hu : usesUp t.steps j i = true := by
-      have := (List.mem_filter.mp hj).2
-      simp only [Bool.and_eq_true] at this
-      exact this.1
-    have up : t.inLoop i = false → t.inLoop j = false ∧ t.staysOutside d j = true := by
-      intro h
-      have lj := (both?_lt hu).1
-      rw [steps_length] at lj
-      have := List.all_eq_true.mp (ho h) j (List.mem_range.mpr lj)
-      simpa [hu] using this
-    have valid : ∀ l, t.loop j = some l → 1 ≤ a ∧ a ≤ count l.list := by
-      intro l hl
-      have inside : t.inLoop i = true := by
-        rw [← Bool.not_eq_false]; intro h
-        have := (up h).1
-        simp [Plan.inLoop, hl] at this
-      obtain ⟨s, s', x, hs, hs', hx, hx'⟩ := usesUp_iff.mp hu
-      obtain ⟨q, hq, rfl⟩ := steps_get.mp hs
-      obtain ⟨r, hr, rfl⟩ := steps_get.mp hs'
-      rw [loop_of hq] at hl
-      have h1 := (wf.keeps hq).replaces (by simp [hl]) x hx
-      rw [(wf.keeps hr).gives (by rw [← loop_of hr]; exact Option.isSome_iff_ne_none.mp inside) x hx'.1, hl, Option.map_some] at h1
-      obtain ⟨l', hl', e⟩ := Option.map_eq_some_iff.mp h1
-      exact e ▸ hi l' ((loop_of hr).trans hl')
-    split at hw
-    · obtain ⟨rest, hr, rfl⟩ := List.mem_map.mp hw
-      rcases List.mem_cons.mp hk with rfl | hk
-      · exact valid
-      · refine ih j (by omega) valid (fun h => ?_) rest hr k hk
-        by_cases inside : t.inLoop i = true
-        · exact stays_le (by omega) (wf.stays hu inside h)
-        · exact (up (by simpa using inside)).2
-    · simp only [List.mem_singleton] at hw
-      subst hw
-      simp only [List.mem_singleton] at hk
-      subst hk
-      exact valid
 
 theorem map_node {ns : List Node} {node : Nat → Node} {T : Node → Bool} (h : ∀ {k : Nat} {n : Node}, ns[k]? = some n → node k = n) :
     ((List.range ns.length).reverse.filter fun k => ns[k]?.any T).map node = ns.reverse.filter T := by
@@ -1350,7 +1081,7 @@ theorem plan_is_right : PlanIsRight := by
     written_length (t := t) (count := count) ▸ at?_lt (holds_of_runs (works_iff.mp cs.works).1)
   have nodeOf : ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → node k = n := by
     intro k n h
-    show ((nodes t count)[k]?).getD (0, 0) = n
+    show ((nodes t count)[k]?).getD (0, []) = n
     rw [h]; rfl
   have hfn : (nodes t count)[f]? = some (node f) := by
     have := List.getElem?_eq_getElem lf
@@ -1461,27 +1192,25 @@ theorem plan_is_right : PlanIsRight := by
           else some { step := i, certain := isDoneForAll t i n.1,
                       goneWith := (removals t.steps (possibleIn t n.1) i).map (·.filter fun k => !isUnsaid t i k n.1),
                       backWith := returns t.steps (possibleIn t n.1) i } : List Reversal)).any fun r =>
-            r.step == m.1 && (views t count m).all (r.holds t (done.map node) failing ·)) =
+            r.step == m.1 && (views (itemsOf t count) m).all (r.holds t (done.map node) failing ·)) =
         expectedAt t count (possibleIn t n.1) done failing m := by
       intro m hm
       have here := List.mem_reverse.mp hm
       obtain ⟨k, hk⟩ := List.getElem?_of_mem here
       obtain ⟨q, nk⟩ := nodeAt hk
-      have inside : ∀ {a}, a ∈ views t count m → ∀ l, t.loop m.1 = some l → 1 ≤ a ∧ a ≤ count l.list := by
-        intro a ha l h
-        rw [views_inside (by simp [Plan.inLoop, h]), List.mem_singleton] at ha
-        exact ha ▸ nk.inside l ((loop_of nk.step).symm.trans h)
-      have sure : ∀ a j, j < t.length → isDoneForAll t j n.1 = true → (∀ l, t.loop j = some l → 1 ≤ a ∧ a ≤ count l.list) →
+      have sure : ∀ {a j}, a ∈ views (itemsOf t count) m → j < t.length → isDoneForAll t j n.1 = true → t.lists j <+: t.lists m.1 →
           doneFrom t count done a j = true := by
-        intro a j hj h hv
+        intro a j ha hj h hl
         obtain ⟨g, hg⟩ := index_of (t := t) (count := count) (n := seenFrom t a j) ⟨hj, by
-          unfold seenFrom Plan.inLoop
-          cases hl : t.loop j with
-          | none => simp
-          | some l => simpa using hv l hl⟩
+          show Fits count (t.lists j) (a.take (t.depth j))
+          have shorter := hl.length_le
+          rw [lists_length, lists_length, ← nk.depth] at shorter
+          have own := (mem_views.mp ha).2
+          rw [take_meets (.inr own) (Nat.le_trans shorter own.length_le) shorter, List.prefix_iff_eq_take.mp hl, lists_length]
+          exact fits_take _ nk.valid.2⟩
         exact doneFrom_iff.mpr ⟨g, done_for_all wf cs hfn h hg, hg⟩
       -- leaving out what is certainly done changes nothing
-      have ways : ∀ {a}, a ∈ views t count m →
+      have ways : ∀ {a}, a ∈ views (itemsOf t count) m →
           ((removals t.steps (possibleIn t n.1) m.1).map (·.filter fun k => !isUnsaid t m.1 k n.1)).any
             (·.all (doneFrom t count done a)) =
           (removals t.steps (possibleIn t n.1) m.1).any (·.all (doneFrom t count done a)) := by
@@ -1493,12 +1222,8 @@ theorem plan_is_right : PlanIsRight := by
         · intro h j hj
           by_cases hb : isUnsaid t m.1 j n.1 = true
           · unfold isUnsaid at hb
-            rw [Bool.and_eq_true, Bool.or_eq_true] at hb
-            refine sure a j (steps_length t ▸ on_way _ _ way hw j hj) hb.1 ?_
-            by_cases hl : t.inLoop m.1 = true
-            · exact ways_valid wf _ _ (by rw [steps_length]; omega) (inside ha) (by simp [hl]) way hw j hj
-            · have := hb.2.resolve_left hl
-              intro l h; simp [Plan.inLoop, h] at this
+            rw [Bool.and_eq_true, List.isPrefixOf_iff_prefix] at hb
+            exact sure ha (steps_length t ▸ on_way _ _ way hw j hj) hb.1 hb.2
           · exact h j ⟨hj, by simpa using hb⟩
         · exact fun h j hj => h j hj.1
       rw [Bool.eq_iff_iff, List.any_eq_true]
@@ -1518,14 +1243,14 @@ theorem plan_is_right : PlanIsRight := by
           have hc := (List.mem_filter.mp (List.mem_reverse.mp hi)).2
           rw [Bool.and_eq_true] at hc
           rw [Bool.and_eq_true, Bool.and_eq_true, Bool.or_eq_true] at h
-          have hD : doneFrom t count done a m.1 = true := h.1.1.elim (fun h => sure a m.1 nk.valid.1 h (inside ha)) id
+          have hD : doneFrom t count done a m.1 = true := h.1.1.elim (fun h => sure ha nk.valid.1 h (List.prefix_refl _)) id
           rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true]
           exact ⟨⟨⟨hD, hc.1⟩, h.1.2⟩, h.2⟩
       · intro h
         have mine := h m.2 (view_self here)
         rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at mine
         obtain ⟨⟨⟨hD, hc⟩, h1⟩, _⟩ := mine
-        have hk' := (done_node wf hk (view_seen nk (view_self here))).mp hD
+        have hk' := (done_node hk (view_seen nk (view_self here))).mp hD
         have hs : ((possibleIn t n.1).filter fun i => at? t.steps i (·.isForGood)).contains m.1 = false := by
           rw [← Bool.not_eq_true]; intro h; exact notStop hk' hk (by simpa using h)
         have he : ((removals t.steps (possibleIn t n.1) m.1).map (·.filter fun k => !isUnsaid t m.1 k n.1)).contains [] = false := by
@@ -1545,14 +1270,13 @@ theorem plan_is_right : PlanIsRight := by
         rw [Bool.and_eq_true, Bool.and_eq_true, Bool.or_eq_true]
         exact ⟨⟨.inr h.1.1.1, h.1.2⟩, h.2⟩
     have line := List.filter_congr line
-    unfold views at line
     rw [line, List.filter_filter, List.filter_filter]
     simp only [Bool.and_comm]
 
 /-! ## No item stays behind -/
 
 /-- When whatever uses up a change gives it back, and so on, it is undone. -/
-theorem comes_back {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {done : List Nat} {fails T : Nat → Bool}
+theorem comes_back {t : Plan} {count : Count} (wf : WfPlan t) {done : List Nat} {fails T : Nat → Bool}
     {sure : Nat → Bool} (never : ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → sure n.1 = true → fails k = false)
     (follows : Follows (writtenOut t count) done fails T) (hn : ∀ k ∈ done, at? (writtenOut t count) k (·.isForGood) = false) :
     ∀ d k n, t.length ≤ d + n.1 → (nodes t count)[k]? = some n → k ∈ done → at? t.steps n.1 (·.changes) = true →
@@ -1581,7 +1305,7 @@ theorem comes_back {t : Plan} {count : Nat → Nat} (wf : WfPlan t) {done : List
       exact at?_iff.mpr ⟨s, hs, wf.steps.changes hs hx⟩
 
 /-- The undo as a whole follows what `Follows` says. -/
-theorem undone_follows {t : Plan} {count : Nat → Nat} {w : World} {ended : List Nat} {f : Nat} {fails : Nat → Bool}
+theorem undone_follows {t : Plan} {count : Count} {w : World} {ended : List Nat} {f : Nat} {fails : Nat → Bool}
     (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
     (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
     {failing : Node → Bool} (same : ∀ {k : Nat} {m : Node}, (nodes t count)[k]? = some m → failing m = fails k)
@@ -1615,7 +1339,7 @@ theorem undone_follows {t : Plan} {count : Nat → Nat} {w : World} {ended : Lis
 /-- What a step used up is there again after the process failed: when undoing it cannot fail, and whatever uses up what it gave
 gives that back, for sure too, and so on. So a specification that keeps to this for all that it was given leaves nothing of it
 missing when it fails, and something else can be tried. -/
-theorem failed_gives_back {t : Plan} {count : Nat → Nat} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
+theorem failed_gives_back {t : Plan} {count : Count} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
     {fails : Nat → Bool} {failing : Node → Bool} {sure : Nat → Bool}
     (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
     (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
@@ -1628,15 +1352,14 @@ theorem failed_gives_back {t : Plan} {count : Nat → Nat} {w : World} {ended : 
   obtain ⟨T, follows, u, he, hu⟩ := undone_follows ht hh hf hi same hn
   exact ⟨u, he, hu hk (comes_back (wfPlan_of ht) never follows hn _ k n (by omega) hk hd hc all) (never hk back)⟩
 
-/-- One change gave a whole list, and only steps in a `For each` used up items of it, in whatever number. Then the change is undone,
+/-- One change gave a whole list, and only steps in a `For each` further in used up items of it, in whatever number. Then the change is undone,
 unless something was done that cannot be, or undoing something fails: so no item stays behind. -/
-theorem no_item_stays_behind {t : Plan} {count : Nat → Nat} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
+theorem no_item_stays_behind {t : Plan} {count : Count} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
     (ht : wellFormedPlan t = true) (whole : t.losesNoItem = true) (hh : History (writtenOut t count) w ended)
     (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
     (hk : (nodes t count)[k]? = some n) (hd : k ∈ succeeded (writtenOut t count) w ended) (hc : at? t.steps n.1 (·.changes) = true)
-    (outside : t.inLoop n.1 = false)
     (only : ∀ g ∈ succeeded (writtenOut t count) w ended, usesUp (writtenOut t count) g k = true →
-      ∃ m, (nodes t count)[g]? = some m ∧ t.inLoop m.1 = true) :
+      ∃ m, (nodes t count)[g]? = some m ∧ t.depth n.1 < t.depth m.1) :
     match ending (writtenOut t count) (succeeded (writtenOut t count) w ended) (fun _ => false) with
     | .undone u => k ∈ u.order
     | .recorded _ => True := by
@@ -1661,7 +1384,7 @@ theorem no_item_stays_behind {t : Plan} {count : Nat → Nat} {w : World} {ended
     have ⟨lm, ln⟩ := both?_lt h1
     rw [steps_length] at lm ln
     have := List.all_eq_true.mp (List.all_eq_true.mp whole n.1 (List.mem_range.mpr ln)) m.1 (List.mem_range.mpr lm)
-    simp only [h1, outside, inside, hc, notGood hg hm, notGood hd hk, Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true] at this
+    simp only [h1, decide_eq_false (Nat.not_le.mpr inside), hc, notGood hg hm, notGood hd hk, Bool.true_and, Bool.not_true, Bool.false_or, Bool.and_eq_true] at this
     refine ⟨(givesBack_out wf hm hk).mpr ⟨this.1, h2⟩, comes_back wf (sure := fun _ => true) (fun _ _ => rfl) follows hn _ g m (by omega) hm hg ?_ this.2, rfl⟩
     obtain ⟨s, _, x, hs, _, hx, _⟩ := usesUp_iff.mp h1
     exact at?_iff.mpr ⟨s, hs, wf.steps.changes hs hx⟩

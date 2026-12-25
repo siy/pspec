@@ -12,11 +12,10 @@ namespace TryEach
 def check (derive : Plan → Nat → Told) (t : Plan) : Gen (Nat × Option String) := do
   let mut checked := 0
   for _ in List.range 6 do
-    let (one, two) := (← below 4, ← below 4)
-    let count := fun l => if l == 0 then one else two
+    let count ← lengths
     let all := nodes t count
     let p := writtenOut t count
-    let node i := all[i]?.getD (0, 0)
+    let node i := all[i]?.getD (0, [])
     let w ← world p
     for ended in ← walk p w [] do
       let done := succeeded p w ended
@@ -27,13 +26,13 @@ def check (derive : Plan → Nat → Told) (t : Plan) : Gen (Nat × Option Strin
             let told := (derive t (node k).1).readEach t count (done.map node) (fun n => fails.any (node · == n))
             let right := (ending p done fails.contains).read.map fun (a, b) => (a.map node, b.map node)
             if told != right then
-              return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {one} and {two} items\n{repr t}\ntold {repr (derive t (node k).1)}\nread {repr told}\nright {repr right}")
+              return (checked, some s!"{repr (node k)} fails after {repr (done.reverse.map node)}, undoing {repr (fails.map node)} fails, {repr all}\n{repr t}\ntold {repr (derive t (node k).1)}\nread {repr told}\nright {repr right}")
   return (checked, none)
 
 def run (derive : Plan → Nat → Told) (first count : Nat) : Nat × Option String := Id.run do
   let mut checked := 0
   for seed in List.range' first count do
-    let ((n, wrong), _) := (do check derive (← plan (2 + seed % 5)) : Gen _).run (mkStdGen seed)
+    let ((n, wrong), _) := (do check derive (← plan (2 + seed % 5) (seed % 2 == 0)) : Gen _).run (mkStdGen seed)
     checked := checked + n
     if let some text := wrong then return (checked, some s!"seed {seed}: {text}")
   return (checked, none)
@@ -54,25 +53,30 @@ def deriveForgettingEmpty (t : Plan) (f : Nat) : Told :=
 /-- Takes what a step of one `For each` used up for used up only by steps of that `For each`. -/
 def deriveApart (t : Plan) (f : Nat) : Told :=
   match deriveEach t f with
-  | .undo parts stops => .undo (parts.map fun r => { r with goneWith := r.goneWith.filter (·.all fun k => t.loop k == t.loop r.step) }) stops
+  | .undo parts stops => .undo (parts.map fun r => { r with goneWith := r.goneWith.filter (·.all fun k => t.loops k == t.loops r.step) }) stops
   | told => told
 
 /-- How many of the plans have what is hard. -/
 def coverage (first count : Nat) : List (String × Nat) := Id.run do
-  let plans := (List.range' first count).map fun seed => ((plan (2 + seed % 5)).run (mkStdGen seed)).1
+  let plans := (List.range' first count).map fun seed => ((plan (2 + seed % 5) (seed % 2 == 0)).run (mkStdGen seed)).1
   let some? (f : Plan → Nat → Nat → Bool) := (plans.filter fun t => (List.range t.length).any fun i => (List.range t.length).any (f t i)).length
   let users t i j := usesUp (Plan.steps t) j i
+  let inLoop (t : Plan) i := 0 < t.depth i
   return [("no plan", (plans.filter (·.isEmpty)).length),
-    ("two loops", some? fun t i j => t.inLoop i && t.inLoop j && t.loop i != t.loop j),
-    ("used up in the same loop", some? fun t i j => users t i j && t.inLoop i && t.loop i == t.loop j),
-    ("used up in the next loop", some? fun t i j => users t i j && t.inLoop i && t.inLoop j && t.loop i != t.loop j),
-    ("used up behind the loop", some? fun t i j => users t i j && t.inLoop i && !t.inLoop j),
-    ("used up one by one", some? fun t i j => users t i j && !t.inLoop i && t.inLoop j && at? t.steps i (·.changes)),
-    ("used up one by one, and then behind the loop", some? fun t i j => users t i j && !t.inLoop i && t.inLoop j && at? t.steps i (·.changes)
-      && (List.range t.length).any fun k => users t j k && !t.inLoop k),
-    ("given back in the next loop", some? fun t i j => both? t.steps j i (fun r s => meet r.restores s.gives) && t.inLoop i && t.inLoop j && t.loop i != t.loop j),
-    ("fallback in a loop", some? fun t i j => tries t.steps i j && t.inLoop i),
-    ("asks for the item", some? fun t i _ => at? t.steps i fun s => !isShared s)]
+    ("two loops", some? fun t i j => inLoop t i && inLoop t j && !t.together i j),
+    ("a loop in a loop", some? fun t i j => t.together i j && t.depth i < t.depth j),
+    ("used up in the same loop", some? fun t i j => users t i j && inLoop t i && t.loops i == t.loops j),
+    ("used up in the next loop", some? fun t i j => users t i j && inLoop t i && inLoop t j && !t.together i j),
+    ("used up behind the loop", some? fun t i j => users t i j && t.depth j < t.depth i),
+    ("used up behind the loop, in another", some? fun t i j => users t i j && t.depth j < t.depth i && inLoop t j),
+    ("used up one by one", some? fun t i j => users t i j && t.depth i < t.depth j && at? t.steps i (·.changes)),
+    ("used up one by one, in a loop in a loop", some? fun t i j => users t i j && inLoop t i && t.depth i < t.depth j && at? t.steps i (·.changes)),
+    ("used up one by one, and then behind the loop", some? fun t i j => users t i j && t.depth i < t.depth j && at? t.steps i (·.changes)
+      && (List.range t.length).any fun k => users t j k && t.depth k < t.depth j),
+    ("given back in the next loop", some? fun t i j => both? t.steps j i (fun r s => meet r.restores s.gives) && inLoop t i && inLoop t j && !t.together i j),
+    ("fallback in a loop", some? fun t i j => tries t.steps i j && inLoop t i),
+    ("asks for the item", some? fun t i _ => at? t.steps i fun s => !isShared s),
+    ("asks for the item further out", some? fun t i _ => at? t.steps i fun s => s.conditions.any fun c => !c.fact.lists.isEmpty && c.fact.lists.length < t.depth i)]
 
 end TryEach
 

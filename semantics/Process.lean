@@ -10,12 +10,13 @@ far: `must follow`.
 
 namespace PS
 
-/-- In a `For each` every item has its own facts. Such a fact names its `list`, and once the steps are written out for each
-item also the `item`, from 1. -/
+/-- In a `For each` every item has its own facts. Such a fact names the list, and all that the list stands in, the outermost first.
+Once the steps are written out for each item, `items` has the item in each of them, from 1. When it has fewer, the fact is all that is left of
+the list as a whole. -/
 structure Fact where
   name : String
-  list : Option Nat := none
-  item : Nat := 0
+  lists : List Nat := []
+  items : List Nat := []
 deriving DecidableEq, Repr
 
 instance : Coe String Fact := ⟨fun name => { name }⟩
