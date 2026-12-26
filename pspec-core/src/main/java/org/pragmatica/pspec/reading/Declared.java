@@ -45,6 +45,18 @@ record Declared(List<String> facts, Map<String, Call> calls) {
                    .replaceFirst("^" + Kinds.REFERENCE + ",.*", Kinds.REFERENCE);
     }
 
+    /// `optional note text` is a field `note` of type `text`.
+    static String fieldType(Node field) {
+        return field.text()
+                    .replaceFirst("^(?:optional\\s+)?\\w+\\s+",
+                                  "");
+    }
+
+    static boolean isOptionalField(Node field) {
+        return field.text()
+                    .matches("(?s)optional\\s.*");
+    }
+
     static String declaredName(Node item) {
         return item.pair()
                    .key();

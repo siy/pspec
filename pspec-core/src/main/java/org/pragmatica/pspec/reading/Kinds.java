@@ -193,7 +193,10 @@ record Kinds(Names names, Map<String, String> named) {
 
     static List<String> fields(String record) {
         return record.startsWith(RECORD_OF)
-               ? items(record.substring(RECORD_OF.length()))
+               ? items(record.substring(RECORD_OF.length())).stream()
+                      .map(field -> field.replaceFirst("^optional (?=\\w+ )",
+                                                       ""))
+                      .toList()
                : List.of();
     }
 

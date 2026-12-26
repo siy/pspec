@@ -82,7 +82,7 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
 | States | one per state, the first is where it begins | `- <State>` |
 | Transitions | one per process, state and result | `- <spec>: <State> to <State>`, then `, after <time>` and `, when <Fact> is <case>` where needed |
-| Facts | one per fact | `value <type>`, `record of <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `reference, <what it is>`, `permission` |
+| Facts | one per fact | `value <type>`, `record of [optional] <field type>, ...`, `list of <Name>`, `choice of <case>, ...` (cases explained as indented items), `reference, <what it is>`, `permission` |
 | Named values | one per name | `- Name: <value>`, or `- Name: <type>, configured` |
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
 | Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
@@ -179,7 +179,20 @@ The same holds for an `optional` input. A step that uses it runs only when it is
 invariant without `when` can also demand it: `must hold: Note is present`. A call that works either way says `can do without:
 Note`, and then it may be missing, whoever gives it.
 
-A field may be called like a key, such as `kind`, `from` or `when`; only `fact` is taken.
+**A record says which of its fields may be missing:** `SentParcel: record of label Label, optional note DriverNote`. The rest
+follows from that:
+
+- Whoever uses such a field asks for it first: `runs when: SentParcel.note is present`, or the call says `can do without:
+  SentParcel.note`. An invariant without `when` can demand it here too. A condition that compares it uses it:
+  `Person.age is present and` stands before `` `Person.age > 17` ``. Unlike for a whole fact, this is refused whenever a step
+  may run without the field, not only when that is certain. A call that takes the whole record needs to ask nothing.
+- An `optional` input becomes only a field that the record marks `optional`. A record that the input puts together field by
+  field gets every other field: [this](corpus/optional-input-into-record.refuse.ps.md) is refused.
+- No total is taken over such a field of a list, and no list is grouped by it, because nothing says what counts for an item
+  without it: [this](corpus/latest-of-some.refuse.ps.md) is refused.
+- A table of examples has no way to leave a field out. Every value of the record is written there.
+
+A field may be called like a key, such as `kind`, `from` or `when`; only `fact` is taken, and `optional` in a record.
 
 A field of the output that may be missing says `optional`: `- note: Note, optional`. That holds for an optional input that is
 passed on, and for a fact that a step gives only under a condition. A field that is always there does not say it. The output
@@ -337,9 +350,13 @@ file has a name of at least two words joined by hyphens; that is how it is told 
 | changes something | when one of its steps does |
 | inverse | `inverse` under its `## Undo`: another specification, or `cannot be undone` |
 
-**Facts are matched by name.** Whoever runs it must have every fact it takes. A fact that goes in or out must be declared the
-same in both, and so must the facts in its type (the words after `reference` may differ); a shared guarantees file is the easy way. All other names are its own:
-two specifications may each have a `SeatHold`, or a step `hold`, and mean different things.
+**Facts are matched by name.** Whoever runs it must have every fact it takes. A fact that goes in or out must be
+declared the same in both, and so must the facts in its type (the words after `reference` may differ); a shared
+guarantees file is the easy way. An output is a record too. Whoever declares it has the same fields, of the same types,
+with the same ones `optional`: [shipping a gift](corpus/ship-gift.ps.md) knows that a parcel may have gone out without a
+note, and [this one](corpus/record-differs-from-output.refuse.ps.md) does not. Whoever does not declare it knows it as
+it is there. A name for a plain value is that value, so `label Label` and `label text` are the same. All other names are
+its own: two specifications may each have a `SeatHold`, or a step `hold`, and mean different things.
 
 **When it fails inside, everything is undone.** Its own changes come first and then the outer ones, exactly as if its steps
 stood in the place of the step that runs it. If that step says `if it fails: try <step>`, only its own changes are undone, and

@@ -42,6 +42,9 @@ output has a note and a card only then.
 ### callDriver
 - does: Drivers.call
 
+## Undo
+- inverse: cannot be undone
+
 ## Facts
 - RequestedAt: value date and time in UTC
 - Address: value text

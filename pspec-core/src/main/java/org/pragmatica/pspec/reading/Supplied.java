@@ -55,17 +55,17 @@ record Supplied(String file,
     private static Set<String> spared(Node leaf) {
         return Declared.canDoWithout(leaf)
                        .stream()
-                       .map(Node::rootOf)
+                       .filter(name -> !name.contains("."))
                        .collect(Collectors.toSet());
     }
 
-    private static Stream<List<Node>> invariants(List<Node> roots) {
+    static Stream<List<Node>> invariants(List<Node> roots) {
         return roots.stream()
                     .flatMap(root -> root.all("Invariants"))
                     .flatMap(section -> Invariants.grouped(section.children()).stream());
     }
 
-    private static Stream<Node.Pair> pairs(List<Node> group) {
+    static Stream<Node.Pair> pairs(List<Node> group) {
         return group.stream()
                     .filter(node -> node.kind()
                                         .equals("InvKey"))
@@ -78,7 +78,7 @@ record Supplied(String file,
     }
 
     /// The input that may be missing: what is optional, and not demanded by an invariant that always holds.
-    private static Set<String> absent(Draft draft, List<Node> roots) {
+    static Set<String> absent(Draft draft, List<Node> roots) {
         var absent = new HashSet<>(draft.known().optional());
 
         invariants(roots).filter(group -> pairs(group).noneMatch(pair -> pair.key()
@@ -168,7 +168,8 @@ record Supplied(String file,
 
     private Stream<Map.Entry<String, Refusal>> missingInField(Draft.Named use, List<Step> steps) {
         return use.optional()
-               ? isAlwaysThere(use.name(), steps)
+               ? isAlwaysThere(use.name(), steps) && names.mayMiss(use.path())
+                                                          .isEmpty()
                  ? Stream.of(entry(use.name(),
                                    use.line(),
                                    "the output says that " + use.name()

@@ -33,7 +33,7 @@ Failures     <- SecFailures Para* (Item0 Name (Colon KwCarries Text)? Para*)+
 Facts        <- SecFacts Para* (FactDecl Para* CaseItem*)+
 FactDecl     <- Item0 Name Colon FactType
 FactType     <- KwValue Text / KwRecord KwOf FieldSpec (Comma NL1? FieldSpec)* / KwReference Comma Text / KwPermission / KwList KwOf Name / KwChoice KwOf ChoiceCase (Comma ChoiceCase)*
-FieldSpec    <- Name (!Comma !LineStart InlineTok)+
+FieldSpec    <- KwOptional? Name (!Comma !LineStart InlineTok)+
 ChoiceCase   <- (!Comma InlineTok)+
 CaseItem     <- Item1 (!Colon InlineTok)+ Colon Text Para*
 NamedValues  <- SecNamedValues Para* (Item0 Name Colon Text Para*)+
@@ -89,7 +89,7 @@ OnInvalidKey <- (KFailsWith Name / KProblemsReported Text) Para*
 OutputFact   <- (KFact Name) Para*
 RuleKey      <- (KKind Text / KGives Name / KChosenBy Path / KDriver Name / KFrom Text) Para*
 ContractKey  <- (KReconciliation Path / KReliesOn NameList) Para*
-LeafKey      <- (KTakes PathList / KCanDoWithout NameList / KGives Name / KCanFailWith (KwNone / NameList)
+LeafKey      <- (KTakes PathList / KCanDoWithout PathList / KGives Name / KCanFailWith (KwNone / NameList)
               / KEffect (KwNone / KwChanges Text) / KInverse Inverse / KReplaces NameList / KRestores NameList
               / KAtMostOncePer PathList / KDriver Name) Para*
 TransactionOf <- (KOf PathList) Para*

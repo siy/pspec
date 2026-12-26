@@ -33,7 +33,7 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `onInvalidInput` | `failsWith`, `problemsReported` |
 | `output` | `fact`; `fields`, each `from` a fact or a field of one, and `optional` when it may be missing |
 | `failures` | `name`, `carries` |
-| `facts` | `name`; `is`: `value` (`type`), `record` (`fields`), `list` (`of`), `choice` (`cases`), `reference` (`meaning`), `permission` |
+| `facts` | `name`; `is`: `value` (`type`), `record` (`fields`, each with `optional` when it may be missing), `list` (`of`), `choice` (`cases`), `reference` (`meaning`), `permission` |
 | `namedValues` | `value`; or `type` with `value`, `smallestAmount` or `configured` |
 | `rules` | `kind`, `gives`, `chosenBy`, `formulas`, `versions`, `examples` |
 | `contract` | `reconciliation`, `reliesOn` |
@@ -81,7 +81,7 @@ to right: `a - b - c` is `(a - b) - c`.
 | `position of` | the item of a repetition; the first is 1 |
 | `where` | a list; its items whose `field` is over `over` |
 | `is`, `is not` | a fact, and the `cases` one of which it is |
-| `is present`, `is missing` | a fact |
+| `is present`, `is missing` | a fact, or a field of one |
 
 `when` and `mustHold` are lists of tests, and all of them must hold. `for` is `{"the": "process"}`,
 `{"each": …, "of": …}`, or `{"groupsOf": …, "by": […]}`, with `inPlace` when only what is in place counts.

@@ -40,37 +40,11 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
                          .gives();
         }
 
-        private List<Fields> outputs() {
-            return fields(inside("output"), "fields");
-        }
-
         private Fields inside(String key) {
             return content.get(key)
                           .filter(Fields.class::isInstance)
                           .map(Fields.class::cast)
                           .or(Fields.NONE);
-        }
-
-        /// The parts of what it gives, as a type of its own when the output puts them together.
-        private Option<Node.Pair> built() {
-            return gives().filter(_ -> !outputs().isEmpty())
-                        .map(fact -> new Node.Pair(fact,
-                                                   outputs().stream()
-                                                          .map(field -> field.text("name")
-                                                                             .or("")
-                                                                       + " " + field.text("from")
-                                                                                    .or(""))
-                                                          .collect(Collectors.joining(", ", Kinds.RECORD_OF, ""))));
-        }
-
-        private boolean mayMiss(String path) {
-            var names = path.split("\\.");
-
-            return names.length > 1
-                   && outputs().stream()
-                             .anyMatch(field -> field.text("name")
-                                                     .equals(Option.some(names[1])) && field.get("optional")
-                                                                                            .equals(Option.some(Flag.flag(true))));
         }
 
         /// What somebody must give it. When it starts, its trigger is there by itself.
@@ -157,21 +131,17 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
 
     /// A name that goes in or out is the same in all of them, or it is refused.
     private static Kinds kinds(Kinds own, List<Part> parts) {
-        var types = new HashMap<>(own.names().types());
+        var facts = parts.stream()
+                         .flatMap(part -> Stream.concat(part.opened()
+                                                            .types()
+                                                            .entrySet()
+                                                            .stream()
+                                                            .map(type -> new Node.Pair(type.getKey(),
+                                                                                       type.getValue())),
+                                                        part.opened().output().stream()))
+                         .toList();
 
-        parts.stream()
-             .flatMap(part -> Stream.concat(part.opened()
-                                                .types()
-                                                .entrySet()
-                                                .stream()
-                                                .map(type -> new Node.Pair(type.getKey(),
-                                                                           type.getValue())),
-                                            part.built().stream()))
-             .map(Names::typesOf)
-             .forEach(types::putAll);
-
-        return Kinds.kinds(new Names(own.names().named(),
-                                     Map.copyOf(types)),
+        return Kinds.kinds(own.names().with(facts),
                            own.named());
     }
 
@@ -323,7 +293,27 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
                                                                                       .types()
                                                                                       .get(fact)
                                                                   + "`")))
+                     .map(refusals -> Stream.concat(refusals,
+                                                    Stream.concat(builtOtherwise(move, other),
+                                                                  builtOtherwise(other, move))))
                      .or(Stream.empty());
+    }
+
+    /// What `builder` puts together in its output, and `user` declares.
+    private Stream<Refusal> builtOtherwise(Move builder, Move user) {
+        return part(builder).flatMap(part -> part.opened()
+                                                 .output())
+                   .stream()
+                   .flatMap(output -> part(user).stream()
+                                          .flatMap(part -> Agreement.differences(part.opened().types(),
+                                                                                 output,
+                                                                                 "in " + user.name(),
+                                                                                 "in " + builder.name())
+                                                                    .stream())
+                                          .map(difference -> refusal(Fault.DECLARED_OTHERWISE,
+                                                                     user.node(),
+                                                                     output.key()
+                                                                    + " is not the same everywhere: " + difference)));
     }
 
     // ---- results
@@ -358,7 +348,7 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
                                                   .stream()
                                                   .map(Ask::ask)
                                                   .toList()).toList();
-        var results = Results.results(asks, path -> answers(path, part));
+        var results = Results.results(asks, this::answers);
         var first = moves.getFirst();
 
         return results.neverMet()
@@ -407,12 +397,13 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
         }
 
         return kinds.of(ask.path())
-                    .isEmpty() && !kinds.isMissing(ask.path()) && !part.mayMiss(ask.path())
+                    .isEmpty() && !kinds.isMissing(ask.path()) && !kinds.names()
+                                                                        .isOptional(ask.path())
                ? Stream.of(refusal(Fault.UNCLEAR_RESULT, move.node(), "what " + ask.path() + " can be is not known"))
                : Stream.empty();
     }
 
-    private List<String> answers(String path, Part part) {
+    private List<String> answers(String path) {
         var type = kinds.of(path).or("");
         var there = type.startsWith(Kinds.CHOICE_OF)
                     ? Kinds.items(type.substring(Kinds.CHOICE_OF.length()))
@@ -420,7 +411,8 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
                       ? List.of("yes", "no")
                       : List.of(Results.PRESENT);
 
-        return part.mayMiss(path)
+        return kinds.names()
+                    .isOptional(path)
                ? Stream.concat(there.stream(),
                                Stream.of(Results.MISSING))
                        .toList()
@@ -461,7 +453,18 @@ record Machine(String file, List<Node> states, List<Move> moves, Map<String, Res
                                               after,
                                               "`" + after.text() + "`: the zone is " + type));
 
-        return Stream.of(typed.faults()
+        return Stream.of(after.children("Path")
+                              .stream()
+                              .flatMap(path -> kinds.names()
+                                                    .mayMiss(path.text())
+                                                    .stream())
+                              .limit(1)
+                              .map(part -> refusal(Fault.CANNOT_START,
+                                                   after,
+                                                   "`" + after.text()
+                                                  + "`: " + part.path()
+                                                  + " may be missing, and then this never happens")),
+                         typed.faults()
                               .stream()
                               .map(fault -> refusal(Fault.WRONG_OPERATION,
                                                     after,
