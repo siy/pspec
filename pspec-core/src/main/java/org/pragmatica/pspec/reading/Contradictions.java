@@ -92,6 +92,8 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
         return Stream.of(idle(call),
                          notTaken(call),
                          spared(call,
+                                Keys.keys(leaf.children(),
+                                          "LeafKey").list("takes").toList(),
                                 Declared.canDoWithout(leaf)),
                          inverse(call))
                      .flatMap(faults -> faults)
@@ -131,9 +133,9 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                    .map(fact -> "replaces " + fact + ", which it does not take");
     }
 
-    private static Stream<String> spared(Call call, List<String> spared) {
+    private static Stream<String> spared(Call call, List<String> takes, List<String> spared) {
         return spared.stream()
-                     .flatMap(fact -> Stream.concat(said(!call.takes().contains(fact),
+                     .flatMap(fact -> Stream.concat(said(!call.takes().contains(fact) && !takes.contains(fact),
                                                          "can do without " + fact + ", which it does not take"),
                                                     said(call.replaces().contains(fact),
                                                          "replaces " + fact + ", and can do without it")));

@@ -220,7 +220,9 @@ record Sections(Fields model) {
             case "value" -> Stream.of(start + " " + type(fields(fact, "type")));
             case "list" -> Stream.of(start + " of " + text(fact, "of"));
             case "record" -> wrapped(start + " of ",
-                                     items(fact, "fields").map(field -> text(field, "name")
+                                     items(fact, "fields").map(field -> (isSaid(field, "optional")
+                                                                         ? "optional "
+                                                                         : "") + text(field, "name")
                                                                        + " " + type(fields(field, "type"))).toList());
             case "choice" -> Stream.concat(Stream.of(start + " of " + items(fact, "cases").map(one -> text(one, "name")).collect(Collectors.joining(", "))),
                                            items(fact, "cases").filter(one -> isSaid(one, "meaning")).map(one -> "  - " + text(one,

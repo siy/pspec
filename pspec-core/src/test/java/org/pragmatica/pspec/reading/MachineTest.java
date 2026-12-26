@@ -128,6 +128,19 @@ class MachineTest {
             .contains("20: PS141 return-book from lent: nothing says where it leads when `Returned.fine is present and Returned.condition is good`");
     }
 
+    /// A time that may be missing would never come.
+    @Test
+    void read_refuses_aTimeThatTheRecordMayLeaveOut() throws IOException {
+        var reminder = Files.readString(FILE.resolveSibling("send-reminder.ps.md")).replace("dueOn date", "optional dueOn date");
+        var lend = Files.readString(FILE.resolveSibling("lend-book.ps.md")).replace("dueOn date", "optional dueOn date");
+
+        var back = Files.readString(FILE.resolveSibling("return-book.ps.md")).replace("dueOn date", "optional dueOn date") + "\n## Invariants\n\n### DayIsKnown\n- must hold: Loan.dueOn is present\n";
+
+        assertThat(messages(Files.readString(FILE), Map.of("send-reminder.ps.md", reminder, "lend-book.ps.md", lend, "return-book.ps.md", back)))
+            .contains("19: PS142 `after Loan.dueOn in LibraryZone`: Loan.dueOn may be missing, and then this never happens");
+        assertThat(messages(Files.readString(FILE), Map.of("send-reminder.ps.md", reminder))).contains("PS118 Loan is not the same");
+    }
+
     @Test
     void read_refuses_aDraftOfStatesOnlyByItsOpenQuestions() throws IOException {
         var draft = LANGUAGE.read("x.ps.md", Files.readString(FILE).replace("state: final", "state: draft"), _ -> Option.none()).unwrap();

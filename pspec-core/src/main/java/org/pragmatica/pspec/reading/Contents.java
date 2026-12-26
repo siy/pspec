@@ -315,7 +315,9 @@ record Contents(Node root, Names names, Expressions expressions) {
         return Fields.one("name",
                           node.name())
                      .with("type",
-                           names.type(node.text().substring(node.name().length()).strip()));
+                           names.type(Declared.fieldType(node)))
+                     .withFlag("optional",
+                               Declared.isOptionalField(node));
     }
 
     private static Fields choiceCase(String name, List<Node.Pair> meanings) {

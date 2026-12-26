@@ -547,6 +547,16 @@ record Resolver(String file,
                                                        .get(fact)
                                  + "`"))
              .forEach(refusals::add);
+        other.output()
+             .stream()
+             .flatMap(output -> Agreement.differences(types, output, "here", "there")
+                                         .stream()
+                                         .map(difference -> refusal(Fault.DECLARED_OTHERWISE,
+                                                                    one.line(),
+                                                                    runs
+                                                                   + ", and " + output.key()
+                                                                   + " is not the same there: " + difference)))
+             .forEach(refusals::add);
 
         return refusals.stream();
     }

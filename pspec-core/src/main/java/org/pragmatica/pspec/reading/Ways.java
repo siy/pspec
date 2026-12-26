@@ -66,13 +66,45 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
                                                      entry -> answers(entry.getKey(),
                                                                       entry.getValue())));
 
+        return isTooMany(answers)
+               ? Option.none()
+               : missing(fact, user, answers, all(answers));
+    }
+
+    /// Whether `user` may run on some way without `part`, which a record may leave out. That a step asks for it, or runs only
+    /// after one that asked, is enough. With too many ways to look at, only what the step itself asks counts.
+    boolean mayLack(String part, Option<Step> user) {
+        var asked = new HashMap<Question, Set<String>>();
+
+        user.onPresent(step -> askWhen(step, asked, new HashSet<>()));
+        askGivers(part, asked, new HashSet<>());
+        var answers = asked.entrySet()
+                           .stream()
+                           .collect(Collectors.toMap(Map.Entry::getKey,
+                                                     entry -> answers(entry.getKey(),
+                                                                      entry.getValue())));
+
+        return isTooMany(answers)
+               ? user.filter(step -> tests(step).anyMatch(test -> isThere(test, part)))
+                     .isEmpty()
+               : all(answers).stream()
+                    .anyMatch(way -> user.filter(step -> !runs(step,
+                                                               way,
+                                                               Set.of()))
+                                         .isEmpty() && !"present".equals(way.get(Question.question(Kind.THERE, part))));
+    }
+
+    private static boolean isThere(Test test, String part) {
+        return test.question()
+                   .equals(Question.question(Kind.THERE, part)) && !test.holds("missing");
+    }
+
+    private static boolean isTooMany(Map<Question, List<String>> answers) {
         return answers.values()
                       .stream()
                       .mapToLong(List::size)
                       .reduce(1,
-                              (all, more) -> Math.min(MOST + 1L, all * more)) > MOST
-               ? Option.none()
-               : missing(fact, user, answers, all(answers));
+                              (all, more) -> Math.min(MOST + 1L, all * more)) > MOST;
     }
 
     private Option<String> missing(String fact,
@@ -121,6 +153,13 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
     }
 
     private void askGivers(String fact, Map<Question, Set<String>> asked, Set<String> seen) {
+        if (isPart(fact)) {
+            asked.put(Question.question(Kind.THERE, fact), Set.of());
+            askGivers(Node.rootOf(fact), asked, seen);
+
+            return;
+        }
+
         if (optional.contains(fact)) {
             asked.put(Question.question(Kind.THERE, fact), Set.of());
         }
@@ -130,9 +169,7 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
 
     private void ask(Test test, Map<Question, Set<String>> asked, Set<String> seen) {
         if (isWorkedOut(test.question())) {
-            askGivers(Node.rootOf(test.question().about()),
-                      asked,
-                      seen);
+            askGivers(asked(test.question()), asked, seen);
         } else {
             asked.merge(test.question(),
                         Set.copyOf(test.answers()),
@@ -147,8 +184,19 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
     }
 
     private boolean isWorkedOut(Question question) {
-        return question.kind() == Kind.THERE && givers(Node.rootOf(question.about())).findAny()
-                                                      .isPresent();
+        return question.kind() == Kind.THERE && (isPart(question.about()) || givers(Node.rootOf(question.about())).findAny()
+                                                                                   .isPresent());
+    }
+
+    /// A part of a record that may be missing although the record is there.
+    private boolean isPart(String path) {
+        return path.contains(".") && names.isOptional(path);
+    }
+
+    private String asked(Question question) {
+        return isPart(question.about())
+               ? question.about()
+               : Node.rootOf(question.about());
     }
 
     /// The answers that are asked for, and one that stands for all the others there are.
@@ -221,14 +269,20 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
             return way.get(question);
         }
 
-        return isGiven(Node.rootOf(question.about()),
-                       way,
-                       open)
+        return isGiven(asked(question), way, open)
                ? "present"
                : "missing";
     }
 
     private boolean isGiven(String fact, Map<Question, String> way, Set<String> open) {
+        if (isPart(fact)) {
+            var record = Node.rootOf(fact);
+
+            return "present".equals(way.get(Question.question(Kind.THERE, fact)))
+                   && (isGiven(record, way, open) || !optional.contains(record) && givers(record).findAny()
+                                                                                         .isEmpty());
+        }
+
         return "present".equals(way.get(Question.question(Kind.THERE, fact))) || givers(fact).anyMatch(step -> runs(step,
                                                                                                                     way,
                                                                                                                     open) && !fails(step,

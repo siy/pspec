@@ -39,6 +39,26 @@ Send a parcel
 
 [The specification](corpus/send-parcel.ps.md)
 
+### Ship a gift
+
+Runs the specification above, and tells the person who gets the parcel about the note, if one went out.
+
+```
+Ship a gift
+├─ check the input: address, note                    ✗ InvalidInput
+├─ send  (cannot be undone; see send-parcel)
+│  ├─ check the input: address, note                 ✗ InvalidInput
+│  ├─ at the same time:
+│  │  ├─ print label ─────────────────────────────┐  ✗ PrinterBroken
+│  │  └─ print card  (if driver note is present) ─┤  ✗ PrinterBroken
+│  │                                              └─ gives label, note card
+│  └─ call driver  (cannot be undone)                ✗ NoDriver
+├─ tell about note  (if sent parcel note is present)
+└─ result: shipped gift
+```
+
+[The specification](corpus/ship-gift.ps.md)
+
 ### Rent a bike
 
 A price from a table, a deposit that is held first, and a step that cannot be undone.

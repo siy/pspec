@@ -252,11 +252,11 @@ public record Language(Vocabulary vocabulary) {
                                       content,
                                       Typing.typing(file, root, sharedRoot).kinds(),
                                       name -> part(name, sibling, open));
-        var kinds = machine.kinds();
         var others = Others.others(draft,
                                    draft.declared().callsWith(shared),
                                    name -> open(name, sibling, open),
                                    name -> outline(name, sibling));
+        var kinds = withOutputs(machine.kinds(), others);
         var onNames = machine.isThere()
                       ? machine.refusals()
                       : FactRules.factRules(file, root, draft, shared, others).refusals();
@@ -304,6 +304,13 @@ public record Language(Vocabulary vocabulary) {
                                                                     kinds.names(),
                                                                     others)
                                                           .refusals(resolved.process()),
+                                                  LeftOut.leftOut(file,
+                                                                  Stream.concat(sharedRoot.stream(),
+                                                                                Stream.of(root))
+                                                                        .toList(),
+                                                                  draft,
+                                                                  kinds.names())
+                                                         .refusals(resolved.process()),
                                                   resolved.process()
                                                           .map(process -> MayBeEmpty.mayBeEmpty(file,
                                                                                                 root,
@@ -333,6 +340,22 @@ public record Language(Vocabulary vocabulary) {
                                                 draft,
                                                 types,
                                                 others));
+    }
+
+    /// What a specification that is run gives can be used without being declared again.
+    private static Kinds withOutputs(Kinds kinds, Others others) {
+        return Kinds.kinds(kinds.names()
+                                .with(others.opened()
+                                            .values()
+                                            .stream()
+                                            .flatMap(Result::stream)
+                                            .flatMap(opened -> opened.given()
+                                                                     .stream())
+                                            .filter(fact -> !kinds.names()
+                                                                  .types()
+                                                                  .containsKey(fact.key()))
+                                            .toList()),
+                           kinds.named());
     }
 
     /// Whether something can be left for a person is known when the order is right.

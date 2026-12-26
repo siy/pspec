@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
@@ -67,24 +68,31 @@ final class Drafting {
                                .map(Node::text)
                                .collect(Collectors.toSet()),
                            root.all("FieldDecl")
-                               .filter(field -> OPTIONAL.matcher(field.text()).find())
+                               .filter(Drafting::isOptional)
                                .filter(field -> !isPart(field))
                                .map(Drafting::becomes)
                                .collect(Collectors.toSet()));
     }
 
     static Draft.Result result(Node root) {
-        var uses = root.all("Output")
-                       .flatMap(output -> output.children("Path")
-                                                .stream()
-                                                .map(path -> Named.named(Node.rootOf(path.text()),
-                                                                         mayMiss(output, path),
-                                                                         path.line())))
-                       .toList();
+        var uses = root.all("Output").flatMap(Drafting::shown).toList();
 
         return Draft.Result.result(Option.from(values(root, "OutputFact", "fact").findFirst()),
                                    uses,
                                    root.first("OutputFact").map(Node::line).or(1));
+    }
+
+    private static Stream<Named> shown(Node output) {
+        var fields = output.children("FieldName");
+        var paths = output.children("Path");
+
+        return IntStream.range(0,
+                               paths.size())
+                        .mapToObj(i -> Named.named(fields.get(i).named(),
+                                                   paths.get(i).text(),
+                                                   mayMiss(output,
+                                                           paths.get(i)),
+                                                   paths.get(i).line()));
     }
 
     static boolean mayMiss(Node output, Node path) {
@@ -193,6 +201,10 @@ final class Drafting {
                    .stream()
                    .map(Declared::declaredName)
                    .toList();
+    }
+
+    static boolean isOptional(Node field) {
+        return OPTIONAL.matcher(field.text()).find();
     }
 
     /// Whether the field becomes a part of a record: then the record is there without it.

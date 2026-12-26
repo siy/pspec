@@ -56,9 +56,7 @@ record Typing(String file, Node root, Kinds kinds) {
                                              .startsWith(VALUE))
                          .flatMap(type -> type(type,
                                                type.text().substring(VALUE.length())));
-        var fields = root.all("FieldSpec")
-                         .flatMap(field -> type(field,
-                                                field.text().substring(field.name().length()).strip()));
+        var fields = root.all("FieldSpec").flatMap(field -> type(field, Declared.fieldType(field)));
         var inputs = root.all("FieldDecl").flatMap(this::input);
 
         return Stream.of(values, fields, inputs).flatMap(refusals -> refusals);

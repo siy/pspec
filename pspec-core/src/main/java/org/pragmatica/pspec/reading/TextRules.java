@@ -103,6 +103,8 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
 
         Stream.of(match.group(3).split(","))
               .map(field -> field.strip()
+                                 .replaceFirst("^optional\\s+(?=\\w+\\s)",
+                                               "")
                                  .split(" ", 2))
               .filter(field -> field.length == 2)
               .forEach(field -> types.put(match.group(1) + "." + field[0],

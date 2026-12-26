@@ -32,10 +32,14 @@ record Draft(String title,
         }
     }
 
-    /// A fact that the output uses. `optional` says that it may be missing there.
-    record Named(String name, boolean optional, int line) {
-        static Named named(String name, boolean optional, int line) {
-            return new Named(name, optional, line);
+    /// A field of the output, and the fact or the part of one that it shows. `optional` says that it may be missing there.
+    record Named(String field, String path, boolean optional, int line) {
+        static Named named(String field, String path, boolean optional, int line) {
+            return new Named(field, path, optional, line);
+        }
+
+        String name() {
+            return Node.rootOf(path);
         }
     }
 

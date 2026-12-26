@@ -21,9 +21,14 @@ import org.pragmatica.pspec.process.Process;
 
 
 /// Another specification that a step runs. `call` is what it looks like from outside: it takes the facts it is given,
-/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares. It can do
-/// without what is `optional`.
-record Opened(Call call, Process process, boolean draft, Map<String, String> types, Set<String> optional) {
+/// gives its output, fails as its Failures say, and is undone as its Undo says. `types` has what it declares, and `output` the
+/// record that its Output puts together, if it does. It can do without what is `optional`.
+record Opened(Call call,
+              Process process,
+              boolean draft,
+              Map<String, String> types,
+              Option<Node.Pair> output,
+              Set<String> optional) {
     private static final Pattern FACT = Pattern.compile("\\b[A-Z]\\w*");
 
     static Opened opened(String name, Draft draft, Process process, boolean isDraft, Map<String, String> types) {
@@ -44,7 +49,15 @@ record Opened(Call call, Process process, boolean draft, Map<String, String> typ
                           process,
                           isDraft,
                           types,
+                          Agreement.output(types, draft.result()),
                           draft.known().optional());
+    }
+
+    /// What it gives, as somebody has to know it who declares nothing about it.
+    Option<Node.Pair> given() {
+        return output.orElse(() -> call.gives()
+                                       .flatMap(fact -> Option.option(types.get(fact)).map(type -> new Node.Pair(fact,
+                                                                                                                 type))));
     }
 
     static Stream<Step> withItems(Order order) {
@@ -131,6 +144,10 @@ record Opened(Call call, Process process, boolean draft, Map<String, String> typ
         var seen = new HashMap<String, Boolean>();
 
         call.gives().onPresent(open::add);
+        output.onPresent(record -> FACT.matcher(record.value())
+                                       .results()
+                                       .map(MatchResult::group)
+                                       .forEach(open::add));
         while (!open.isEmpty()) {
             var name = open.iterator().next();
             var here = Option.option(types.get(name));
