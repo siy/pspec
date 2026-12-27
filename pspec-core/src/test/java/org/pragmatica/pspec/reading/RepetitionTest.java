@@ -355,7 +355,6 @@ class RepetitionTest {
         var text = Files.readString(CORPUS.resolve("invite-guests.ps.md")).replaceAll(", collected as \\w+", "").replace("- rooms: Rooms\n", "").replace("- needs: Rooms\n", "").replace("- fact: Badges\n", "- fact: Guests\n");
 
         assertThat(check(text)).isEmpty();
-        assertThat(check(text.replace("- inverse: shred\n", "- inverse: cannot be undone\n"))).contains("PS137 step printBadge cannot be undone, and may be done before it is known whether step reserveRoom fails; collect what is given for each item there (`, collected as <Name>`), and let this one wait with `- needs: <Name>`");
     }
 
     @Test

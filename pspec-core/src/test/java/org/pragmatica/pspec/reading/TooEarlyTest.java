@@ -1,5 +1,6 @@
 package org.pragmatica.pspec.reading;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.pragmatica.lang.Cause;
@@ -64,6 +65,19 @@ class TooEarlyTest {
         } else {
             assertThat(said).containsOnlyOnce("PS137").contains(message);
         }
+    }
+
+    /// Then there is nothing to wait for yet.
+    @Test
+    void read_saysWhatToCollect_whenAForEachCollectsNothing() {
+        var advice = "collect what is given for each item there (`, collected as <Name>`), and ";
+
+        assertThat(messages(collectingNothing("hold / next / send"))).contains("step hold fails; " + advice + "let this one wait with `- needs: <Name>`");
+        assertThat(messages(collectingNothing("hold / send [Hold]"))).contains("step hold fails for another item; " + advice + "do this one in a `For each` of its own that needs `<Name>`");
+    }
+
+    private static String collectingNothing(String steps) {
+        return eachFile(steps).replaceAll(", collected as \\w+", "");
     }
 
     private static String messages(String text) {
