@@ -126,6 +126,13 @@ class CommandTest {
     @Test
     void run_saysItsVersion() {
         assertThat(COMMAND.run(List.of("version")).out()).matches("pspec \\d+\\.\\d+\\.\\d+(-SNAPSHOT)?\n");
+        assertThat(COMMAND.run(List.of("--version"))).isEqualTo(COMMAND.run(List.of("version")));
+    }
+
+    @Test
+    void run_explainsItself_whenAsked() {
+        assertThat(COMMAND.run(List.of("--help"))).isEqualTo(Command.Outcome.outcome(0, Command.USAGE, ""));
+        assertThat(COMMAND.run(List.of())).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
     }
 
     @Test
