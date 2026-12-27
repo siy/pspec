@@ -3,31 +3,55 @@
 A Process Specification (PS) says what a business process does, completely enough that nobody has to guess. It is a
 Markdown file that people read as a document and tools read as data. `pspec` checks such files and draws the process.
 
-**Status: early work, version 0.1.0 in progress.** The language is described and has examples. The tool checks a
-specification and draws its tree, turns it into JSON and back, and compares two of them. There is no release yet.
+This is a part of [lend a book](language/corpus/lend-book.ps.md): the steps, and what one of the calls says of itself.
 
-    pspec check buy-ticket.ps.md        says whether the file is valid, or every reason why it is not
+```markdown
+### holdCopy
+- does: Shelf.hold
+
+### takeDeposit
+- does: Payments.take
+- needs: CopyHold
+
+### Adapter Payments
+#### take
+- takes: MemberId
+- gives: Deposit
+- can fail with: DepositDeclined
+- effect: changes who has the deposit
+- inverse: return
+```
+
+And this is what the tool draws from the whole file. ✗ marks what can fail, and with what:
+
+    Lend a book
+    ├─ check the input: member, title  ✗ InvalidInput
+    ├─ hold copy                       ✗ NoCopyLeft
+    ├─ take deposit                    ✗ DepositDeclined
+    │  └─ when it fails, undo hold copy
+    ├─ record loan  (cannot be undone)
+    └─ result: loan
+
+Nobody wrote what is undone, or a list of steps in order. Both follow from what each step needs, takes, gives and changes.
+
+**Status: early.** The language is described and has examples, and the tool does all that is shown here. Both may still change
+in ways that break your files.
+
+    pspec check buy-ticket.ps.md        says whether the file is valid, and if not, what is wrong and what to write
     pspec tree buy-ticket.ps.md         draws the process
     pspec model buy-ticket.ps.md        writes everything the file says as JSON, for other tools
     pspec write buy-ticket.json         turns such JSON into a specification again
     pspec diff old.ps.md new.ps.md      says where two files mean something else, whatever their wording
     pspec prove buy-ticket.ps.md        says whether the invariants follow from the rules; needs the solver Z3
 
-A piece of the tree of [buy a ticket](language/corpus/buy-ticket.ps.md). Nobody wrote the order or the undo; both follow
-from what each step takes, gives and changes:
-
-    ├─ reserve seat                                            ✗ SeatUnavailable, SeatOutsideVenue
-    │  └─ only if: event not started                           ✗ EventAlreadyStarted
-    ├─ authorize payment                                       ✗ PaymentDeclined, PaymentProviderUnavailable
-    │  └─ when it fails, undo reserve seat
-
 An order that nobody thought of is refused where it does harm. Here somebody took one line out of
-[rent a bike](language/corpus/rent-bike.ps.md), the one that says that unlocking the bike needs the deposit hold:
+[rent a bike](language/corpus/rent-bike.ps.md), the one that says that unlocking the bike needs the deposit to be held first. `PS137` is the
+number of the rule:
 
     rent-bike.ps.md:51: PS137 step unlockBike cannot be undone, and may be done before it is known whether step
         holdDeposit fails; let it wait with `- needs: DepositHold`
 
-`pspec diff` shows what follows from a change. Without `- needs: CopyHold` in [lend a book](language/corpus/lend-book.ps.md)
+`pspec diff` shows what a change to a file means, also what follows from it (`derived`). Without `- needs: CopyHold` in [lend a book](language/corpus/lend-book.ps.md)
 the deposit no longer waits for the copy:
 
     steps / takeDeposit / needs
@@ -79,9 +103,10 @@ forgotten by its reader, and then time starts the next process:
     │     ├─ returned condition is good  → available
     │     └─ returned condition is bad  → damaged
 
-Leave out what happens to a damaged copy, and `pspec check` refuses the file.
+Leave out the line for a copy that comes back damaged, and `pspec check` refuses the file.
 
-`pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
+A specification can also say what must always hold, for example that the tax is left to
+the buyer only when the buyer is abroad. `pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
 [issue an invoice](language/corpus/issue-invoice.ps.md) no longer asks whether the buyer is abroad:
 
     ReverseChargeOnlyAbroad: can break
@@ -95,7 +120,7 @@ Leave out what happens to a damaged copy, and `pspec check` refuses the file.
 
 ## Install
 
-Once there is a release, this installs one file into `~/.local/bin`, for Linux and macOS. It needs no Java:
+This installs one file into `~/.local/bin`, for Linux and macOS. It needs no Java:
 
     curl -fsSL https://raw.githubusercontent.com/siy/pspec/main/install.sh | sh
 

@@ -61,7 +61,8 @@ record Command(Language language, Solver solver) {
             case "model 1" -> model(files.getFirst());
             case "write 1" -> write(files.getFirst());
             case "prove 1" -> prove(files.getFirst());
-            case "version 0" -> Outcome.outcome(0, "pspec " + version() + "\n", "");
+            case "help 0", "--help 0", "-h 0" -> Outcome.outcome(0, USAGE, "");
+            case "version 0", "--version 0" -> Outcome.outcome(0, "pspec " + version() + "\n", "");
             case "diff 2" -> diff(files.getFirst(), files.getLast());
             default -> Outcome.outcome(2, "", USAGE);
         };

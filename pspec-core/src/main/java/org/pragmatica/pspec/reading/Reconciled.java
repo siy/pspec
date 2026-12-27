@@ -83,9 +83,16 @@ record Reconciled(String file, List<Refusal> refusals, boolean isNamed) {
                                                                                                 ? Stream.empty()
                                                                                                 : Stream.of(done(unlessDone,
                                                                                                                  ending.step().name())),
-                                                                                                parts.stream().flatMap(Reconciled::notUndone).map(name -> "undoing " + name
-                                                                                                                                                         + " may fail"));
+                                                                                                parts.stream().flatMap(Reconciled::notUndone).map(name -> undoing(name,
+                                                                                                                                                                  ending.step()
+                                                                                                                                                                        .name())));
         };
+    }
+
+    private static String undoing(String step, String failed) {
+        return "undoing " + step + (step.equals(failed)
+                                    ? " for another item"
+                                    : "") + " may fail";
     }
 
     /// For another item it may be the same step.

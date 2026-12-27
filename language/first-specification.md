@@ -174,6 +174,9 @@ The title and the member come in with the request, and the time of the request c
 gets a type. What is known about the loan are fields. A `reference` stands for something that nobody looks inside; having
 it is what counts, and a few words say what it is.
 
+Sections have a fixed order, so that every file reads the same way. `## Trigger` and `## Input` go before `## Steps`, and
+`## Facts` goes between `## Steps` and `## Contract`:
+
 ```
 ## Trigger
 - gives: RequestedAt
@@ -192,7 +195,7 @@ it is what counts, and a few words say what it is.
 - LoanId: value text
 ```
 
-A book is due after two weeks. That holds for every loan, so it is an invariant:
+A book is due after two weeks. That holds for every loan, so it is an invariant. It goes to the end of the file:
 
 ```
 ## Invariants
@@ -212,7 +215,7 @@ lend-book.ps.md: draft, open questions: 2
 
 Say how a wrong request is answered, and list everything that can go wrong. The tool compares that list with the steps,
 so it can be neither too short nor too long. Say also what comes out. The tool does not ask for that, as some processes
-give nothing back.
+give nothing back. All three sections go between `## Input` and `## Steps`:
 
 ```
 ## On invalid input
