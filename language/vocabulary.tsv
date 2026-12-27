@@ -99,7 +99,7 @@ form	Scope	the process	`the process`, `each <Item> of <List>`, or `<List> groupe
 form	Condition	`1 = 1`	an expression between backticks (Total > 0.00 EUR) or `<Fact> is <case>`, joined by `and`
 form	(KwFails KwWith Name / KwProblem Name)	problem X	`fails with <Failure>` or `problem <Problem>`
 form	RunsWhen	always	`always`, `as fallback`, an expression between backticks, or `<Fact> is <case>`
-form	IfFails	the process fails	`try <step>` or `the process fails`
+form	IfFails	the process fails	`try <step>`, `try <step>, only for <Failure>` or `the process fails`
 # place	section	heading (a trailing space is written _)	rules of the keys	an example of any other item	what a message says it is
 place	-	#_	-	-	-
 place	Trigger	##	TriggerKey	-	-
@@ -137,7 +137,7 @@ place	Entries	####_	InvKey	-	-
 # word	words with a meaning inside a value (space-separated)
 word	gives of becomes required optional carries value record reference list choice permission
 word	exact rounded half even up down to else
-word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try after when
+word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try only for after when
 word	min max count sum any all day days weekday time between position problem where over in and or not
 # operator	token	text
 operator	Colon	:

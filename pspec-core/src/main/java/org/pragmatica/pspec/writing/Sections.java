@@ -467,7 +467,11 @@ record Sections(Fields model) {
 
     private static String ifItFails(Fields then) {
         return isSaid(then, "try")
-               ? "try " + text(then, "try")
+               ? "try " + Stream.concat(Stream.of(text(then, "try")),
+                                        Stream.of(texts(then, "onlyFor").collect(Collectors.joining(", ")))
+                                              .filter(names -> !names.isEmpty())
+                                              .map(names -> "only for " + names))
+                                .collect(Collectors.joining(", "))
                : isSaid(then, "remark")
                  ? FAILS + " " + text(then, "remark")
                  : "";

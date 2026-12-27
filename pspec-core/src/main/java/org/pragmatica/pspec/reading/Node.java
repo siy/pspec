@@ -29,6 +29,10 @@ record Node(CstArray tree, int index) {
         }
 
         List<String> list() {
+            return list(value);
+        }
+
+        static List<String> list(String value) {
             return value.equals("none")
                    ? List.of()
                    : Arrays.stream(value.split(","))

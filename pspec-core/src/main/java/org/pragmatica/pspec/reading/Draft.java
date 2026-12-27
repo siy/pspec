@@ -66,6 +66,7 @@ record Draft(String title,
                boolean fallback,
                List<String> needs,
                Option<String> instead,
+               List<String> onlyFor,
                int line) implements Part {
         static One one(String name,
                        String does,
@@ -73,8 +74,9 @@ record Draft(String title,
                        boolean fallback,
                        List<String> needs,
                        Option<String> instead,
+                       List<String> onlyFor,
                        int line) {
-            return new One(name, does, when, fallback, needs, instead, line);
+            return new One(name, does, when, fallback, needs, instead, onlyFor, line);
         }
     }
 

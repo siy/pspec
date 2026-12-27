@@ -1,0 +1,9 @@
+Pay an order
+├─ check the input: customer, order  ✗ InvalidInput
+├─ reserve goods                     ✗ SoldOut
+├─ pay by card                       ✗ CardDeclined, ProviderUnavailable
+│  ├─ when it fails with CardDeclined, undo reserve goods
+│  └─ if it fails with ProviderUnavailable, instead:
+│     └─ send invoice
+├─ send parcel  (cannot be undone)
+└─ result: parcel

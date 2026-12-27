@@ -257,7 +257,7 @@ def Plan.IsRight (t : Plan) : Prop :=
   ∀ (count : Count) (w : World) (ended : List Nat) (k : Nat) (fails : Nat → Bool),
     let p := writtenOut t count
     let node i := (nodes t count)[i]?.getD (0, [])
-    History p w ended → mayStart p w ended k = true → at? p k (·.instead == none) = true →
+    History p w ended → mayStart p w ended k = true → handsOver p w k = false →
       ∀ failing : Node → Bool, (∀ i, i < p.length → failing (node i) = fails i) →
       (deriveEach t (node k).1).readEach t count ((succeeded p w ended).map node) failing =
         (ending p (succeeded p w ended) fails).read.map fun (order, failed) => (order.map node, failed.map node)

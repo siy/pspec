@@ -1070,10 +1070,7 @@ theorem map_node {ns : List Node} {node : Nat → Node} {T : Node → Bool} (h :
 theorem plan_is_right : PlanIsRight := by
   intro t ht count w ended f fails p node hh hf hi failing hfail
   have wf := wfPlan_of ht
-  have cs := canStart hf (by
-    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
-    unfold handsOver at?
-    simp [hs, beq_iff_eq.mp h])
+  have cs := canStart hf hi
   have hd := history_done hh
   have place := mem_inPlace (shape_out wf) hh
   generalize succeeded p w ended = done at cs hd place
@@ -1307,17 +1304,14 @@ theorem comes_back {t : Plan} {count : Count} (wf : WfPlan t) {done : List Nat} 
 /-- The undo as a whole follows what `Follows` says. -/
 theorem undone_follows {t : Plan} {count : Count} {w : World} {ended : List Nat} {f : Nat} {fails : Nat → Bool}
     (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
-    (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
+    (hf : mayStart (writtenOut t count) w ended f = true) (hi : handsOver (writtenOut t count) w f = false)
     {failing : Node → Bool} (same : ∀ {k : Nat} {m : Node}, (nodes t count)[k]? = some m → failing m = fails k)
     (hn : ∀ k ∈ succeeded (writtenOut t count) w ended, at? (writtenOut t count) k (·.isForGood) = false) :
     ∃ T, Follows (writtenOut t count) (succeeded (writtenOut t count) w ended) fails T ∧
       ∃ u, ending (writtenOut t count) (succeeded (writtenOut t count) w ended) fails = .undone u ∧
         ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → T k = true → fails k = false → k ∈ u.order := by
   have wf := wfPlan_of ht
-  have cs := canStart hf (by
-    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
-    unfold handsOver at?
-    simp [hs, beq_iff_eq.mp h])
+  have cs := canStart hf hi
   have was := history_done hh
   have place := mem_inPlace (shape_out wf) hh
   generalize succeeded (writtenOut t count) w ended = done at cs was place hn ⊢
@@ -1342,7 +1336,7 @@ missing when it fails, and something else can be tried. -/
 theorem failed_gives_back {t : Plan} {count : Count} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
     {fails : Nat → Bool} {failing : Node → Bool} {sure : Nat → Bool}
     (ht : wellFormedPlan t = true) (hh : History (writtenOut t count) w ended)
-    (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
+    (hf : mayStart (writtenOut t count) w ended f = true) (hi : handsOver (writtenOut t count) w f = false)
     (same : ∀ {k : Nat} {m : Node}, (nodes t count)[k]? = some m → failing m = fails k)
     (never : ∀ {k : Nat} {n : Node}, (nodes t count)[k]? = some n → sure n.1 = true → fails k = false)
     (hk : (nodes t count)[k]? = some n) (hd : k ∈ succeeded (writtenOut t count) w ended) (hc : at? t.steps n.1 (·.changes) = true)
@@ -1356,7 +1350,7 @@ theorem failed_gives_back {t : Plan} {count : Count} {w : World} {ended : List N
 unless something was done that cannot be, or undoing something fails: so no item stays behind. -/
 theorem no_item_stays_behind {t : Plan} {count : Count} {w : World} {ended : List Nat} {f k : Nat} {n : Node}
     (ht : wellFormedPlan t = true) (whole : t.losesNoItem = true) (hh : History (writtenOut t count) w ended)
-    (hf : mayStart (writtenOut t count) w ended f = true) (hi : at? (writtenOut t count) f (·.instead == none) = true)
+    (hf : mayStart (writtenOut t count) w ended f = true) (hi : handsOver (writtenOut t count) w f = false)
     (hk : (nodes t count)[k]? = some n) (hd : k ∈ succeeded (writtenOut t count) w ended) (hc : at? t.steps n.1 (·.changes) = true)
     (only : ∀ g ∈ succeeded (writtenOut t count) w ended, usesUp (writtenOut t count) g k = true →
       ∃ m, (nodes t count)[g]? = some m ∧ t.depth n.1 < t.depth m.1) :

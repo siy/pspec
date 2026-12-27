@@ -84,7 +84,7 @@ def Calls.wellFormed (p : Calls) : Bool :=
 /-- The reader is told what is done, also with transactions. -/
 theorem transactions_are_right {p : Calls} (hp : p.wellFormed = true) (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool)
     (hh : History p.committed w ended) (hf : mayStart p.committed w ended f = true)
-    (hi : at? p.committed f (·.instead == none) = true) :
+    (hi : handsOver p.committed w f = false) :
     (derive p.committed f).read (succeeded p.committed w ended) fails =
       (ending p.committed (succeeded p.committed w ended) fails).read :=
   derivation_is_right p.committed (by unfold Calls.wellFormed at hp; simp only [Bool.and_eq_true] at hp; exact hp.1.1.1) w ended f fails hh hf hi

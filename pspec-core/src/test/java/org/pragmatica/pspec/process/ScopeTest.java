@@ -234,7 +234,7 @@ class ScopeTest {
     }
 
     private static Step with(Step step, Action action, Option<String> instead) {
-        return Step.step(step.name(), action, step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), instead, step.checks());
+        return Step.step(step.name(), action, step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), instead, List.of(), step.checks());
     }
 
     private static Process process(RandomProcess random) {

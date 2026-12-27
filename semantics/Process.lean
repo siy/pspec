@@ -46,6 +46,8 @@ structure Step where
   fallback : Option Fact := none
   /-- The fallback that is tried when this one fails. Without it, the process fails. -/
   instead : Option Fact := none
+  /-- The fallback is for some failures only, so this step can also end the process. -/
+  onlySome : Bool := false
   /-- What a step waits for though it uses nothing of it: that a step ends which says so in `ends`. -/
   waits : List Fact := []
   ends : List Fact := []
@@ -54,8 +56,8 @@ deriving Repr
 /-- The steps in position. A step is named by its position. -/
 abbrev Process := List Step
 
-/-- What nobody knows in advance: the case of each fact that is a choice, and which steps will fail. Only those are asked for
-that have a fallback; when another one fails, the process does. -/
+/-- What nobody knows in advance: the case of each fact that is a choice, and which steps will fail and hand over to their fallback.
+A step can also fail with something that its fallback is not for, or have none; then the process fails. -/
 structure World where
   answer : Fact → String
   fails : Nat → Bool
@@ -63,6 +65,9 @@ structure World where
 def meet (one other : List Fact) : Bool := one.any other.contains
 
 namespace Step
+
+/-- It can fail with something that no fallback is for. -/
+def canEnd (s : Step) : Bool := s.instead == none || s.onlySome
 
 def changes (s : Step) : Bool := s.effect != .nothing
 

@@ -69,7 +69,8 @@ def process (size : Nat) : Gen Process :=
   (List.range size).foldlM (init := []) fun p i => do
     let fallback := i > 0 && (← oneIn 3)
     let this ← step i p fallback
-    let earlier := if fallback then p.modify (i - 1) fun s => { s with instead := some s!"s{i}" } else p
+    let onlySome ← oneIn 2
+    let earlier := if fallback then p.modify (i - 1) fun s => { s with instead := some s!"s{i}", onlySome } else p
     return earlier ++ [this]
 
 def some? (n : Nat) (facts : List Fact) : Gen (List Fact) :=
@@ -112,7 +113,7 @@ def check (derive : Process → Nat → Told) (p : Process) : Nat × Option (Nat
     for ended in histories p w [] do
       let done := succeeded p w ended
       for f in List.range p.length do
-        if mayStart p w ended f && at? p f (·.instead == none) then
+        if mayStart p w ended f && !handsOver p w f then
           for failing in subsets (done.filter fun k => at? p k (·.changes)) do
             count := count + 1
             if (told[f]?.bind (·.read done failing.contains)) != (ending p done failing.contains).read then

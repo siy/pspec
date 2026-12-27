@@ -226,25 +226,37 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
     private List<Item> instead(Step step) {
         return step.instead()
                    .flatMap(order::find)
-                   .map(next -> (Item)(prefix, last) -> instead(next, prefix, last))
+                   .map(next -> (Item)(prefix, last) -> instead(step, next, prefix, last))
                    .stream()
                    .toList();
     }
 
-    private int instead(Step next, String prefix, boolean last) {
+    private int instead(Step step, Step next, String prefix, boolean last) {
         return headed(prefix,
                       last,
-                      "if that fails, instead:",
+                      step.onlyFor()
+                          .isEmpty()
+                      ? "if that fails, instead:"
+                      : "if it fails with " + String.join(" or ", step.onlyFor()) + ", instead:",
                       List.of(),
                       List.of((inner, end) -> step(next, "", inner, end)));
     }
 
     private List<Item> undo(Step step) {
         return step.canFailBeforeItStarts()
-               ? undoText(scope.undo(step)).map(text -> text("when it fails, " + text))
+               ? undoText(scope.undo(step)).map(text -> text(fails(step) + ", " + text))
                          .stream()
                          .toList()
                : List.of();
+    }
+
+    /// A failure with a fallback ends nothing, so nothing is undone then.
+    private static String fails(Step step) {
+        return step.instead()
+                   .isPresent() && !step.ending()
+                                        .isEmpty()
+               ? "when it fails with " + String.join(" or ", step.ending())
+               : "when it fails";
     }
 
     private static Option<String> undoText(Undo undo) {

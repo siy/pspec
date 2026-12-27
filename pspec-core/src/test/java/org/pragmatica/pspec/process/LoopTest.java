@@ -349,11 +349,11 @@ class LoopTest {
     }
 
     private static Step loop(String item, String list, String element, List<Step> steps, Set<String> uses, Set<String> gives) {
-        return Step.step("for each " + item, Action.ForEach.forEach(item, list, element, Order.order(steps).unwrap()), uses, gives, List.of(), Option.none(), false, Option.none(), List.of());
+        return Step.step("for each " + item, Action.ForEach.forEach(item, list, element, Order.order(steps).unwrap()), uses, gives, List.of(), Option.none(), false, Option.none(), List.of(), List.of());
     }
 
     private static Step alsoUsing(String fact, Step step) {
-        return Step.step(step.name(), step.action(), Level.both(step.uses(), Set.of(fact)), step.gives(), step.failures(), step.when(), step.fallback(), step.instead(), step.checks());
+        return Step.step(step.name(), step.action(), Level.both(step.uses(), Set.of(fact)), step.gives(), step.failures(), step.when(), step.fallback(), step.instead(), step.onlyFor(), step.checks());
     }
 
     private static List<Step> usingUp(String fact, List<Step> steps, Map<String, Call> calls, Random random) {
@@ -375,7 +375,7 @@ class LoopTest {
     }
 
     private static Step with(Step step, Action action) {
-        return Step.step(step.name(), action, step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), step.instead(), step.checks());
+        return Step.step(step.name(), action, step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), step.instead(), step.onlyFor(), step.checks());
     }
 
     /// Any step may run another specification. It then says from outside what the call said.

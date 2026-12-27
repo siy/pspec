@@ -21,7 +21,6 @@ record Contents(Node root, Names names, Expressions expressions) {
     private static final String SMALLEST = ", smallest amount ";
     private static final String CONFIGURED = ", configured";
     private static final String NOTHING = "nothing";
-    private static final String TRY = "try ";
     private static final String FAILS = "the process fails";
 
     /// `shared` is the guarantees file, if there is one; its facts say what the names mean.
@@ -661,11 +660,17 @@ record Contents(Node root, Names names, Expressions expressions) {
     }
 
     private static Fields ifItFails(String text) {
-        return text.startsWith(TRY)
-               ? Fields.one("try",
-                            text.substring(TRY.length()))
-               : Fields.one("process", "fails").withText("remark",
-                                                         Option.some(text.substring(FAILS.length()).strip()).filter(rest -> !rest.isEmpty()));
+        return Fallback.fallback(text)
+                       .map(then -> Fields.one("try",
+                                               then.step())
+                                          .withTexts("onlyFor",
+                                                     then.onlyFor().stream()))
+                       .or(() -> fails(text));
+    }
+
+    private static Fields fails(String text) {
+        return Fields.one("process", "fails").withText("remark",
+                                                       Option.some(text.substring(FAILS.length()).strip()).filter(rest -> !rest.isEmpty()));
     }
 
     // ---- workflows

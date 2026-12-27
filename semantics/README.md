@@ -7,7 +7,8 @@ as definitions that a computer can run and prove things about.
   ends, also when an inverse fails.
 - `Derive.lean`: the undo that `pspec tree` shows a reader, worked out before anything runs; and `wellFormed`, what `pspec`
   refuses otherwise (PS126, PS127, PS128, PS134, and the order of the steps).
-- `Right.lean`: the proof that a reader is told what is done.
+- `Right.lean`: the proof that a reader is told what is done, whichever step ends the process: one without a fallback, or one that
+  fails with something its fallback is not for.
 - `Each.lean`: `For each`, also one in another. A plan names each step once; it does what the process does that has the steps
   written out for every item. How many items a list has can depend on the item that it belongs to. A reader is told of each step once, and the text holds for every item. `losesNoItem` is what `pspec` refuses with PS120.
 - `EachRight.lean`: the proof that this is so.

@@ -40,7 +40,7 @@ def callText (p : Calls) (seed : Nat) (c : Called) : String :=
   let sure (x : Fact) := s.replaces.contains x || !p.any fun g => g.step.gives.contains x && !(g.step.conditions.isEmpty && g.step.fallback.isNone && g.step.instead.isNone)
   let line (key : String) (facts : List Fact) := if facts.isEmpty then "" else s!"- {key}: {words (names facts)}\n"
   s!"#### do{number s}\n- takes: {words (names s.uses)}\n" ++ line "can do without" (s.uses.filter (!sure ·)) ++ line "gives" s.gives
-    ++ s!"- can fail with: Failed{number s}\n- effect: {if s.changes then "changes the store" else "none"}\n" ++ line "replaces" s.replaces
+    ++ s!"- can fail with: Failed{number s}{if s.onlySome then s!", Other{number s}" else ""}\n- effect: {if s.changes then "changes the store" else "none"}\n" ++ line "replaces" s.replaces
     ++ (if s.isForGood then "- inverse: cannot be undone\n" else if s.changes && c.within.isNone then s!"- inverse: undo{number s}\n" else "")
     ++ (if s.changes && !s.isForGood && c.within.isNone then undoText seed s!"undo{number s}" s.name s.gives s.restores else "")
 
@@ -49,7 +49,7 @@ def stepText (s : Step) : String :=
     ++ (if s.fallback.isSome then "- runs when: as fallback\n" else if s.conditions.isEmpty then ""
       else s!"- runs when: {" and ".intercalate (s.conditions.map fun c => s!"{c.fact.name} is {c.case}")}\n")
     ++ match s.instead with
-      | some x => s!"- if it fails: try {x.name}\n"
+      | some x => s!"- if it fails: try {x.name}{if s.onlySome then s!", only for Failed{number s}" else ""}\n"
       | none => ""
 
 /-- What stands around the steps: `asks` goes in besides the choices, `gives` comes out, and `runner` runs `part-one`, which can
@@ -62,7 +62,8 @@ structure Around where
   undo : String := ""
 
 def failures (p : Calls) (around : Around) : List String :=
-  ((p.filter fun c => c.step.instead.isNone && some c.step.name != around.runner).map fun c => s!"Failed{number c.step}") ++ around.inside
+  ((p.filter fun c => c.step.canEnd && some c.step.name != around.runner).map fun c =>
+    s!"{if c.step.instead.isSome then "Other" else "Failed"}{number c.step}") ++ around.inside
 
 def section_ (title : String) (lines : List String) : String :=
   if lines.isEmpty then "" else s!"\n## {title}\n" ++ String.join (lines.map (s!"- {·}\n"))
@@ -259,7 +260,7 @@ def compared (seed : Nat) (p : Calls) : Answer → Verdict
     let position name := (List.range q.length).find? fun i => at? q i (·.name == name)
     if placed.length != p.length then .wrong s!"not all steps have a place: {order}"
     else if !placed.wellFormed then .wrong s!"accepted, but not well-formed: {order}"
-    else if (placed.filter (·.step.instead.isNone)).any fun c => told.all (·.1 != c.step.name) then .wrong "a step can fail, and nothing is said of it"
+    else if (placed.filter (·.step.canEnd)).any fun c => told.all (·.1 != c.step.name) then .wrong "a step can fail, and nothing is said of it"
     else match told.mapM fun (name, said) => do return (← position name, ← said.told position) with
       | none => .wrong s!"a name that no step has: {repr told}"
       | some told => match differs q (fun k => (q[k]?).any (mayFail seed ·.name)) told with
@@ -284,8 +285,8 @@ def comparedNested (seed : Nat) (n : Nested) : Answer → Verdict
     let parts := told.map fun (step, said) => (step.splitOn "/", said)
     let outer := parts.filterMap fun (step, said) => if step.length == 1 then some (step.head!, said) else none
     let inside := parts.filterMap fun (step, said) => if step.length == 2 then some (step.getLast!, said) else none
-    let missing := (m.outer.any fun s => s.instead.isNone && s.name != name && outer.all (·.1 != s.name))
-      || m.inner.any fun s => s.instead.isNone && inside.all (·.1 != s.name)
+    let missing := (m.outer.any fun s => s.canEnd && s.name != name && outer.all (·.1 != s.name))
+      || m.inner.any fun s => s.canEnd && inside.all (·.1 != s.name)
     if m.outer.length != n.outer.length || m.inner.length != n.inner.length then .wrong s!"not all steps have a place: {order}, {inner}"
     else if !m.wellFormed then .wrong s!"accepted, but not well-formed: {order}, inside {inner}"
     else if missing then .wrong "a step can fail, and nothing is said of it"
@@ -336,7 +337,7 @@ def comparedEach (seed : Nat) (t : PlannedCalls) (loops : List (Nat × Fact × F
     let position name := (List.range placed.length).find? fun i => at? placed.steps i (·.name == name)
     if calls.length != t.length then .wrong s!"not all steps have a place: {order}"
     else if !calls.accepted (through loops) then .wrong s!"accepted, but not well-formed: {order}"
-    else if (calls.filter (·.call.step.instead.isNone)).any fun c => told.all (·.1 != c.call.step.name) then .wrong "a step can fail, and nothing is said of it"
+    else if (calls.filter (·.call.step.canEnd)).any fun c => told.all (·.1 != c.call.step.name) then .wrong "a step can fail, and nothing is said of it"
     else match told.mapM fun (name, said) => do return (← position name, ← said.told position) with
       | none => .wrong s!"a name that no step has: {repr told}"
       | some told =>
@@ -419,8 +420,8 @@ def comparedRuns (seed : Nat) (r : TryRuns.Runs) : Answer → Verdict
     let ours := (parts.filter (·.1.length == 1)).mapM fun (step, said) => do return (← outside step.head!, ← said.told outside)
     let theirs := (parts.filter (·.1.length == 2)).mapM fun (step, said) => do
       return (← within step.getLast!, ({ told := ← said.told across, own := (said.names.filter fun (name : String) => (name.splitOn " of this ").length > 1).filterMap across } : Own))
-    let missing := (outer.any fun s => s.step.instead.isNone && s.step.name != name && parts.all (·.1 != [s.step.name]))
-      || m.inner.any fun s => s.step.instead.isNone && parts.all (·.1.getLast? != some s.step.name)
+    let missing := (outer.any fun s => s.step.canEnd && s.step.name != name && parts.all (·.1 != [s.step.name]))
+      || m.inner.any fun s => s.step.canEnd && parts.all (·.1.getLast? != some s.step.name)
     if outer.length != n.outer.length || m.inner.length != n.inner.length then .wrong s!"not all steps have a place: {order}, {inner}"
     else if !(m.wellFormed r.through && m.losesNoItem r.through) then .wrong s!"accepted, but not well-formed: {order}, inside {inner}"
     else if missing then .wrong "a step can fail, and nothing is said of it"
@@ -450,8 +451,9 @@ def wild (size : Nat) : Try.Gen Process := do
   for j in List.range size do
     if ← Try.oneIn 4 then
       let k ← Try.below size
+      let onlySome ← Try.oneIn 2
       if k != j then
-        p := (p.modify j fun s => { s with instead := some s!"s{k}" }).modify k fun s => { s with fallback := some s!"s{k}", conditions := [] }
+        p := (p.modify j fun s => { s with instead := some s!"s{k}", onlySome }).modify k fun s => { s with fallback := some s!"s{k}", conditions := [] }
   return p.map fun s => { s with
     effect := if !s.changes && !s.replaces.isEmpty then .change [] else s.effect
     uses := s.uses.filter (!s.gives.contains ·)

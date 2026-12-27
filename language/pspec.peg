@@ -67,7 +67,8 @@ Steps        <- SecSteps Para* (Step / Repetition)+
 Repetition   <- HForEach Name KwOf Name Comma KwCollected KwAs Name Para* (H4 Name Para* StepKey+)+
 Step         <- H3 Name Para* StepKey+
 RunsWhen     <- KwAlways / KwAs KwFallback / Condition
-IfFails      <- KwTry Name / KwThe KwProcess KwFails Rest
+IfFails      <- KwTry Name OnlyFor? / KwThe KwProcess KwFails Rest
+OnlyFor      <- Comma KwOnly KwFor NameList
 
 # ---- undo, states
 Undo         <- SecUndo Para* UndoKey+
@@ -138,9 +139,9 @@ CmpOp        <- Le / Ge / Ne / Lt / Gt / Eq
 Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries / KwValue / KwRecord / KwReference
               / KwList / KwChoice / KwPermission / KwExact / KwRounded / KwHalf / KwEven / KwUp / KwDown / KwTo
               / KwElse / KwNone / KwChanges / KwCannot / KwBe / KwUndone / KwThe / KwProcess / KwEach / KwGrouped
-              / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwAfter / KwWhen
-              / KwMin / KwMax / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday / KwTime / KwBetween
-              / KwPosition / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
+              / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwOnly / KwFor
+              / KwAfter / KwWhen / KwMin / KwMax / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday
+              / KwTime / KwBetween / KwPosition / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
 Op           <- Colon / Comma / Dot / Plus / Minus / Star / Slash / LParen / RParen / Le / Ge / Ne / Lt / Gt / Eq
 # end: choices
 InlineTok    <- Word / Date / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
@@ -277,6 +278,8 @@ KwAs <- 'as'
 KwAlways <- 'always'
 KwFallback <- 'fallback'
 KwTry <- 'try'
+KwOnly <- 'only'
+KwFor <- 'for'
 KwAfter <- 'after'
 KwWhen <- 'when'
 KwMin <- 'min'
