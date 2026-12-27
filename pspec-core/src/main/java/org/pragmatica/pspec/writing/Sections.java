@@ -494,15 +494,10 @@ record Sections(Fields model) {
     }
 
     private static Stream<String> entry(Fields entry) {
-        var modes = fields(entry, "underFailure").fields().stream().map(field -> "- " + entry(field)).toList();
-
         return part("### " + text(entry, "name"),
                     lines(List.of(key("operations", texts(entry, "operations")),
                                   key("guarantee", text(entry, "guarantee")),
                                   key("mechanism", text(entry, "mechanism")),
-                                  items(entry, "invariants").flatMap(one -> invariant("####", one)),
-                                  modes.isEmpty()
-                                  ? Stream.empty()
-                                  : part("#### Under failure", modes.stream()))));
+                                  items(entry, "invariants").flatMap(one -> invariant("####", one)))));
     }
 }

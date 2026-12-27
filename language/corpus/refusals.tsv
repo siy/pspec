@@ -10,6 +10,7 @@ cancel-booking.refuse.ps.md	PS001
 change-without-inverse.refuse.ps.md	PS107
 check-without-problem.refuse.ps.md	PS103
 chosen-by-instant.refuse.ps.md	PS105
+compares-what-may-be-missing.refuse.ps.md	PS133 PS133
 configured-with-literal.refuse.ps.md	PS102
 days-between-instants.refuse.ps.md	PS101
 example-contradicts-formula.refuse.ps.md	PS132
@@ -20,7 +21,6 @@ fallback-never-tried.refuse.ps.md	PS134
 fallback-of-two-steps.refuse.ps.md	PS134
 forgotten-result.refuse.ps.md	PS141
 frontmatter-key.refuse.ps.md	PS003 PS202
-guarantee-mode-missing.refuse.ps.md	PS108
 input-rule-without-problem.refuse.ps.md	PS109
 invalid-input-unanswered.refuse.ps.md	PS109
 invariant-never-needed.refuse.ps.md	PS135

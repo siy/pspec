@@ -16,7 +16,6 @@ record Vocabulary(List<String> frontmatter,
                   List<Form> forms,
                   List<Place> places) {
     private static final String INTRODUCTION = "-";
-    private static final String FAILURE_MODES = "FailureMode";
 
     record Replaced(String refused, String instead) {
         static Replaced replaced(List<String> cells) {
@@ -84,14 +83,6 @@ record Vocabulary(List<String> frontmatter,
                               keys,
                               of(rows, "form").map(Form::form).toList(),
                               of(rows, "place").map(row -> Place.place(row, keys)).toList());
-    }
-
-    List<String> failureModes() {
-        return keys.stream()
-                   .filter(key -> key.rule()
-                                     .equals(FAILURE_MODES))
-                   .map(Key::name)
-                   .toList();
     }
 
     Option<Form> form(Key key) {

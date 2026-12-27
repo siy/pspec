@@ -83,9 +83,10 @@ class SuppliedTest {
         ### FeeIsThere
         - must hold: Fee is present
         ### FeeWhenPaid
-        - when: Paid is yes
+        - when: Paid is yes and Fee is present and Mark is present
         - must hold: `Fee != Mark`
         ### FeeDiffers
+        - when: Fee is present and Mark is present
         - must hold: `Fee != Mark`
         """;
 
@@ -119,7 +120,7 @@ class SuppliedTest {
         a fee, runs when: Tier is gold / b look, needs: Fee;                                    step b uses Fee, which no step gives when Tier is basic
         a fee, runs when: Tier is gold / b look, needs: FeeIsThere;                             ''
         a fee, runs when: Tier is gold / m mark / b look, needs: FeeWhenPaid;                   ''
-        a fee, runs when: Tier is gold / m mark / b look, needs: FeeDiffers;                    step b uses Fee, which no step gives when Tier is basic
+        a fee, runs when: Tier is gold / m mark / b look, needs: FeeDiffers;                    ''
         a fee, if it fails: try c / c fee, runs when: as fallback / b use;                      ''
         a fee, if it fails: try c / c look, runs when: as fallback / b use;                     step b uses Fee, which no step gives when step a fails
         a look, if it fails: try c / c fee, runs when: as fallback / b use;                     step b uses Fee, which no step gives when step a does not fail

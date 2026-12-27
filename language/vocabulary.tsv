@@ -39,7 +39,6 @@ heading	HForEach	### For each_
 heading	HValid	#### valid_
 heading	HExamples4	#### Examples
 heading	HExamples5	##### Examples
-heading	HUnderFailure	#### Under failure
 # key	rule that lists it	key	value
 key	TriggerKey	started by	Text
 key	TriggerKey	gives	NameList
@@ -85,14 +84,6 @@ key	UndoKey	at most once per	PathList
 key	EntryKey	operations	PathList
 key	EntryKey	guarantee	Text
 key	EntryKey	mechanism	Text
-key	FailureMode	process crash	Text
-key	FailureMode	node loss	Text
-key	FailureMode	network partition	Text
-key	FailureMode	message loss	Text
-key	FailureMode	message duplication	Text
-key	FailureMode	message reordering	Text
-key	FailureMode	clock skew	Text
-key	FailureMode	storage unavailable	Text
 # form	value of a key	an example that parses	what a message says the value is
 form	Name	X	one name
 form	Name KwGives Name	X gives Y	`<Name> gives <Name>`
@@ -143,7 +134,6 @@ place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`, with `, after <
 place	Entries	##	-	-	-
 place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
-place	Entries	#### Under failure	FailureMode	-	-
 # word	words with a meaning inside a value (space-separated)
 word	gives of becomes required optional carries value record reference list choice permission
 word	exact rounded half even up down to else

@@ -76,8 +76,8 @@ class OptionalFieldTest {
         - does: Desk.use ~ - runs when: Person.nick is missing|- does: Desk.use ~ step use uses Person.nick, which its record may leave out
         - does: Desk.use ~ - runs when: Person.age is present|- does: Desk.use ~ step use uses Person.nick, which its record may leave out
         - does: Desk.use ~ - runs when: Person is present|- does: Desk.use ~ step use uses Person.nick, which its record may leave out
-        - does: Desk.use ~ - runs when: Person.nick is present and Person.kind is new|- does: Desk.use ~ step use uses Person.kind, which its record may leave out
-        - does: Desk.use ~ - runs when: Person.nick is present and `Person.age > 3`|- does: Desk.use ~ step use uses Person.age, which its record may leave out
+        - does: Desk.use ~ - runs when: Person.nick is present and Person.kind is new|- does: Desk.use ~ step use asks about Person.kind, which may be missing; say `runs when: Person.kind is present and ...`
+        - does: Desk.use ~ - runs when: Person.nick is present and `Person.age > 3`|- does: Desk.use ~ step use asks about Person.age, which may be missing
         - does: Desk.use ~ - runs when: Person.nick is present and Person.age is present and `Person.age > 3`|- does: Desk.use ~ ''
         - takes: Person.nick ~ - takes: Person.nick|- can do without: Person.nick ~ ''
         - takes: Person.nick ~ - takes: Person.nick, Person.age|- can do without: Person.nick ~ step use uses Person.age, which its record may leave out
@@ -88,7 +88,7 @@ class OptionalFieldTest {
         - takes: Person.nick ~ - takes: Person.home.floor ~ step use uses Person.home.floor, which its record may leave out
         - does: Desk.use ~ - does: Sum ~ step use uses Person.age, which its record may leave out
         - does: Desk.use ~ - runs when: Person.age is present|- does: Sum ~ ''
-        - effect: none|## Invariants ~ - effect: changes the desk|- inverse: cannot be undone|- at most once per: Id, Person.age|## Invariants ~ step use uses Person.age, which its record may leave out
+        - effect: none|## Invariants ~ - effect: changes the desk|- inverse: cannot be undone|- at most once per: Id, Person.age|## Invariants ~ Desk.use happens at most once per Person.age, which may be missing when step use runs
         - must hold: Person is present ~ - must hold: Person.nick is present ~ ''
         - must hold: Person is present ~ - when: Person.kind is present|- must hold: Person.nick is present ~ step use uses Person.nick, which its record may leave out
         """)

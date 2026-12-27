@@ -23,14 +23,12 @@ import org.pragmatica.pspec.refusal.Refusal;
 
 /// What a step uses must be there whenever the step runs, and what the output uses, unless it says `optional`. Only what
 /// is certain is refused: that one answer to one question leaves the fact out, whatever the answers to the others are. Different facts
-/// may depend on each other in ways that nothing here says. `unsure` has the invariants that ask whether something is
-/// there, or are asked only under a condition.
+/// may depend on each other in ways that nothing here says. What conditions and invariants compare is for `LeftOut`.
 record Supplied(String file,
                 Draft draft,
                 Names names,
                 Others others,
                 Map<String, Set<String>> spared,
-                Set<String> unsure,
                 Set<String> absent) {
     private static final Pattern THERE = Pattern.compile("([A-Z]\\w*) is (present|missing|not present|not missing)");
 
@@ -45,10 +43,6 @@ record Supplied(String file,
                                  .collect(Collectors.toMap(Declared::callName,
                                                            Supplied::spared,
                                                            (_, own) -> own)),
-                            invariants(roots).filter(group -> pairs(group).anyMatch(Supplied::isUnsure))
-                                      .map(group -> group.getFirst()
-                                                         .text())
-                                      .collect(Collectors.toSet()),
                             absent(draft, roots));
     }
 
@@ -70,11 +64,6 @@ record Supplied(String file,
                     .filter(node -> node.kind()
                                         .equals("InvKey"))
                     .map(Node::pair);
-    }
-
-    private static boolean isUnsure(Node.Pair pair) {
-        return pair.key()
-                   .equals("when") || THERE.matcher(pair.value()).find();
     }
 
     /// The input that may be missing: what is optional, and not demanded by an invariant that always holds.
@@ -222,7 +211,7 @@ record Supplied(String file,
                                                                     .contains(fact));
     }
 
-    /// What must be there. A step that asks whether a fact is there needs it only for what it does.
+    /// What must be there for what a step does, or because it says that it needs it.
     private Stream<String> used(Step step) {
         return step.action() instanceof Action.ForEach each
                ? Stream.of(each.list())
@@ -232,9 +221,10 @@ record Supplied(String file,
     }
 
     private Stream<String> asked(Step step) {
-        var free = new HashSet<>(Ways.askedFor(step));
+        var free = new HashSet<String>();
 
-        step.checks().stream().filter(check -> unsure.contains(check.name())).map(Invariant::uses).forEach(free::addAll);
+        step.when().onPresent(when -> free.addAll(when.uses()));
+        step.checks().stream().map(Invariant::uses).forEach(free::addAll);
         free.addAll(byAction(step.action()).collect(Collectors.toSet()));
         step.call().map(Call::takes).onPresent(free::addAll);
 
