@@ -78,8 +78,7 @@ After        <- KwAfter (Code / Path) (KwIn ZoneRef)?
 
 # ---- guarantees file: entries, each with its invariants and its behaviour under the eight failure modes
 Entries      <- SecEntries Para* Entry+
-Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)* UnderFailure?
-UnderFailure <- HUnderFailure Para* (FailureMode Text Para*)+
+Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)*
 
 # ---- the keys of each heading, one rule per heading
 # vocabulary: keys
@@ -101,8 +100,6 @@ StepKey      <- (KRunsWhen RunsWhen / KDoes SpecRef / KNeeds NameList / KIfItFai
               / KMustFollow NameList) Para*
 UndoKey      <- (KInverse Inverse / KAtMostOncePer PathList) Para*
 EntryKey     <- (KOperations PathList / KGuarantee Text / KMechanism Text) Para*
-FailureMode  <- KProcessCrash / KNodeLoss / KNetworkPartition / KMessageLoss / KMessageDuplication
-              / KMessageReordering / KClockSkew / KStorageUnavailable
 FieldName    <- Item0 Name Colon / KGives / KAspect / KKind / KDriver / KFrom / KReconciliation / KTakes / KEffect
               / KInverse / KReplaces / KRestores / KOf / KAfter / KCalling / KMust / KFor / KWhen / KElse / KDoes
               / KNeeds / KOperations / KGuarantee / KMechanism
@@ -164,7 +161,6 @@ LineStart    <- NL0 / NL1
 %parser Presence
 %parser MayMiss
 %parser Rounding
-%parser FailureMode
 
 # ---- line-start tokens (lexer). Blank lines before a marker are absorbed by the marker.
 FmFence        <- < '\n' ([ \t]* '\n')* '---' >
@@ -180,7 +176,6 @@ HForEach             <- < '\n' ([ \t]* '\n')* '### For each ' >
 HValid               <- < '\n' ([ \t]* '\n')* '#### valid ' >
 HExamples4           <- < '\n' ([ \t]* '\n')* '#### Examples' >
 HExamples5           <- < '\n' ([ \t]* '\n')* '##### Examples' >
-HUnderFailure        <- < '\n' ([ \t]* '\n')* '#### Under failure' >
 SecTrigger           <- < '\n' ([ \t]* '\n')* '## Trigger' >
 SecInput             <- < '\n' ([ \t]* '\n')* '## Input' >
 SecOnInvalidInput    <- < '\n' ([ \t]* '\n')* '## On invalid input' >
@@ -234,14 +229,6 @@ KMustFollow          <- < '\n' ([ \t]* '\n')* '- must follow:' >
 KOperations          <- < '\n' ([ \t]* '\n')* '- operations:' >
 KGuarantee           <- < '\n' ([ \t]* '\n')* '- guarantee:' >
 KMechanism           <- < '\n' ([ \t]* '\n')* '- mechanism:' >
-KProcessCrash        <- < '\n' ([ \t]* '\n')* '- process crash:' >
-KNodeLoss            <- < '\n' ([ \t]* '\n')* '- node loss:' >
-KNetworkPartition    <- < '\n' ([ \t]* '\n')* '- network partition:' >
-KMessageLoss         <- < '\n' ([ \t]* '\n')* '- message loss:' >
-KMessageDuplication  <- < '\n' ([ \t]* '\n')* '- message duplication:' >
-KMessageReordering   <- < '\n' ([ \t]* '\n')* '- message reordering:' >
-KClockSkew           <- < '\n' ([ \t]* '\n')* '- clock skew:' >
-KStorageUnavailable  <- < '\n' ([ \t]* '\n')* '- storage unavailable:' >
 # end: line starts
 Item0          <- < '\n' ([ \t]* '\n')* '- ' >
 Item1          <- < '\n' ([ \t]* '\n')* [ \t]+ '- ' >

@@ -38,7 +38,6 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
     List<Refusal> refusals() {
         return Stream.of(redeclared(),
                          incompleteCalls(),
-                         missingModes(),
                          tables(),
                          repeatedKeys(root),
                          transactions(),
@@ -213,29 +212,6 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
 
         return Stream.concat(refusals.stream(),
                              node.children().stream().flatMap(this::repeatedKeys));
-    }
-
-    private Stream<Refusal> missingModes() {
-        return root.all("Entry")
-                   .flatMap(this::missingModes);
-    }
-
-    private Stream<Refusal> missingModes(Node entry) {
-        var stated = entry.all("UnderFailure")
-                          .flatMap(node -> node.text()
-                                               .lines())
-                          .map(String::strip)
-                          .filter(line -> line.startsWith("- "))
-                          .map(line -> line.substring(2)
-                                           .split(":") [0])
-                          .collect(Collectors.toSet());
-        var missing = vocabulary.failureModes().stream().filter(mode -> !stated.contains(mode)).toList();
-
-        return missing.isEmpty()
-               ? Stream.empty()
-               : Stream.of(refusal(Fault.FAILURE_MODE,
-                                   entry.line(),
-                                   entry.name() + " does not say what happens under: " + String.join(", ", missing)));
     }
 
     /// Whoever sends a request that is refused hears of it as a failure, and of one problem or of all.

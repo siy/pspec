@@ -60,9 +60,6 @@ def regions(v):
         groups.setdefault(rule, []).append((token("K", key), value))
     keys = []
     for rule, items in groups.items():
-        if rule == "FailureMode":
-            keys += choice(rule, [k for k, _ in items])
-            continue
         keys += choice(rule, [("(" if i == 0 else "") + f"{k} {val}" + (") Para*" if i == len(items) - 1 else "")
                               for i, (k, val) in enumerate(items)])
     # A field may be called like a key of one word; only `fact` means itself wherever fields stand.

@@ -179,13 +179,20 @@ The same holds for an `optional` input. A step that uses it runs only when it is
 invariant without `when` can also demand it: `must hold: Note is present`. A call that works either way says `can do without:
 Note`, and then it may be missing, whoever gives it.
 
+**Whoever compares a fact that may be missing asks first whether it is there.** Nothing says whether `` `Amount > 3` `` holds without an
+amount, so it is refused, and `` Amount is present and `Amount > 3` `` is not. This goes for `runs when`, where a case such as
+`Kind is gift` is a comparison too, and for an invariant, which says `when: Amount is present`. A condition that is only there
+together with the fact is enough: when the fee is given only for `Tier is gold`, `` Tier is gold and `Fee > 3` `` asks nothing more.
+What `at most once per` names is always there when the call is made. Here a step or an invariant is refused as soon as it may
+meet the fact missing, not only when that is certain: [this one](corpus/compares-what-may-be-missing.refuse.ps.md).
+
 **A record says which of its fields may be missing:** `SentParcel: record of label Label, optional note DriverNote`. The rest
 follows from that:
 
-- Whoever uses such a field asks for it first: `runs when: SentParcel.note is present`, or the call says `can do without:
-  SentParcel.note`. An invariant without `when` can demand it here too. A condition that compares it uses it:
-  `Person.age is present and` stands before `` `Person.age > 17` ``. Unlike for a whole fact, this is refused whenever a step
-  may run without the field, not only when that is certain. A call that takes the whole record needs to ask nothing.
+- Whoever uses such a field asks for it first: `runs when: SentParcel.note is present`, or the call says `can do
+  without: SentParcel.note`. An invariant without `when` can demand it here too. Whoever compares it asks first, as
+  for a whole fact. All of this is refused as soon as a step may run without the field, not only when that is certain.
+  A call that takes the whole record needs to ask nothing.
 - An `optional` input becomes only a field that the record marks `optional`. A record that the input puts together field by
   field gets every other field: [this](corpus/optional-input-into-record.refuse.ps.md) is refused.
 - No total is taken over such a field of a list, and no list is grouped by it, because nothing says what counts for an item
@@ -328,10 +335,8 @@ frontmatter (`guarantees: Shop`), uses what it declares, and never declares it a
 [Shop](corpus/Shop.guarantees.ps.md).
 
 `## Entries` holds the promises of the shared systems. Each `### <Entry>` has `- operations:`, `- guarantee:` and
-`- mechanism:`, its invariants as `####` headings, and `#### Under failure` with a line for each of eight cases:
-`process crash:`, `node loss:`, `network partition:`, `message loss:`, `message duplication:`, `message reordering:`,
-`clock skew:`, `storage unavailable:`. Where a case cannot occur, the line says `does not apply: <why>`. `guarantee` and
-`mechanism` are prose that no tool checks.
+`- mechanism:`, and its invariants as `####` headings. `guarantee` and `mechanism` are prose that no tool checks. How a system
+keeps its promise when a machine or a network fails is a matter of its implementation, and is not said here.
 
 ## 9. Running another specification
 

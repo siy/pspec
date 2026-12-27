@@ -3,7 +3,6 @@ package org.pragmatica.pspec.reading;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.function.Supplier;
@@ -571,18 +570,7 @@ record Contents(Node root, Names names, Expressions expressions) {
                      .withText("mechanism",
                                keys.text("mechanism"))
                      .withItems("invariants",
-                                groups.stream().skip(1).map(this::invariant).toList())
-                     .with("underFailure",
-                           entry.first("UnderFailure").map(Contents::underFailure));
-    }
-
-    private static Fields underFailure(Node node) {
-        return Fields.fields(Invariants.grouped(node.children(),
-                                                "FailureMode")
-                                       .stream()
-                                       .map(group -> Value.Field.field(group.getFirst().text().replaceAll("^- |:$", ""),
-                                                                       Value.Text.text(group.get(1).text())))
-                                       .toList());
+                                groups.stream().skip(1).map(this::invariant).toList());
     }
 
     // ---- invariants and steps

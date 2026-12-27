@@ -35,8 +35,7 @@ class NothingLostTest {
         Shape.shape("Rules", "^### ", "Rule"),
         Shape.shape("Rules", "^- \\w+: `", "Formula"),
         Shape.shape("Rules", "^#### valid ", "Version"),
-        Shape.shape("Entries", "^### ", "Entry"),
-        Shape.shape("Entries", "^- (?!operations|guarantee|mechanism|for:|must hold|when|else)[a-z ]+: ", "FailureMode"));
+        Shape.shape("Entries", "^### ", "Entry"));
 
     static Stream<Path> accepted() throws IOException {
         try (var files = Files.list(CORPUS)) {

@@ -135,8 +135,8 @@ and `+` for the second. It exits with 0 when they mean the same, 1 when they dif
 - Things with a name are matched by name. A renamed step is one step gone and one step new.
 - Order counts only where it says something: the rows of a first-match table, the operands of an operation, the order of
   undoing. The order of the headings counts only through the order of undoing.
-- What only informs a person (section 1) is not compared. Promises in prose (`guarantee`, `mechanism`, `must`, the lines
-  under `Under failure`, what a failure carries) are compared as text.
+- What only informs a person (section 1) is not compared. Promises in prose (`guarantee`, `mechanism`, `must`, what a failure
+  carries) are compared as text.
 - Expressions are compared as they are built, not by algebra: `a + b` and `b + a` differ.
 
 ## 8. From a model back to a specification

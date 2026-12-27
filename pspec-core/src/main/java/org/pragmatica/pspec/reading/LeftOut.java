@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -12,6 +13,7 @@ import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.model.Action;
+import org.pragmatica.pspec.model.Call;
 import org.pragmatica.pspec.model.Condition;
 import org.pragmatica.pspec.model.Rule;
 import org.pragmatica.pspec.model.Step;
@@ -21,12 +23,13 @@ import org.pragmatica.pspec.refusal.Refusal;
 
 
 /// What a record says `optional` of may be missing although the record is there. So whoever uses such a field asks for it
-/// first. Other than for whole facts, this is refused whenever a step may run without it: the condition can always be written.
+/// first. The same holds for a whole fact that a condition or an invariant compares, and for one that keeps a call from happening
+/// twice. This is refused whenever a step may run without it: the condition can always be written.
 record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<String> absent) {
-    private static final Pattern THERE = Pattern.compile("([A-Z]\\w*(?:\\.\\w+)+) is (?:present|not missing)");
+    private static final Pattern THERE = Pattern.compile("([A-Z]\\w*(?:\\.\\w+)*) is (?:present|not missing)");
     private static final Pattern WHERE = Pattern.compile("(\\S+) where (\\w+) is over\\b.*", Pattern.DOTALL);
     private static final Pattern ASKED = Pattern.compile("[\\w.]+ is (?:not )?(?:present|missing)");
-    private static final Pattern PATH = Pattern.compile("\\b[A-Z]\\w*(?:\\.\\w+)+");
+    private static final Pattern PATH = Pattern.compile("\\b[A-Z]\\w*(?:\\.\\w+)*");
     private static final Pattern TEXT = Pattern.compile("\"[^\"]*\"");
     private static final String BECOMES = " becomes ";
 
@@ -41,6 +44,7 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
                          ofLists(),
                          ownOutput(),
                          process.stream().flatMap(one -> inSteps(one.order().steps())),
+                         process.stream().flatMap(one -> inInvariants(one.order().steps())),
                          process.stream().flatMap(one -> inOutput(one.order().steps())))
                      .flatMap(refusals -> refusals)
                      .toList();
@@ -164,14 +168,18 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
                                     .key()
                                     .equals("at most once per"))
                   .flatMap(key -> key.all("Path")
-                                     .flatMap(path -> parts(path.text()))
+                                     .flatMap(path -> Stream.concat(whole(path.text(),
+                                                                          steps),
+                                                                    parts(path.text())))
                                      .filter(part -> !isDemanded(part, _ -> false))
-                                     .filter(part -> Ways.ways(steps, names, absent).mayLack(part,
-                                                                                             Option.none()))
+                                     .filter(part -> mayLack(part,
+                                                             Option.none(),
+                                                             steps,
+                                                             List.of()))
                                      .map(part -> refusal(Fault.NOT_ALWAYS_THERE,
                                                           key.line(),
                                                           "the undo happens at most once per " + part
-                                                         + ", which its record may leave out")));
+                                                         + ", which may be missing; name facts that are always there")));
     }
 
     private Stream<Refusal> shown(List<Step> steps) {
@@ -180,8 +188,10 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
                     .stream()
                     .filter(use -> !use.optional())
                     .flatMap(use -> parts(use.path()).filter(part -> !isDemanded(part, _ -> false))
-                                         .filter(part -> Ways.ways(steps, names, absent).mayLack(part,
-                                                                                                 Option.none()))
+                                         .filter(part -> mayLack(part,
+                                                                 Option.none(),
+                                                                 steps,
+                                                                 List.of()))
                                          .limit(1)
                                          .map(part -> refusal(Fault.NOT_ALWAYS_THERE,
                                                               use.line(),
@@ -212,27 +222,151 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
     }
 
     private Stream<Map.Entry<String, Refusal>> inStep(Step step, List<Step> around) {
-        return Stream.concat(step.when().stream().flatMap(LeftOut::compared),
-                             used(step.action()))
-                     .flatMap(this::parts)
+        return Stream.of(lacking(step,
+                                 around,
+                                 step.when()
+                                     .stream()
+                                     .map(Condition::text)
+                                     .flatMap(LeftOut::compared)
+                                     .flatMap(path -> compared(path, around)),
+                                 part -> "step " + step.name()
+                                        + " asks about " + part
+                                        + ", which may be missing; say `runs when: " + part
+                                        + " is present and ...`"),
+                         lacking(step,
+                                 around,
+                                 used(step.action()).flatMap(this::parts),
+                                 part -> "step " + step.name()
+                                        + " uses " + part
+                                        + ", which its record may leave out; say `runs when: " + part
+                                        + " is present`" + (step.action() instanceof Action.Calls(var call)
+                                                            ? ", or say of " + call.name() + " that it can do without"
+                                                            : "")),
+                         lacking(step,
+                                 around,
+                                 leaves(step.action()).flatMap(LeftOut::once)
+                                       .flatMap(path -> Stream.concat(whole(path, around),
+                                                                      parts(path))),
+                                 part -> step.call()
+                                             .map(Call::name)
+                                             .or("the call")
+                                        + " happens at most once per " + part
+                                        + ", which may be missing when step " + step.name()
+                                        + " runs; name facts that are always there"))
+                     .flatMap(refusals -> refusals);
+    }
+
+    private Stream<Map.Entry<String, Refusal>> lacking(Step step,
+                                                       List<Step> around,
+                                                       Stream<String> parts,
+                                                       UnaryOperator<String> text) {
+        return parts.distinct()
+                    .filter(part -> !isDemanded(part,
+                                                name -> isCheckedBy(step, name)))
+                    .filter(part -> mayLack(part,
+                                            Option.some(step),
+                                            around,
+                                            List.of()))
+                    .map(part -> Map.entry(part,
+                                           refusal(Fault.NOT_ALWAYS_THERE,
+                                                   draft.line(step.name()),
+                                                   text.apply(part))));
+    }
+
+    private boolean mayLack(String part, Option<Step> user, List<Step> around, List<String> also) {
+        return Ways.ways(around, names, absent).mayLack(part, user, also);
+    }
+
+    private static boolean isCheckedBy(Step step, String invariant) {
+        return step.checks()
+                   .stream()
+                   .anyMatch(check -> check.name()
+                                           .equals(invariant));
+    }
+
+    // ---- invariants
+    private Stream<Refusal> inInvariants(List<Step> steps) {
+        return Supplied.invariants(List.of(own())).flatMap(group -> inInvariant(group, steps));
+    }
+
+    /// One that a step needs is asked when that step runs. One that no step needs is asked at the end.
+    private Stream<Refusal> inInvariant(List<Node> group, List<Step> steps) {
+        var name = group.stream().limit(1).map(Node::text).collect(Collectors.joining());
+        var users = users(name, steps, steps).toList();
+
+        return (users.isEmpty()
+                ? inInvariant(group, name, Option.none(), steps)
+                : users.stream()
+                       .flatMap(user -> inInvariant(group,
+                                                    name,
+                                                    Option.some(user.getKey()),
+                                                    user.getValue()))).distinct()
+                                                                      .map(part -> refusal(Fault.NOT_ALWAYS_THERE,
+                                                                                           line(group),
+                                                                                           name
+                                                                                          + " compares " + part
+                                                                                          + ", which may be missing; say `- when: " + part
+                                                                                          + " is present`"));
+    }
+
+    private Stream<String> inInvariant(List<Node> group, String name, Option<Step> user, List<Step> around) {
+        var scope = value(group, "for").collect(Collectors.joining(" "));
+        var when = value(group, "when").flatMap(Ways::parts).toList();
+        var must = value(group, "must hold").flatMap(Ways::parts).toList();
+        var also = Stream.concat(when.stream(),
+                                 must.stream().filter(part -> THERE.matcher(part).matches())).toList();
+
+        return Stream.concat(when.stream(),
+                             must.stream())
+                     .flatMap(LeftOut::compared)
+                     .filter(path -> !scope.matches(".*\\b" + Node.rootOf(path) + "\\b.*") || path.contains("."))
+                     .flatMap(path -> compared(path, around))
                      .distinct()
                      .filter(part -> !isDemanded(part,
-                                                 name -> step.checks()
-                                                             .stream()
-                                                             .anyMatch(check -> check.name()
-                                                                                     .equals(name))))
-                     .filter(part -> Ways.ways(around, names, absent).mayLack(part,
-                                                                              Option.some(step)))
-                     .map(part -> Map.entry(part,
-                                            refusal(Fault.NOT_ALWAYS_THERE,
-                                                    draft.line(step.name()),
-                                                    "step " + step.name()
-                                                   + " uses " + part
-                                                   + ", which its record may leave out; say `runs when: " + part
-                                                   + " is present`" + (step.action() instanceof Action.Calls(var call)
-                                                                       ? ", or say of " + call.name()
-                                                                        + " that it can do without"
-                                                                       : ""))));
+                                                 other -> user.filter(step -> isCheckedBy(step, other))
+                                                              .isPresent()))
+                     .filter(part -> mayLack(part, user, around, also));
+    }
+
+    /// Every step that needs the invariant, with the steps whose facts it can use.
+    private static Stream<Map.Entry<Step, List<Step>>> users(String invariant, List<Step> steps, List<Step> around) {
+        return steps.stream()
+                    .flatMap(step -> Stream.concat(isCheckedBy(step, invariant)
+                                                   ? Stream.of(Map.entry(step, around))
+                                                   : Stream.empty(),
+                                                   step.action() instanceof Action.ForEach each
+                                                   ? users(invariant,
+                                                           each.steps().steps(),
+                                                           Stream.concat(around.stream(),
+                                                                         each.steps().steps().stream())
+                                                                 .toList())
+                                                   : Stream.empty()));
+    }
+
+    private static int line(List<Node> group) {
+        return group.stream()
+                    .mapToInt(Node::line)
+                    .findFirst()
+                    .orElse(0);
+    }
+
+    // ---- what is meant by a path
+    /// The fact itself, if the input may leave it out or steps give it, and the parts of it that may be missing. What some items
+    /// of a list lack is refused by itself.
+    private Stream<String> compared(String path, List<Step> around) {
+        return Stream.concat(whole(path, around),
+                             names.mayMiss(path).stream().filter(part -> !part.inItem()).map(Names.MayMiss::path));
+    }
+
+    private Stream<String> whole(String path, List<Step> around) {
+        var fact = Node.rootOf(path);
+        boolean isFromSteps = !draft.known().given().contains(fact) && around.stream()
+                                                                             .anyMatch(step -> step.gives()
+                                                                                                   .contains(fact));
+
+        return absent.contains(fact) || isFromSteps
+               ? Stream.of(fact)
+               : Stream.empty();
     }
 
     private Stream<String> parts(String path) {
@@ -244,7 +378,7 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
     /// The fields that must be there for what a step does. Whoever takes a whole record knows what may be missing in it.
     private Stream<String> used(Action action) {
         return switch (action) {
-            case Action.Calls(var call) -> roots.stream().flatMap(root -> root.all("Leaf")).filter(leaf -> Declared.callName(leaf).equals(call.name())).flatMap(LeftOut::taken);
+            case Action.Calls _ -> leaves(action).flatMap(LeftOut::taken);
             case Action.Applies(var rule) -> roots.stream().flatMap(root -> root.all("Rule")).filter(node -> node.name()
                                                                                                                  .equals(rule.name())).flatMap(node -> asked(node,
                                                                                                                                                              rule));
@@ -252,24 +386,40 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
         };
     }
 
-    private static Stream<String> taken(Node leaf) {
-        var spared = Declared.canDoWithout(leaf);
-        var keys = Keys.keys(leaf.children(), "LeafKey");
-
-        return Stream.concat(keys.list("takes")
-                                 .filter(path -> !spared.contains(path) && !spared.contains(Node.rootOf(path))),
-                             keys.list("at most once per"));
+    private Stream<Node> leaves(Action action) {
+        return action instanceof Action.Calls(var call)
+               ? roots.stream()
+                      .flatMap(root -> root.all("Leaf"))
+                      .filter(leaf -> Declared.callName(leaf).equals(call.name()))
+               : Stream.empty();
     }
 
-    /// What a condition says of a field other than whether it is there.
-    private static Stream<String> compared(Condition condition) {
-        return condition.parts()
-                        .stream()
-                        .sorted()
-                        .map(part -> TEXT.matcher(part).replaceAll(""))
-                        .filter(part -> !ASKED.matcher(part).matches())
-                        .flatMap(part -> PATH.matcher(part).results())
-                        .map(MatchResult::group);
+    private static Stream<String> taken(Node leaf) {
+        var spared = Declared.canDoWithout(leaf);
+
+        return Keys.keys(leaf.children(),
+                         "LeafKey")
+                   .list("takes")
+                   .filter(path -> !spared.contains(path) && !spared.contains(Node.rootOf(path)));
+    }
+
+    /// What keeps the call from happening twice, apart from what it cannot do without anyway.
+    private static Stream<String> once(Node leaf) {
+        var taken = taken(leaf).collect(Collectors.toSet());
+
+        return Keys.keys(leaf.children(),
+                         "LeafKey")
+                   .list("at most once per")
+                   .filter(path -> !taken.contains(path));
+    }
+
+    /// The facts and fields of which a condition says something other than whether they are there.
+    private static Stream<String> compared(String condition) {
+        return Ways.parts(condition)
+                   .map(part -> TEXT.matcher(part).replaceAll(""))
+                   .filter(part -> !ASKED.matcher(part).matches())
+                   .flatMap(part -> PATH.matcher(part).results())
+                   .map(MatchResult::group);
     }
 
     /// What is asked of a whole list is refused by itself.
@@ -292,13 +442,15 @@ record LeftOut(String file, List<Node> roots, Draft draft, Names names, Set<Stri
     }
 
     // ---- what an invariant demands
-    /// One without `when` holds always. If it fails with a failure, only a step that asks for it can rely on it.
+    /// One without `when` holds always. If it fails with a failure, only a step that asks for it can rely on it. The same goes for
+    /// a fact that a step gives: saying that it is there does not make the step run.
     private boolean isDemanded(String part, Predicate<String> isChecked) {
         return Supplied.invariants(roots)
-                       .filter(group -> isAlways(group) && (!isAFailure(group) || group.stream()
-                                                                                       .limit(1)
-                                                                                       .map(Node::text)
-                                                                                       .anyMatch(isChecked)))
+                       .filter(group -> isAlways(group)
+                                        && (part.contains(".") && !isAFailure(group) || group.stream()
+                                                                                             .limit(1)
+                                                                                             .map(Node::text)
+                                                                                             .anyMatch(isChecked)))
                        .flatMap(group -> value(group, "must hold"))
                        .flatMap(text -> Stream.of(text.split(" and ")))
                        .map(text -> THERE.matcher(text.strip()))

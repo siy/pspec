@@ -80,16 +80,6 @@ A hold can expire while the payment runs; the seat may then be gone, and confirm
 - guarantee: Every recorded message is sent to the customer at least once within 24 hours of recording while the notifier accepts messages; duplicates are possible.
 - mechanism: The outbox row is durable before record returns; a retry worker resends until the notifier acknowledges, then deletes the row.
 
-#### Under failure
-- process crash: A message recorded before the crash stays in the outbox and is sent after restart.
-- node loss: Recording waits until the outbox's node is back; a recorded message is sent once it is back.
-- network partition: Recording waits on the minority side; sending waits until the notifier is reachable.
-- message loss: An unacknowledged message is sent again.
-- message duplication: The customer may receive a message more than once.
-- message reordering: Messages may reach the customer in any order.
-- clock skew: The 24 hours are measured on the worker's clock.
-- storage unavailable: Recording waits, and nothing is sent until the storage is back.
-
 ### SeatStoreLimits
 - operations: ReservationStore.claim, ReservationStore.confirm, ReservationStore.release, ReservationStore.unconfirm
 - guarantee: Per event, at most one SeatHold is in place per seat. A claim of a held or sold seat fails with SeatUnavailable.
@@ -98,13 +88,3 @@ A hold can expire while the payment runs; the seat may then be gone, and confirm
 #### SeatHeldOnce
 - for: SeatHold in place grouped by SeatHold.event, SeatHold.seat
 - must hold: `count of SeatHold <= 1`
-
-#### Under failure
-- process crash: A hold written before the crash stays in place.
-- node loss: Claims fail and unconfirms wait until the partition has a leader.
-- network partition: Claims fail and unconfirms wait until the partition has a leader.
-- message loss: A claim whose answer was lost is looked up by seat.
-- message duplication: A repeated claim fails with SeatUnavailable.
-- message reordering: does not apply: one leader orders every write of an event.
-- clock skew: does not apply: no write of the store reads a clock.
-- storage unavailable: Claims fail and unconfirms wait until the storage is back.

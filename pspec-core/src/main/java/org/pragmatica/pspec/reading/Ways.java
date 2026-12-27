@@ -71,13 +71,21 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
                : missing(fact, user, answers, all(answers));
     }
 
-    /// Whether `user` may run on some way without `part`, which a record may leave out. That a step asks for it, or runs only
-    /// after one that asked, is enough. With too many ways to look at, only what the step itself asks counts.
-    boolean mayLack(String part, Option<Step> user) {
-        var asked = new HashMap<Question, Set<String>>();
+    /// Whether `user` may run on some way without `fact`, which can also be a part of one that a record may leave out. That a step
+    /// asks for it, or runs only after one that asked, is enough. `also` are other conditions that hold then. With too many ways
+    /// to look at, only what is asked right here counts.
+    boolean mayLack(String fact, Option<Step> user, List<String> also) {
+        if (givers(fact).anyMatch(Ways::isSure)) {
+            return false;
+        }
 
-        user.onPresent(step -> askWhen(step, asked, new HashSet<>()));
-        askGivers(part, asked, new HashSet<>());
+        var hold = also.stream().map(Ways::test).toList();
+        var asked = new HashMap<Question, Set<String>>();
+        var seen = new HashSet<String>();
+
+        user.onPresent(step -> askWhen(step, asked, seen));
+        hold.forEach(test -> ask(test, asked, seen));
+        askGivers(fact, asked, seen);
         var answers = asked.entrySet()
                            .stream()
                            .collect(Collectors.toMap(Map.Entry::getKey,
@@ -85,13 +93,36 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
                                                                       entry.getValue())));
 
         return isTooMany(answers)
-               ? user.filter(step -> tests(step).anyMatch(test -> isThere(test, part)))
-                     .isEmpty()
+               ? Stream.concat(user.stream().flatMap(Ways::tests),
+                               hold.stream())
+                       .noneMatch(test -> isThere(test, fact))
                : all(answers).stream()
-                    .anyMatch(way -> user.filter(step -> !runs(step,
-                                                               way,
-                                                               Set.of()))
-                                         .isEmpty() && !"present".equals(way.get(Question.question(Kind.THERE, part))));
+                    .filter(way -> hold.stream()
+                                       .allMatch(test -> test.holds(answer(test.question(),
+                                                                           way,
+                                                                           Set.of()))))
+                    .filter(way -> user.filter(step -> !runs(step,
+                                                             way,
+                                                             Set.of()))
+                                       .isEmpty())
+                    .anyMatch(way -> isPart(fact)
+                                     ? !"present".equals(way.get(Question.question(Kind.THERE, fact)))
+                                     : !isGiven(fact,
+                                                way,
+                                                Set.of()));
+    }
+
+    private static boolean isSure(Step step) {
+        return step.when()
+                   .isEmpty()
+               && !step.fallback()
+               && step.instead()
+                      .isEmpty();
+    }
+
+    /// The conditions that a text joins with `and`.
+    static Stream<String> parts(String text) {
+        return AND.splitAsStream(text).map(String::strip);
     }
 
     private static boolean isThere(Test test, String part) {
@@ -315,8 +346,7 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
         return step.when()
                    .stream()
                    .map(Condition::text)
-                   .flatMap(AND::splitAsStream)
-                   .map(String::strip)
+                   .flatMap(Ways::parts)
                    .map(Ways::test);
     }
 
@@ -335,14 +365,6 @@ record Ways(List<Step> steps, Names names, Set<String> optional) {
                                            is.group(1)),
                          is.group(2) != null,
                          answers);
-    }
-
-    /// The facts whose absence the condition of a step asks about.
-    static Set<String> askedFor(Step step) {
-        return tests(step).map(Test::question)
-                    .filter(question -> question.kind() == Kind.THERE)
-                    .map(question -> Node.rootOf(question.about()))
-                    .collect(Collectors.toSet());
     }
 
     private static String words(Question question, String answer, List<String> answers) {
