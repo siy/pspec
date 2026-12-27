@@ -89,6 +89,7 @@ record Resolver(String file,
                                  outputs(order),
                                  specifications(),
                                  repetitions(order),
+                                 collections(order),
                                  Transactions.transactions(file, draft, order, calls).refusals().stream())
                              .flatMap(all -> all)
                              .toList();
@@ -112,6 +113,55 @@ record Resolver(String file,
         return Repetitions.repetitions(file, draft, order, calls)
                           .refusals()
                           .stream();
+    }
+
+    /// What a `For each` collects is declared, and some step in it gives the items.
+    private Stream<Refusal> collections(Order order) {
+        return loops().flatMap(each -> each.collected()
+                                           .stream()
+                                           .flatMap(list -> collection(each, list, order)));
+    }
+
+    private Stream<Refusal> collection(Each each, String list, Order order) {
+        if (!types.containsKey(list)) {
+            return Stream.of(refusal(Fault.UNDECLARED,
+                                     each.line(),
+                                     list
+                                    + " is collected here and declared nowhere; say under `## Facts` what it is a list of, or leave out `, collected as " + list
+                                    + "` when nothing uses it"));
+        }
+
+        var element = elementOf(list);
+
+        if (element.isEmpty()) {
+            return Stream.of(refusal(Fault.NEVER_FILLED,
+                                     each.line(),
+                                     list
+                                    + " is collected here, so it is a list; it is declared as `" + types.get(list)
+                                    + "`"));
+        }
+
+        return isGivenIn(order, each.name(), element)
+               ? Stream.empty()
+               : Stream.of(refusal(Fault.NEVER_FILLED,
+                                   each.line(),
+                                   list
+                                  + " is a list of " + element
+                                  + ", and no step here gives one; leave out `, collected as " + list
+                                  + "`, or let a step give it"));
+    }
+
+    private static boolean isGivenIn(Order order, String loop, String element) {
+        return order.find(loop)
+                    .map(Step::action)
+                    .stream()
+                    .filter(Action.ForEach.class::isInstance)
+                    .map(Action.ForEach.class::cast)
+                    .flatMap(each -> each.steps()
+                                         .steps()
+                                         .stream())
+                    .anyMatch(step -> step.gives()
+                                          .contains(element));
     }
 
     // ---- names
@@ -169,7 +219,7 @@ record Resolver(String file,
 
     /// What is collected is there only when every item is done.
     private Result<List<Step>> withoutItsOwnList(List<Step> steps, Each each) {
-        if (each.list().equals(each.collected())) {
+        if (each.collected().filter(each.list()::equals).isPresent()) {
             return refusal(Fault.CYCLE,
                            each.line(),
                            "this `For each` goes over " + each.list()
@@ -178,12 +228,14 @@ record Resolver(String file,
 
         return refuseAll(steps,
                          steps.stream()
-                              .filter(step -> step.uses()
-                                                  .contains(each.collected()))
+                              .filter(step -> each.collected()
+                                                  .filter(step.uses()::contains)
+                                                  .isPresent())
                               .map(step -> refusal(Fault.CYCLE,
                                                    each.line(),
                                                    "step " + step.name()
                                                   + " uses " + each.collected()
+                                                                   .or("")
                                                   + ", which is complete only after the last item; move it out of this `For each`"))
                               .toList());
     }
@@ -341,9 +393,12 @@ record Resolver(String file,
         uses.add(each.list());
 
         return Step.step(each.name(),
-                         Action.ForEach.forEach(each.item(), each.list(), elementOf(each.collected()), order),
+                         Action.ForEach.forEach(each.item(),
+                                                each.list(),
+                                                each.collected().map(this::elementOf).or(""),
+                                                order),
                          uses,
-                         Set.of(each.collected()),
+                         each.collected().stream().collect(Collectors.toSet()),
                          List.of(),
                          Option.none(),
                          false,

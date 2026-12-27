@@ -342,6 +342,22 @@ class RepetitionTest {
     }
 
     @Test
+    void read_refusesACollectedList_thatNothingFills() throws IOException {
+        var text = Files.readString(CORPUS.resolve("invite-guests.ps.md"));
+
+        assertThat(check(text.replace("- Badges: list of Badge\n", ""))).contains("PS114 Badges is collected here and declared nowhere");
+        assertThat(check(text.replace("- Badges: list of Badge\n", "- Badges: value text\n"))).contains("PS144 Badges is collected here, so it is a list; it is declared as `value text`");
+        assertThat(check(text.replace("- Badges: list of Badge\n", "- Badges: list of Guest\n"))).contains("PS144 Badges is a list of Guest, and no step here gives one");
+    }
+
+    @Test
+    void read_takesOnesThatCollectNothing() throws IOException {
+        var text = Files.readString(CORPUS.resolve("invite-guests.ps.md")).replaceAll(", collected as \\w+", "").replace("- rooms: Rooms\n", "").replace("- needs: Rooms\n", "").replace("- fact: Badges\n", "- fact: Guests\n");
+
+        assertThat(check(text)).isEmpty();
+    }
+
+    @Test
     void read_refuses_whenAStepGivesWhatItUsesUp() {
         assertThat(check(GROUP.replace("- takes: TravellerId, Seats\n- gives: TicketsSent\n", "- takes: TravellerId, SeatHolds\n- gives: SeatHolds\n- replaces: SeatHolds\n"))).contains("PS207 step sendTickets uses SeatHolds, which it gives itself");
         assertThat(check(GROUP.replace("collected as SeatHolds", "collected as Passengers"))).contains("PS207 this `For each` goes over Passengers, which it collects itself");

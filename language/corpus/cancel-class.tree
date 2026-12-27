@@ -1,0 +1,20 @@
+Cancel a class
+├─ check the input: class, reason       ✗ InvalidInput
+├─ find class                           ✗ ClassUnknown
+├─ close class
+│  └─ only if: class not started        ✗ ClassAlreadyStarted
+├─ find bookings
+├─ for each booking collected as refunds
+│  ├─ refund credit                     ✗ PaymentsUnreachable, BookingNeverPaid
+│  │  ├─ when it fails with BookingNeverPaid, undo in this order: for
+│  │  │    each booking from the last (give voucher if done, list refund
+│  │  │    if done, refund credit if done (may fail: ChargeRefused)),
+│  │  │    close class
+│  │  └─ if it fails with PaymentsUnreachable, instead:
+│  │     └─ list refund
+│  └─ give voucher  (if booking tier is gold)
+├─ for each booking
+│  └─ send message  (cannot be undone)  ✗ MessageNotSent
+│     └─ if that fails, instead:
+│        └─ note unsent  (cannot be undone)
+└─ result: closed class

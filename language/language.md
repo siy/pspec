@@ -78,7 +78,7 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | On invalid input | attributes | `fails with`, `problems reported` |
 | Output | `- fact: <Name>` first, then fields | `- field: <Fact or Fact.field>`, or `- field: <Fact>, optional` when it may be missing |
 | Failures | one per failure the caller can get, and no other | `- Name` or `- Name: carries <what>` |
-| Steps | `### <step>`, or `### For each <Item> of <List>, collected as <Name>` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
+| Steps | `### <step>`, or `### For each <Item> of <List>[, collected as <Name>]` with `####` steps | `runs when`, `does`, `needs`, `if it fails`; in a draft also `must follow` |
 | Undo | attributes | `inverse: <spec> \| cannot be undone`, `at most once per` |
 | States | one per state, the first is where it begins | `- <State>` |
 | Transitions | one per process, state and result | `- <spec>: <State> to <State>`, then `, after <time>` and `, when <Fact> is <case>` where needed |
@@ -223,6 +223,9 @@ neither can be undone.
 When a step fails for one item, the process fails, and what was done for every other item is undone too. One change that
 cannot be undone, for any item, and nothing more is undone. A step that uses up the item takes only that item out of place:
 in [book a group](corpus/book-group.ps.md) a seat that was confirmed is cancelled, and one that was only held is released.
+
+`, collected as <Name>` gathers what the steps give for the items into a list, for the steps after it. The list is declared, and
+some step inside gives its items. A `For each` that gives nothing, such as one that sends messages, leaves it out.
 
 A step inside it can run for some items only, by its `runs when`; then the collected list has fewer items.
 

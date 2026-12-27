@@ -442,8 +442,9 @@ record Sections(Fields model) {
     private static Stream<String> part(Fields part) {
         return isSaid(part, "each")
                ? part("### For each " + text(part, "each")
-                     + " of " + text(part, "of")
-                     + ", collected as " + text(part, "collectedAs"),
+                     + " of " + text(part, "of") + (isSaid(part, "collectedAs")
+                                                    ? ", collected as " + text(part, "collectedAs")
+                                                    : ""),
                       items(part, "steps").flatMap(step -> step("####", step)))
                : step("###", part);
     }

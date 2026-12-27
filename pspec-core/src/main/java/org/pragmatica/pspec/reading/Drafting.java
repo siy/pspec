@@ -137,12 +137,12 @@ final class Drafting {
         };
     }
 
-    /// `For each <Item> of <List>, collected as <Name>`, then the names and keys of its steps.
+    /// `For each <Item> of <List>, collected as <Name>`, where the last may be left out, then the names and keys of its steps.
     private static Each each(Node node) {
         var names = node.children("Name").stream().map(Node::text).toList();
-        var steps = Invariants.grouped(node.children()).stream().skip(3).map(Drafting::one).toList();
+        var steps = Invariants.grouped(node.children()).stream().skip(2).map(Drafting::one).toList();
 
-        return Each.each(nameOf(node), names.get(0), names.get(1), names.get(2), steps, node.line());
+        return Each.each(nameOf(node), names.get(0), names.get(1), collectedAs(node), steps, node.line());
     }
 
     /// Several can go over one list; then each is also called after what it collects.
@@ -158,8 +158,13 @@ final class Drafting {
                               .count();
 
         return "for each " + names.getFirst() + (same > 1
-                                                 ? " collected as " + names.get(2)
+                                                 ? collectedAs(repetition).map(list -> " collected as " + list)
+                                                              .or(" doing " + names.get(2))
                                                  : "");
+    }
+
+    static Option<String> collectedAs(Node repetition) {
+        return Option.from(repetition.children("CollectedAs").stream().findFirst()).map(Node::name);
     }
 
     private static One one(List<Node> nodes) {
