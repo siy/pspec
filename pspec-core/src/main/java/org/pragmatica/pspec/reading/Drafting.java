@@ -185,8 +185,13 @@ final class Drafting {
                                                           .list()).or(List.of()),
                        key(keys, "if it fails").map(node -> node.pair()
                                                                 .value())
-                          .filter(value -> value.startsWith("try "))
-                          .map(value -> value.substring(4)),
+                          .flatMap(Fallback::fallback)
+                          .map(Fallback::step),
+                       key(keys, "if it fails").map(node -> node.pair()
+                                                                .value())
+                          .flatMap(Fallback::fallback)
+                          .map(Fallback::onlyFor)
+                          .or(List.of()),
                        name.line());
     }
 

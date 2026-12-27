@@ -73,7 +73,7 @@ end Nested
 
 /-- The reader is told what is done when a step inside fails: what is undone reaches across both. -/
 theorem nested_is_right {n : Nested} (hn : n.wellFormed = true) (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool)
-    (hh : History n.opened w ended) (hf : mayStart n.opened w ended f = true) (hi : at? n.opened f (·.instead == none) = true) :
+    (hh : History n.opened w ended) (hf : mayStart n.opened w ended f = true) (hi : handsOver n.opened w f = false) :
     (derive n.opened f).read (succeeded n.opened w ended) fails = (ending n.opened (succeeded n.opened w ended) fails).read := by
   unfold Nested.wellFormed at hn
   simp only [Bool.and_eq_true] at hn

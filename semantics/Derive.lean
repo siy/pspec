@@ -170,10 +170,10 @@ theorem accepted_is_clean_or_recorded {p : Process} (hp : wellFormed p = true) (
   clean_or_recorded (usesUpEarlier_of_wellFormed hp) done fails
 
 /-- The derivation is right: in every world, after everything that can have happened when `f` fails and with it the process, the
-reader expects what is done. -/
+reader expects what is done. `f` may have a fallback, as long as it is not tried: it is not for this failure. -/
 def DerivationIsRight : Prop :=
   ∀ (p : Process), wellFormed p = true → ∀ (w : World) (ended : List Nat) (f : Nat) (fails : Nat → Bool),
-    History p w ended → mayStart p w ended f = true → at? p f (·.instead == none) = true →
+    History p w ended → mayStart p w ended f = true → handsOver p w f = false →
       (derive p f).read (succeeded p w ended) fails = (ending p (succeeded p w ended) fails).read
 
 end PS

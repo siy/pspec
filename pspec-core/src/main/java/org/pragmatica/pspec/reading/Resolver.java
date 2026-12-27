@@ -297,6 +297,7 @@ record Resolver(String file,
                          one.when(),
                          one.fallback(),
                          instead,
+                         one.onlyFor(),
                          checks);
     }
 
@@ -347,6 +348,7 @@ record Resolver(String file,
                          Option.none(),
                          false,
                          Option.none(),
+                         List.of(),
                          List.of());
     }
 
@@ -445,8 +447,7 @@ record Resolver(String file,
         var listed = draft.failures().names();
 
         draft.request().failure().onPresent(reach::add);
-        Opened.withItems(order).filter(step -> step.instead()
-                                                   .isEmpty()).map(Step::failures).forEach(reach::addAll);
+        Opened.withItems(order).map(Step::ending).forEach(reach::addAll);
         draft.invariants().stream().flatMap(invariant -> invariant.failure()
                                                                   .stream()).forEach(reach::add);
         var extra = listed.stream().filter(name -> !reach.contains(name)).toList();

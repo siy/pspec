@@ -57,7 +57,8 @@ def once (size : Nat) (deep : Bool) : Gen Plan := do
       loops := loops.take kept ++ if ← oneIn 3 then [] else [⟨list, i⟩]
     let this ← planned i loops plan (if deep || loops.isEmpty then [0, 1] else [])
     if let some tag := this.step.fallback then
-      plan := plan.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
+      let onlySome ← oneIn 2
+      plan := plan.modify (i - 1) fun s => { s with step := { s.step with instead := some tag, onlySome } }
     plan := plan ++ [this]
   return withWaits plan
 
@@ -139,7 +140,8 @@ def written (size : Nat) : Gen Written := do
       let this ← if loops.isEmpty then usingUp (open_.filter (!·.name.startsWith "P")).getLast? this
         else if i == 0 then usingUp (item.filter (!·.name.startsWith "P")) this else pure this
       if let some tag := this.step.fallback then
-        steps := steps.modify (i - 1) fun s => { s with step := { s.step with instead := some tag } }
+        let onlySome ← oneIn 2
+        steps := steps.modify (i - 1) fun s => { s with step := { s.step with instead := some tag, onlySome } }
       steps := steps ++ [this]
     all := { all with plan := all.plan ++ steps }
     if loops.isEmpty then open_ := open_ ++ (steps.flatMap (·.step.gives.filter (!·.lists.isEmpty))).eraseDups

@@ -7,7 +7,8 @@ import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.process.Process;
 
 
-/// One step with every name in it resolved. `instead` names the step that runs when this one fails.
+/// One step with every name in it resolved. `instead` names the step that runs when this one fails,
+/// with one of `onlyFor` if that names any.
 public record Step(String name,
                    Action action,
                    Set<String> uses,
@@ -16,6 +17,7 @@ public record Step(String name,
                    Option<Condition> when,
                    boolean fallback,
                    Option<String> instead,
+                   List<String> onlyFor,
                    List<Invariant> checks) {
     public static Step step(String name,
                             Action action,
@@ -25,8 +27,9 @@ public record Step(String name,
                             Option<Condition> when,
                             boolean fallback,
                             Option<String> instead,
+                            List<String> onlyFor,
                             List<Invariant> checks) {
-        return new Step(name, action, uses, gives, failures, when, fallback, instead, checks);
+        return new Step(name, action, uses, gives, failures, when, fallback, instead, onlyFor, checks);
     }
 
     public Option<Call> call() {
@@ -70,11 +73,22 @@ public record Step(String name,
                    .isPresent();
     }
 
+    /// The failures of this step that end the process, because nothing is tried instead.
+    public List<String> ending() {
+        return instead.isEmpty()
+               ? failures
+               : onlyFor.isEmpty()
+                 ? List.of()
+                 : failures.stream()
+                           .filter(failure -> !onlyFor.contains(failure))
+                           .toList();
+    }
+
     /// Whether this step, or a check in front of it, can end the process.
     public boolean canFailProcess() {
-        return instead.isEmpty() && !failures.isEmpty() || checks.stream()
-                                                                 .anyMatch(check -> check.failure()
-                                                                                         .isPresent());
+        return ! ending().isEmpty() || checks.stream()
+                                             .anyMatch(check -> check.failure()
+                                                                     .isPresent());
     }
 
     /// The same, but a step that runs another specification only fails here when it is not started, or refuses what it

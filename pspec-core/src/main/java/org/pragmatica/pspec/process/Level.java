@@ -42,6 +42,7 @@ record Level(UnaryOperator<String> names,
                          conditions(step, around),
                          step.fallback(),
                          step.instead().map(names::apply),
+                         step.onlyFor(),
                          step.checks());
     }
 

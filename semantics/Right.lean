@@ -922,10 +922,7 @@ theorem read_parts {g : Nat → Option Reversal} {h : Reversal → Bool} {T : Na
 theorem derivation_is_right : DerivationIsRight := by
   intro p hp w ended f fails hh hf hi
   have wf := wf_of_wellFormed hp
-  have cs := canStart hf (by
-    obtain ⟨s, hs, h⟩ := at?_iff.mp hi
-    unfold handsOver at?
-    simp [hs, beq_iff_eq.mp h])
+  have cs := canStart hf hi
   have hd := history_done hh
   have place := mem_inPlace wf.toShape hh
   generalize succeeded p w ended = done at cs hd place

@@ -20,7 +20,7 @@ def check (derive : Plan → Nat → Told) (t : Plan) : Gen (Nat × Option Strin
     for ended in ← walk p w [] do
       let done := succeeded p w ended
       for k in List.range p.length do
-        if mayStart p w ended k && at? p k (·.instead == none) then
+        if mayStart p w ended k && !handsOver p w k then
           for fails in [[], ← some? 2 done, done] do
             checked := checked + 1
             let told := (derive t (node k).1).readEach t count (done.map node) (fun n => fails.any (node · == n))

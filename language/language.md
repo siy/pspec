@@ -120,8 +120,13 @@ undone` is an answer. Only an inverse itself, and the call for the reconciliatio
 
 **A step without `if it fails` fails the process** when it fails. `if it fails: try <step>` runs another step instead,
 one that has `runs when: as fallback`; the failure then goes no further. What is tried goes on as if the step had never run.
-So when that step runs another specification, a failure in there must leave nothing behind: no change that cannot be undone,
-and nothing used up that its undo does not surely bring back.
+
+**A fallback may be for some failures only:** `if it fails: try sendInvoice, only for ProviderUnavailable`. With any other failure
+the process fails and is undone, as without a fallback: [this order](corpus/pay-on-credit.ps.md) is not sent on credit to somebody whose
+card was declined. Without `only for`, it is for every failure. A failure that the step cannot have is refused.
+
+**When the step runs another specification**, a failure in there must leave nothing behind: no change that cannot be undone,
+and nothing used up that its undo does not surely bring back. Such a fallback is for every failure; `only for` is refused.
 
 **Two good endings** need the same. When there is no place, somebody goes on the waiting list, and that is no failure of the process.
 The step that holds the place says `if it fails: try joinWaitingList`, and every step that is only for those with a place says

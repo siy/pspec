@@ -228,6 +228,7 @@ class OtherSpecificationTest {
                          .replace("#### send\n", "#### owe\n- takes: Order\n- gives: Paid\n- can fail with: NotPaid\n- effect: none\n#### send\n");
 
         assertThat(check(outer, INNER)).isEmpty();
+        assertThat(check(outer.replace("try owe\n", "try owe, only for NotPaid\n"), INNER)).contains("PS116 step pay tries owe only for NotPaid, and runs another specification");
         assertThat(check(outer, telling(INNER.replace("- inverse: release\n", "- inverse: cannot be undone\n")))).contains("PS116 step pay runs pay-order, which can fail after a change that cannot be undone");
     }
 

@@ -268,6 +268,7 @@ public record Scope(Order order,
                            step.when(),
                            step.fallback(),
                            step.instead(),
+                           step.onlyFor(),
                            step.checks())
                : step;
     }

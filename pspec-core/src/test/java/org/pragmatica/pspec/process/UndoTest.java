@@ -192,7 +192,7 @@ class UndoTest {
     @Test
     void undo_ends_whenStepsThatExcludeEachOtherUseUpWhatTheOtherGives() {
         var steps = List.of(step("giveP", "P", Set.of(), "A is y"), step("giveQ", "Q", Set.of(), "A is x"), step("p", "P", Set.of("Q"), "A is x"), step("q", "Q", Set.of("P"), "A is y"),
-                            Step.step("last", Action.Calls.calls(Call.call("last", Set.of(), Option.none(), List.of("Failed"), false, Inverse.Absent.UNSTATED, Set.of(), Set.of())), Set.of(), Set.of(), List.of("Failed"), Option.none(), false, Option.none(), List.of()));
+                            Step.step("last", Action.Calls.calls(Call.call("last", Set.of(), Option.none(), List.of("Failed"), false, Inverse.Absent.UNSTATED, Set.of(), Set.of())), Set.of(), Set.of(), List.of("Failed"), Option.none(), false, Option.none(), List.of(), List.of()));
         var calls = steps.stream().flatMap(step -> step.call().stream()).collect(Collectors.toMap(call -> "undo-" + call.name(), call -> Call.call("undo-" + call.name(), Set.of(), Option.none(), List.of(), true, Inverse.Absent.UNSTATED, Set.of(), call.replaces())));
         var order = Order.order(steps).fold(() -> { throw new AssertionError("no cycle"); }, one -> one);
 
@@ -203,6 +203,6 @@ class UndoTest {
     private static Step step(String name, String gives, Set<String> replaces, String when) {
         var call = Call.call(name, replaces, Option.some(gives), List.of(), true, Inverse.By.by("undo-" + name), replaces, Set.of());
 
-        return Step.step(name, Action.Calls.calls(call), replaces, Set.of(gives), List.of(), Option.some(Condition.condition(when, Set.of("A"))), false, Option.none(), List.of());
+        return Step.step(name, Action.Calls.calls(call), replaces, Set.of(gives), List.of(), Option.some(Condition.condition(when, Set.of("A"))), false, Option.none(), List.of(), List.of());
     }
 }

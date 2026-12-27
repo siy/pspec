@@ -200,6 +200,7 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                               .flatMap(step -> fallback(step,
                                                         triedBefore(step, steps).toList(),
                                                         steps)),
+                         steps.stream().flatMap(this::onlyFor),
                          inside)
                      .flatMap(refusals -> refusals);
     }
@@ -222,6 +223,32 @@ record Contradictions(String file, Node root, Draft draft, Map<String, Call> cal
                                                                "is the fallback of step " + one.name()
                                                               + " and of step " + other.name()
                                                               + "; both can run and fail, so give each its own")));
+    }
+
+    /// When another specification fails, some of its steps could end this process too and others not, and nothing says
+    /// what is undone in the end.
+    private Stream<Refusal> onlyFor(Step step) {
+        var tries = "tries " + step.instead().or("") + " only for ";
+
+        return step.opened()
+                   .isPresent() && !step.onlyFor()
+                                        .isEmpty()
+               ? Stream.of(refusal(Fault.CANNOT_TRY,
+                                   step,
+                                   tries + String.join(", ", step.onlyFor())
+                                  + ", and runs another specification; what is tried instead of one is for every failure, so leave out `only for`"))
+               : step.onlyFor()
+                     .stream()
+                     .filter(failure -> !step.failures()
+                                             .contains(failure))
+                     .map(failure -> refusal(Fault.NOT_ITS_FAILURE,
+                                             step,
+                                             tries + failure
+                                            + ", which it cannot fail with; it can fail with " + (step.failures()
+                                                                                                      .isEmpty()
+                                                                                                  ? "nothing"
+                                                                                                  : String.join(", ",
+                                                                                                                step.failures()))));
     }
 
     private Stream<Refusal> both(Step step, Step other, List<Step> all) {

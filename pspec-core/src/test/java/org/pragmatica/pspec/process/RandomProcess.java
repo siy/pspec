@@ -110,7 +110,7 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         var call = step.change().unwrap();
         var inside = Call.call(call.name(), call.takes(), call.gives(), call.failures(), true, Inverse.OfTransaction.ofTransaction("T" + i, "undoT" + i), call.replaces(), call.restores());
 
-        return Step.step(step.name(), Action.Calls.calls(inside), step.uses(), step.gives(), step.failures(), when, false, Option.none(), step.checks());
+        return Step.step(step.name(), Action.Calls.calls(inside), step.uses(), step.gives(), step.failures(), when, false, Option.none(), List.of(), step.checks());
     }
 
     /// With conditions, a step is sometimes the other way to get what the step before it gives.
@@ -135,11 +135,11 @@ record RandomProcess(Order order, Map<String, Call> calls) {
         calls.put("undo" + i, Call.call("undo" + i, Set.of(gives), Option.none(), List.of("NotUndone" + i), true, Inverse.Absent.UNSTATED, Set.of(), set(restores)));
         calls.put("do" + i, call);
         return Step.step("s" + i, Action.Calls.calls(call), Set.copyOf(uses), Set.of(gives), call.failures(),
-                         when.map(text -> Condition.condition(text, Set.of())), fallback, Option.none(), List.of());
+                         when.map(text -> Condition.condition(text, Set.of())), fallback, Option.none(), List.of(), List.of());
     }
 
     private static Step trying(Step step, String instead) {
-        return Step.step(step.name(), step.action(), step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), Option.some(instead), step.checks());
+        return Step.step(step.name(), step.action(), step.uses(), step.gives(), step.failures(), step.when(), step.fallback(), Option.some(instead), List.of(), step.checks());
     }
 
     private static Set<String> set(Option<String> name) {
