@@ -180,13 +180,21 @@ record ProcessTree(Canvas canvas, Scope scope, Order order) {
 
         return headed(prefix,
                       last,
-                      words(step.name()) + (notes.isEmpty()
-                                            ? ""
-                                            : "  (" + String.join("; ", notes) + ")"),
+                      heading(step) + (notes.isEmpty()
+                                       ? ""
+                                       : "  (" + String.join("; ", notes) + ")"),
                       step.opened().isPresent()
                       ? List.of()
                       : step.failures(),
                       below);
+    }
+
+    /// The steps of a `For each` stand below it, so one that collects nothing needs no more of a name here.
+    private static String heading(Step step) {
+        return step.action() instanceof Action.ForEach each && each.element()
+                                                                   .isEmpty()
+               ? "for each " + words(each.item())
+               : words(step.name());
     }
 
     private static String rule(Step step) {

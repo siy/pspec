@@ -138,6 +138,8 @@ A copy of a book
 - [Lend a class set](corpus/lend-class-set.ps.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
 - [Book a group](corpus/book-group.ps.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
 - [Invite guests](corpus/invite-guests.ps.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.
+- [Cancel a class](corpus/cancel-class.ps.md) ([tree](corpus/cancel-class.tree)): refunds for everybody, a way out when payments are down, and messages that cannot be taken back.
+- [Pay an order](corpus/pay-on-credit.ps.md) ([tree](corpus/pay-on-credit.tree)): an invoice when the payment provider is down, but not when the card is declined.
 - [Book a trip](corpus/book-trip.ps.md) ([tree](corpus/book-trip.tree)): one step runs another specification, [take payment](corpus/take-payment.ps.md), which [refund payment](corpus/refund-payment.ps.md) undoes.
 - [Take a place](corpus/take-place.ps.md) ([tree](corpus/take-place.tree)): a queue, two ways to a place, and an offer that may not be returned.
 - [Issue an invoice](corpus/issue-invoice.ps.md) ([tree](corpus/issue-invoice.tree)): tax rules that change on a date, formulas, rounding and totals.

@@ -80,8 +80,8 @@ record Draft(String title,
         }
     }
 
-    record Each(String name, String item, String list, String collected, List<One> steps, int line) implements Part {
-        static Each each(String name, String item, String list, String collected, List<One> steps, int line) {
+    record Each(String name, String item, String list, Option<String> collected, List<One> steps, int line) implements Part {
+        static Each each(String name, String item, String list, Option<String> collected, List<One> steps, int line) {
             return new Each(name, item, list, collected, steps, line);
         }
     }

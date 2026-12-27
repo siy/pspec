@@ -19,6 +19,8 @@ import org.pragmatica.pspec.refusal.Refusal;
 /// A step that cannot be undone waits for every step that can still fail. Otherwise the process fails, and what it did stays,
 /// only because somebody forgot to say which comes first.
 record TooEarly(String file, Draft draft, Process process) {
+    private static final String COLLECT = "collect what is given for each item there (`, collected as <Name>`)";
+
     /// `loop` is the step that does the `For each` in which `step` stands, and `order` has what stands beside it there.
     private record Failing(Step step, Option<Step> loop, Order order, List<String> early) {
         static Failing failing(Step step, Option<Step> loop, Order order, List<String> early) {
@@ -91,9 +93,22 @@ record TooEarly(String file, Draft draft, Process process) {
                                               .collect(Collectors.joining(", and ")));
     }
 
+    private static boolean collectsNothing(Failing failing) {
+        return failing.loop()
+                      .filter(loop -> loop.gives()
+                                          .isEmpty())
+                      .isPresent();
+    }
+
     private static String advice(String early, Failing failing) {
         if (failing.isBesideInEach(early)) {
-            return "do it in a `For each` of its own, over what this one collects";
+            return collectsNothing(failing)
+                   ? COLLECT + ", and do this one in a `For each` of its own that needs `<Name>`"
+                   : "do it in a `For each` of its own, over what this one collects";
+        }
+
+        if (collectsNothing(failing)) {
+            return COLLECT + ", and let this one wait with `- needs: <Name>`";
         }
 
         return Option.from(failing.loop().or(failing.step()).gives().stream().sorted().findFirst()).fold(() -> "let step " + failing.step()

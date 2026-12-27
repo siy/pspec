@@ -64,7 +64,8 @@ CaseName     <- (!KwAnd !KwOr Name)+
 
 # ---- steps
 Steps        <- SecSteps Para* (Step / Repetition)+
-Repetition   <- HForEach Name KwOf Name Comma KwCollected KwAs Name Para* (H4 Name Para* StepKey+)+
+Repetition   <- HForEach Name KwOf Name CollectedAs? Para* (H4 Name Para* StepKey+)+
+CollectedAs  <- Comma KwCollected KwAs Name
 Step         <- H3 Name Para* StepKey+
 RunsWhen     <- KwAlways / KwAs KwFallback / Condition
 IfFails      <- KwTry Name OnlyFor? / KwThe KwProcess KwFails Rest

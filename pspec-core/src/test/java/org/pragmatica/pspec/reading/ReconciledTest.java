@@ -24,6 +24,7 @@ class ReconciledTest {
         book-trip.ps.md;    when step issueTicket fails, undoing takePayment may fail
         book-group.ps.md;   when step confirmSeat fails, undoing takePayment may fail
         take-place.ps.md;   when step confirmPlace fails, undoing acceptOffer may fail
+        cancel-class.ps.md; when step refundCredit fails, undoing refundCredit for another item may fail
         buy-ticket.ps.md;   ''
         reimburse-expense-claim.ps.md; when step
         """)

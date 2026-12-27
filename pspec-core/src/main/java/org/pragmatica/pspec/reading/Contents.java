@@ -620,13 +620,14 @@ record Contents(Node root, Names names, Expressions expressions) {
         return switch (node.kind()) {
             case "Step" -> Stream.of(step(node.children()));
             case "Repetition" -> Stream.of(repetition(Drafting.nameOf(node),
+                                                      Drafting.collectedAs(node),
                                                       Invariants.grouped(node.children())));
             default -> Stream.empty();
         };
     }
 
-    private Fields repetition(String name, List<List<Node>> groups) {
-        var words = groups.stream().limit(3).map(group -> group.getFirst()
+    private Fields repetition(String name, Option<String> collectedAs, List<List<Node>> groups) {
+        var words = groups.stream().limit(2).map(group -> group.getFirst()
                                                                .text()).toList();
 
         return Fields.one("name", name)
@@ -634,10 +635,9 @@ record Contents(Node root, Names names, Expressions expressions) {
                            words.get(0))
                      .with("of",
                            words.get(1))
-                     .with("collectedAs",
-                           words.get(2))
+                     .withText("collectedAs", collectedAs)
                      .withItems("steps",
-                                groups.stream().skip(3).map(this::step).toList());
+                                groups.stream().skip(2).map(this::step).toList());
     }
 
     private Fields step(List<Node> group) {
