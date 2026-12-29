@@ -1,0 +1,16 @@
+The library
+├─ lending  (2 groups)
+│  ├─ lend book, return book
+│  ├─ lend class set
+│  └─ states of copy of a book
+├─ letters
+│  └─ send reminder
+├─ workshop
+│  └─ repair copy
+├─ between lending and letters
+│  ├─ letters uses loan, from lend book
+│  ├─ copy of a book runs send reminder
+│  └─ town council  (followed)  asks for lend book, return book, send
+│       reminder
+└─ between lending and workshop
+   └─ copy of a book runs repair copy

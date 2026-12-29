@@ -35,8 +35,8 @@ time zone is a question to the author.
    else is commentary: it is for people, and no tool reads it. What looks like a normative line and is not written as one
    (a heading that does not exist, an item without its dash or with `*`, a key without its colon) is refused, never taken
    for commentary. So there are no lists in commentary.
-2. **A `- word:` line is always an item** and starts at the beginning of the line. Only the cases of a choice are
-   explained in indented items. Any other indented line that does not continue a value is commentary.
+2. **A `- word:` line is always an item** and starts at the beginning of the line. Only the cases of a choice
+   and what a change driver `asks for` stand in indented items. Any other indented line that does not continue a value is commentary.
 3. **A list that ends in a comma goes on on the next, indented line.** Nothing else wraps: a prose value (`guarantee`,
    `mechanism`, `carries`, `from`) stays on one line.
 4. **Operators are ASCII**: `+ - * / < > = <= >= !=`.
@@ -56,6 +56,8 @@ first four are required, in a draft too.
 | `use case` | the sections of section 4 |
 | `workflow` | the same, or `## States`, `## Transitions` and `## Named values` (section 10) |
 | `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
+| `subsystem` | `## Parts`, `## Offers`, `## Uses` (section 11) |
+| `system` | `## Subsystems`, `## Change drivers` (section 11) |
 
 `state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
 unknown or misplaced section or key, a missing frontmatter key. Anything else is an open question.
@@ -87,6 +89,11 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
 | Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
 | Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
+| Parts | one per process of a subsystem | `- <spec>` |
+| Offers | `### <Fact>` | `from`, `ends`, `instead` |
+| Uses | one per fact of another subsystem | `- <Fact>, from <Subsystem>` |
+| Subsystems | one per subsystem of a system | `- <Subsystem>` |
+| Change drivers | `### <Name>` | `decides`, `is`, `told by`, `asks for` with an indented `- <spec>: <how often>` for each process |
 | Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
 
 **Defaults:** `runs when: always`, `if it fails: the process fails`, `needs` nothing, `for: the process`, `when: always`,
@@ -110,6 +117,7 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | invariant | something that must hold |
 | exclusive table | exactly one row fits |
 | first-match table | the first row that fits, from the top, decides |
+| change driver | somebody who can ask for a change of a process: a team of the company, a partner, a law |
 | reconciliation | the call that records what could not be undone, for a person to finish. It takes `Unfinished`, a built-in fact: what failed, and every change still in place |
 
 ## 6. Failing and undoing
@@ -429,7 +437,72 @@ The last three are demands on whatever runs the specification. `pspec check` can
 
 `after` comes before `when` if a transition has both. A repeated start, such as every night, cannot be said yet.
 
-## 11. Versions of the language
+## 11. Subsystems and systems
+
+A company has more processes than one group of people can look after. Two more kinds of file say how they are divided:
+[a subsystem](corpus/Lending.subsystem.ps.md) lists its processes, and [a system](corpus/Library.system.ps.md) its subsystems.
+Their names are one word, and the files are `<Name>.subsystem.ps.md` and `<Name>.system.ps.md`, in the same folder as the
+processes.
+
+```
+## Parts
+- lend-book
+- return-book
+
+## Offers
+
+### Loan
+- from: lend-book
+```
+
+**A part** is a use case or a workflow. One with `## States` is a part too: its subsystem looks after that thing.
+
+**What a subsystem offers, others may rely on.** The process under `from` gives the fact. A promise that ends says so:
+`- ends: 2027-06-30`, and `- instead: <Fact>` names the other offer that takes its place. Nothing here has a version number: a
+fact in a new form is a new fact, with a name of its own.
+
+**Uses** lists the facts that its processes need and none of them gives, each with the subsystem it comes from.
+
+**A change driver** is somebody who can ask for a change. A system lists them, also those whom it can only follow:
+
+```
+### TownCouncil
+- decides: fees and deposits
+- is: followed
+- told by: its decisions since 2020
+- asks for:
+  - lend-book: every few years
+  - return-book: every few years
+```
+
+- `is` says what can be done about it: `ours`, `negotiable` or `followed`.
+- `told by` says how anybody knows. It is for people.
+- `asks for` says how often a change of each process is asked for: `weekly`, `monthly`, `quarterly`, `yearly` or `every few years`.
+
+`## Change drivers` can be left out while nobody has counted. Once it is there, somebody asks for every process, and everybody
+whom a process names as its `driver` is there and asks for it.
+
+**What is refused**, besides a part or a subsystem without a file, and a final file that lists a draft:
+
+- a process that is a part of two subsystems;
+- one that a part runs, or a change driver asks for, and that is a part of none. A process that nothing names is not noticed,
+  because `pspec` reads the files that are named and no others;
+- an offer that its process does not give, a use that no process needs or nobody offers, and one that is not said;
+- a fact that is declared one way where it is given, and another way where it is used.
+
+**What follows is worked out and never written.** `pspec tree` draws it, and it is no mistake, whatever it shows:
+
+- **Which processes belong together.** Two do when at least two thirds of who asks for their changes is the same, counted by how
+  often: a week counts 52 times a year, a month 12, a quarter 4, a year once, and every few years a third. For each process
+  these are shares of a whole; for each change driver the smaller of the two shares counts, and the sum must reach two thirds.
+  Processes that belong to the same third one are in one group too.
+- **What crosses from one subsystem to another:** the facts, the processes that the other side runs, the change drivers that ask on
+  both sides, and what both sides change through an adapter of the same name.
+
+A subsystem with two groups, or a group in two subsystems, is a question to those who divide the system. There can be a good
+reason for it.
+
+## 12. Versions of the language
 
 `ps` in the frontmatter names the version a file is written in, so a new version never breaks an old file. A major version
 changes how specs are written. A minor version changes one element incompatibly. A patch is compatible. Something that goes

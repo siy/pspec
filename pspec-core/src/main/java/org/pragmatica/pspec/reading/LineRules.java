@@ -25,6 +25,9 @@ record LineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
     private static final Pattern CASE = Pattern.compile("^\\s+- ([^:]*?)\\s*:.*$");
     private static final Pattern CHOICE = Pattern.compile("^- [^:]*: choice of (.*)$");
     private static final Pattern KEY_ALMOST = Pattern.compile("^\\s*(?:-\\s+)?([a-z][a-z ]*?)\\s*:.*$");
+    private static final String ASKS_FOR = "- asks for:";
+    private static final Pattern ALMOST_ASKED = Pattern.compile("^\\s+(?:[-*+].*|\\w+(?:-\\w+)+\\s*:.*)$");
+    private static final Pattern ASKED = Pattern.compile("^\\s+- [\\w.]+(?:-\\w+)*: *\\S.*$");
 
     static LineRules lineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
         return new LineRules(file, lines, vocabulary);
@@ -50,6 +53,10 @@ record LineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
     }
 
     private Option<Refusal> written(Placed line, Place place) {
+        if (isAskedFor(line)) {
+            return Option.none();
+        }
+
         if (EMPTY.matcher(line.text()).matches()) {
             return Option.some(refusal(line, "a list item with nothing in it"));
         }
@@ -202,17 +209,42 @@ record LineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
                     .collect(Collectors.joining(", "));
     }
 
-    /// An indented item explains a case of the choice above it. Any other would be lost, a fact that is indented too.
+    /// An indented item explains a case of the choice above it, or says what a change driver asks for. Any other would be lost, a fact that is indented too.
     private Stream<Refusal> cases() {
+        return Stream.concat(notAsked(), notCases());
+    }
+
+    private Stream<Refusal> notCases() {
         return lines.stream()
                     .filter(line -> !line.goesOn())
                     .flatMap(line -> CASE.matcher(line.text())
                                          .results()
-                                         .filter(found -> !casesAbove(line).contains(found.group(1)) && !isKey(line,
-                                                                                                               found.group(1)))
+                                         .filter(found -> !casesAbove(line).contains(found.group(1))
+                                                          && !isAskedFor(line)
+                                                          && !isKey(line,
+                                                                    found.group(1)))
                                          .map(found -> refusal(line,
                                                                "`" + found.group(1)
                                                               + "` is not a case of a choice above; an item starts at the beginning of the line")));
+    }
+
+    /// Whether an indented line belongs to an `asks for` above it.
+    private boolean isAskedFor(Placed line) {
+        return line.text()
+                   .startsWith(" ")
+               && itemAbove(line).filter(item -> item.text()
+                                                     .equals(ASKS_FOR) && item.heading()
+                                                                              .equals(line.heading()))
+                           .isPresent();
+    }
+
+    private Stream<Refusal> notAsked() {
+        return lines.stream()
+                    .filter(line -> ALMOST_ASKED.matcher(line.text()).matches()
+                                    && !ASKED.matcher(line.text()).matches()
+                                    && isAskedFor(line))
+                    .map(line -> refusal(line,
+                                         "what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`"));
     }
 
     private static boolean isKey(Placed line, String name) {
@@ -222,17 +254,20 @@ record LineRules(String file, List<Placed> lines, Vocabulary vocabulary) {
     }
 
     private List<String> casesAbove(Placed line) {
+        return itemAbove(line).map(this::whole)
+                        .map(CHOICE::matcher)
+                        .filter(Matcher::matches)
+                        .map(choice -> Stream.of(choice.group(1).split(","))
+                                             .map(String::strip)
+                                             .toList())
+                        .or(List.of());
+    }
+
+    private Option<Placed> itemAbove(Placed line) {
         return Option.from(lines.stream()
                                 .takeWhile(other -> other != line)
                                 .filter(Placed::isItem)
-                                .reduce((_, last) -> last))
-                     .map(this::whole)
-                     .map(CHOICE::matcher)
-                     .filter(Matcher::matches)
-                     .map(choice -> Stream.of(choice.group(1).split(","))
-                                          .map(String::strip)
-                                          .toList())
-                     .or(List.of());
+                                .reduce((_, last) -> last));
     }
 
     /// The item with the lines it goes on on.

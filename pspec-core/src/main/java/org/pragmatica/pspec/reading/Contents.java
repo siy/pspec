@@ -88,7 +88,19 @@ record Contents(Node root, Names names, Expressions expressions) {
                      .withItems("transitions",
                                 items("Transitions", this::transitions))
                      .withItems("guarantees",
-                                root.all("Entry").map(this::guarantee).toList());
+                                root.all("Entry").map(this::guarantee).toList())
+                     .withTexts("parts",
+                                root.all("PartItem").map(item -> item.children("SpecRef")
+                                                                     .getFirst()
+                                                                     .text()))
+                     .withItems("offers",
+                                root.all("Offer").map(Contents::offer).toList())
+                     .withItems("uses",
+                                root.all("UsedFact").map(Contents::usedFact).toList())
+                     .withTexts("subsystems",
+                                root.all("SubsystemItem").map(Node::name))
+                     .withItems("changeDrivers",
+                                root.all("Driver").map(Contents::changeDriver).toList());
     }
 
     private interface Reader<T> {
@@ -671,6 +683,51 @@ record Contents(Node root, Names names, Expressions expressions) {
     private static Fields fails(String text) {
         return Fields.one("process", "fails").withText("remark",
                                                        Option.some(text.substring(FAILS.length()).strip()).filter(rest -> !rest.isEmpty()));
+    }
+
+    // ---- subsystems and systems
+    private static Fields offer(Node offer) {
+        var keys = Keys.keys(offer.children(), "OfferKey");
+
+        return Fields.one("name",
+                          offer.name())
+                     .withText("from",
+                               keys.text("from"))
+                     .withText("ends",
+                               keys.text("ends"))
+                     .withText("instead",
+                               keys.text("instead"));
+    }
+
+    private static Fields usedFact(Node item) {
+        var names = item.children("Name");
+
+        return Fields.one("name",
+                          names.getFirst().text())
+                     .with("from",
+                           names.getLast().text());
+    }
+
+    private static Fields changeDriver(Node driver) {
+        var keys = Keys.keys(driver.children(), "DriverKey");
+
+        return Fields.one("name",
+                          driver.name())
+                     .withText("decides",
+                               keys.text("decides"))
+                     .withText("is",
+                               keys.text("is"))
+                     .withText("toldBy",
+                               keys.text("told by"))
+                     .withItems("asksFor",
+                                keys.all("asks for")
+                                    .flatMap(node -> node.children("Asked")
+                                                         .stream())
+                                    .map(asked -> Fields.one("name",
+                                                             asked.children("SpecRef").getFirst().text())
+                                                        .with("howOften",
+                                                              asked.children("Text").getFirst().text()))
+                                    .toList());
     }
 
     // ---- workflows

@@ -19,6 +19,11 @@ final class Words {
                    .toLowerCase(Locale.ROOT);
     }
 
+    /// `lend-book` is "lend book".
+    static String process(String name) {
+        return words(name.replace('-', ' '));
+    }
+
     static String words(List<String> names, String between) {
         return names.stream()
                     .map(Words::words)

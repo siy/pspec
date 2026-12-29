@@ -29,7 +29,9 @@ record TreeRules(String file, Node root, Draft draft, Declared shared, Vocabular
                                                     "InvKey",
                                                     "StepKey",
                                                     "UndoKey",
-                                                    "EntryKey");
+                                                    "EntryKey",
+                                                    "OfferKey",
+                                                    "DriverKey");
 
     static TreeRules treeRules(String file, Node root, Draft draft, Declared shared, Vocabulary vocabulary) {
         return new TreeRules(file, root, draft, shared, vocabulary);

@@ -17,7 +17,7 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
   adapter in the name of an inverse.
 - **Nothing is hidden in a second file.** What a specification uses of its guarantees file is included. Another
   specification that a step runs has a model of its own; only its steps are here too, under `derived`.
-- **Commentary is not included.** Five things are there only to inform a person: `about`, `driver`, `basis` (the `from` of
+- **Commentary is not included.** Six things are there only to inform a person: `about`, `driver`, `toldBy`, `basis` (the `from` of
   a rule), the `meaning` of a case or a reference, what a call `changes`, and `declaredIn`, the guarantees file an item comes from. `source` is the text an expression was read from.
 - **Numbers are strings**, exactly as written but without spaces, so that `0.10` stays `0.10`.
 - **`unread` marks a value that the tool did not understand** and passes on as it stands. It is found only in drafts: a
@@ -45,6 +45,10 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `undo`, `states` | the sections of that name |
 | `transitions` | `name`, `from`, `to`; `after` with `time` and `zone`; `when`, the tests of the result |
 | `guarantees` | the entries of a guarantees file |
+| `parts`, `subsystems` | the names in the sections of that name |
+| `offers` | `name`, `from`, `ends`, `instead` |
+| `uses` | `name`, `from`, the subsystem |
+| `changeDrivers` | `name`, `decides`, `is`, `toldBy`, `asksFor` with `name` and `howOften` |
 | `derived` | what follows from the rest; see section 6 |
 
 An input field has a list of `checks`, in order, each with the `problem` it reports (a draft may not say it). `of its type` and `present` are
@@ -126,6 +130,18 @@ each item by itself: with `onlyIfDone` the step may have run for some items and 
 change is gone for the items for which the other step has run. `hold of this Seat` is a step of another specification that
 was running for the item that failed, and is undone for that item only. A step in `recordedForAPersonIfDone` counts when it
 is done for any item.
+
+For a system it holds `groups`, the `processes` that belong together because the same change drivers ask for them (missing when
+the system lists none), and `boundaries`. Each boundary is `between` two subsystems and has a list of `crossings`:
+
+| Keys | Means |
+|---|---|
+| `fact`, `usedBy`, `givenBy`, `ends`, `instead` | a fact that the subsystem `usedBy` takes from processes of the other one |
+| `process`, `runs` | a process that runs one of the other side |
+| `changeDriver`, `is`, `asksFor` | somebody who asks for changes on both sides |
+| `bothChange` | an adapter through which both sides change something |
+
+A pair of subsystems that share nothing has no boundary here. A draft with a file that cannot be used has no `derived`.
 
 ## 7. Comparing two specifications
 

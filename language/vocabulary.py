@@ -12,12 +12,12 @@ PROSE = HERE / "corpus/prose-hazards.ps.md"
 NOTE_ROW = {"TriggerKey": "Trigger", "InputFact": "Input", "OnInvalidKey": "On invalid input", "OutputFact": "Output",
             "RuleKey": "Rules", "ContractKey": "Contract", "LeafKey": "Contract", "TransactionOf": "Contract",
             "TransactionInverse": "Contract", "GuarKey": "Adapter guarantees", "InvKey": "Invariants",
-            "StepKey": "Steps", "UndoKey": "Undo"}
+            "StepKey": "Steps", "UndoKey": "Undo", "OfferKey": "Offers", "DriverKey": "Change drivers"}
 
 
 def read():
-    rows = {k: [] for k in ("frontmatter", "section", "heading", "key", "form", "place", "word", "operator", "refused")}
-    width = {"frontmatter": 2, "section": 1, "heading": 2, "key": 3, "form": 3, "place": 5, "word": 1, "operator": 2,
+    rows = {k: [] for k in ("frontmatter", "kind", "section", "heading", "key", "form", "place", "word", "operator", "refused")}
+    width = {"frontmatter": 2, "kind": 2, "section": 1, "heading": 2, "key": 3, "form": 3, "place": 5, "word": 1, "operator": 2,
              "refused": 2}
     for n, line in enumerate((HERE / "vocabulary.tsv").read_text().splitlines(), 1):
         if not line or line.startswith("#"):
@@ -154,6 +154,11 @@ def check(v, grammar):
         where = table.get(NOTE_ROW[rule], "") if rule in NOTE_ROW else note
         if not re.search(rf"(`|- ){re.escape(key)}(`|:)", where):
             bad.append(f"language.md does not show the key '{key}' ({rule})")
+    for kind, section in v["kind"]:
+        if f"| `{kind}` |" not in note:
+            bad.append(f"language.md does not list the kind '{kind}'")
+        if section != "-" and (section,) not in v["section"]:
+            bad.append(f"vocabulary.tsv: the kind {kind} names the section {section}, which does not exist")
     for key, _ in v["frontmatter"]:
         if f"`{key}`" not in note:
             bad.append(f"language.md does not list the frontmatter key '{key}'")

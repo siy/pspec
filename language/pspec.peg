@@ -5,8 +5,10 @@
 # Section order is fixed; keys are closed per heading; a key outside its heading is a syntax error.
 
 Document     <- Frontmatter Title Para* Body EOF
-Body         <- WorkflowStates / GuaranteesBody / UseCaseBody
+Body         <- WorkflowStates / GuaranteesBody / SubsystemBody / SystemBody / UseCaseBody
 GuaranteesBody <- Facts Contract? Entries
+SubsystemBody <- Parts Offers? Uses?
+SystemBody   <- Subsystems ChangeDrivers?
 UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Steps? Undo? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants?
 WorkflowStates <- States Transitions? NamedValues?
 
@@ -82,6 +84,21 @@ After        <- KwAfter (Code / Path) (KwIn ZoneRef)?
 Entries      <- SecEntries Para* Entry+
 Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)*
 
+# ---- subsystem file: its processes, what it promises to others, and what it relies on
+Parts        <- SecParts Para* (PartItem Para*)+
+PartItem     <- Item0 SpecRef
+Offers       <- SecOffers Para* Offer+
+Offer        <- H3 Name Para* OfferKey+
+Uses         <- SecUses Para* (UsedFact Para*)+
+UsedFact     <- Item0 Name Comma KwFrom Name
+
+# ---- system file: its subsystems, and who asks for changes
+Subsystems   <- SecSubsystems Para* (SubsystemItem Para*)+
+SubsystemItem <- Item0 Name
+ChangeDrivers <- SecChangeDrivers Para* Driver+
+Driver       <- H3 Name Para* DriverKey+
+Asked        <- Item1 SpecRef Colon Text Para*
+
 # ---- the keys of each heading, one rule per heading
 # vocabulary: keys
 TriggerKey   <- (KStartedBy Text / KGives NameList / KAspect Name KwGives Name) Para*
@@ -102,9 +119,11 @@ StepKey      <- (KRunsWhen RunsWhen / KDoes SpecRef / KNeeds NameList / KIfItFai
               / KMustFollow NameList) Para*
 UndoKey      <- (KInverse Inverse / KAtMostOncePer PathList) Para*
 EntryKey     <- (KOperations PathList / KGuarantee Text / KMechanism Text) Para*
+OfferKey     <- (KFrom SpecRef / KEnds Text / KInstead Name) Para*
+DriverKey    <- (KDecides Text / KIs Text / KToldBy Text / KAsksFor Asked*) Para*
 FieldName    <- Item0 Name Colon / KGives / KAspect / KKind / KDriver / KFrom / KReconciliation / KTakes / KEffect
               / KInverse / KReplaces / KRestores / KOf / KAfter / KCalling / KMust / KFor / KWhen / KElse / KDoes
-              / KNeeds / KOperations / KGuarantee / KMechanism
+              / KNeeds / KOperations / KGuarantee / KMechanism / KEnds / KInstead / KDecides / KIs
 # end: keys
 
 # ---- shared value pieces
@@ -142,7 +161,7 @@ Kw           <- KwGives / KwOf / KwBecomes / KwRequired / KwOptional / KwCarries
               / KwElse / KwNone / KwChanges / KwCannot / KwBe / KwUndone / KwThe / KwProcess / KwEach / KwGrouped
               / KwBy / KwIs / KwFails / KwWith / KwCollected / KwAs / KwAlways / KwFallback / KwTry / KwOnly / KwFor
               / KwAfter / KwWhen / KwMin / KwMax / KwCount / KwSum / KwAny / KwAll / KwDay / KwDays / KwWeekday
-              / KwTime / KwBetween / KwPosition / KwProblem / KwWhere / KwOver / KwIn / KwAnd / KwOr / KwNot
+              / KwTime / KwBetween / KwPosition / KwProblem / KwWhere / KwOver / KwIn / KwFrom / KwAnd / KwOr / KwNot
 Op           <- Colon / Comma / Dot / Plus / Minus / Star / Slash / LParen / RParen / Le / Ge / Ne / Lt / Gt / Eq
 # end: choices
 InlineTok    <- Word / Date / TimeOfDay / Number / String / Op / Punct / Kw / Tick / Any
@@ -194,6 +213,11 @@ SecContract          <- < '\n' ([ \t]* '\n')* '## Contract' >
 SecAdapterGuarantees <- < '\n' ([ \t]* '\n')* '## Adapter guarantees' >
 SecInvariants        <- < '\n' ([ \t]* '\n')* '## Invariants' >
 SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
+SecParts             <- < '\n' ([ \t]* '\n')* '## Parts' >
+SecOffers            <- < '\n' ([ \t]* '\n')* '## Offers' >
+SecUses              <- < '\n' ([ \t]* '\n')* '## Uses' >
+SecSubsystems        <- < '\n' ([ \t]* '\n')* '## Subsystems' >
+SecChangeDrivers     <- < '\n' ([ \t]* '\n')* '## Change drivers' >
 KStartedBy           <- < '\n' ([ \t]* '\n')* '- started by:' >
 KGives               <- < '\n' ([ \t]* '\n')* '- gives:' >
 KAspect              <- < '\n' ([ \t]* '\n')* '- aspect:' >
@@ -231,6 +255,12 @@ KMustFollow          <- < '\n' ([ \t]* '\n')* '- must follow:' >
 KOperations          <- < '\n' ([ \t]* '\n')* '- operations:' >
 KGuarantee           <- < '\n' ([ \t]* '\n')* '- guarantee:' >
 KMechanism           <- < '\n' ([ \t]* '\n')* '- mechanism:' >
+KEnds                <- < '\n' ([ \t]* '\n')* '- ends:' >
+KInstead             <- < '\n' ([ \t]* '\n')* '- instead:' >
+KDecides             <- < '\n' ([ \t]* '\n')* '- decides:' >
+KIs                  <- < '\n' ([ \t]* '\n')* '- is:' >
+KToldBy              <- < '\n' ([ \t]* '\n')* '- told by:' >
+KAsksFor             <- < '\n' ([ \t]* '\n')* '- asks for:' >
 # end: line starts
 Item0          <- < '\n' ([ \t]* '\n')* '- ' >
 Item1          <- < '\n' ([ \t]* '\n')* [ \t]+ '- ' >
@@ -299,6 +329,7 @@ KwProblem <- 'problem'
 KwWhere <- 'where'
 KwOver <- 'over'
 KwIn <- 'in'
+KwFrom <- 'from'
 KwAnd <- 'and'
 KwOr <- 'or'
 KwNot <- 'not'

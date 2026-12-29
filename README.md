@@ -105,6 +105,21 @@ forgotten by its reader, and then time starts the next process:
 
 Leave out the line for a copy that comes back damaged, and `pspec check` refuses the file.
 
+Many processes make a system. [The library](language/corpus/Library.system.ps.md) lists its subsystems, and who asks for changes
+of what, how often. The tool works out which processes belong together, because the same people ask for their changes, and what
+crosses from one subsystem to another:
+
+    ├─ lending  (2 groups)
+    │  ├─ lend book, return book
+    │  ├─ lend class set
+    │  └─ states of copy of a book
+    (and more)
+    ├─ between lending and letters
+    │  ├─ letters uses loan, from lend book
+    │  ├─ copy of a book runs send reminder
+    │  └─ town council  (followed)  asks for lend book, return book, send
+    │       reminder
+
 A specification can also say what must always hold, for example that the tax is left to
 the buyer only when the buyer is abroad. `pspec prove` finds the case that nobody thought of. Here a row of the VAT table in
 [issue an invoice](language/corpus/issue-invoice.ps.md) no longer asks whether the buyer is abroad:

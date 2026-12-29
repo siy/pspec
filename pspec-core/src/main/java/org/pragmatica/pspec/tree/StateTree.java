@@ -55,10 +55,14 @@ record StateTree(Canvas canvas, List<Fields> transitions) {
                                                                 LinkedHashMap::new,
                                                                 Collectors.toList()));
 
-        return headed(words(name) + (happens.isEmpty()
-                                     ? "  (the end)"
-                                     : ""),
-                      happens.entrySet().stream().map(entry -> happens(entry.getKey(), entry.getValue())).toList());
+        return canvas.headed(words(name) + (happens.isEmpty()
+                                            ? "  (the end)"
+                                            : ""),
+                             happens.entrySet()
+                                    .stream()
+                                    .map(entry -> happens(entry.getKey(),
+                                                          entry.getValue()))
+                                    .toList());
     }
 
     /// Several results have a line each.
@@ -67,27 +71,17 @@ record StateTree(Canvas canvas, List<Fields> transitions) {
 
         return results.size() == 1 && first.items("when")
                                            .isEmpty()
-               ? headed(what + leads(first), List.of())
-               : headed(what,
-                        results.stream().map(result -> headed(result(result) + leads(result), List.of())).toList());
-    }
-
-    private Item headed(String text, List<Item> below) {
-        return (prefix, last) -> {
-            int row = canvas.line(prefix, last, text, List.of());
-
-            canvas.items(below,
-                         prefix + (last
-                                   ? "   "
-                                   : "│  "));
-
-            return row;
-        };
+               ? canvas.headed(what + leads(first), List.of())
+               : canvas.headed(what,
+                               results.stream()
+                                      .map(result -> canvas.headed(result(result) + leads(result),
+                                                                   List.of()))
+                                      .toList());
     }
 
     // ---- words
     private static String what(Fields transition) {
-        var name = words(text(transition, "name").replace('-', ' '));
+        var name = Words.process(text(transition, "name"));
 
         return inside(transition, "after").map(after -> "after " + moment(after) + ": " + name)
                      .or(name);

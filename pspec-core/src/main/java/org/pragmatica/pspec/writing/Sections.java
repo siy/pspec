@@ -64,7 +64,17 @@ record Sections(Fields model) {
                          section("Invariants",
                                  own("invariants").flatMap(one -> invariant("###", one))),
                          section("Entries",
-                                 own("guarantees").flatMap(Sections::entry)))
+                                 own("guarantees").flatMap(Sections::entry)),
+                         section("Parts",
+                                 texts(model, "parts").map(name -> "- " + name)),
+                         section("Offers",
+                                 own("offers").flatMap(Sections::offer)),
+                         section("Uses",
+                                 own("uses").map(use -> "- " + text(use, "name") + ", from " + text(use, "from"))),
+                         section("Subsystems",
+                                 texts(model, "subsystems").map(name -> "- " + name)),
+                         section("Change drivers",
+                                 own("changeDrivers").flatMap(Sections::changeDriver)))
                      .flatMap(lines -> lines)
                      .collect(Collectors.joining("\n", "", "\n"));
     }
@@ -476,6 +486,27 @@ record Sections(Fields model) {
                : isSaid(then, "remark")
                  ? FAILS + " " + text(then, "remark")
                  : "";
+    }
+
+    // ---- subsystems and systems
+    private static Stream<String> offer(Fields offer) {
+        return part("### " + text(offer, "name"),
+                    lines(List.of(key("from", text(offer, "from")),
+                                  key("ends", text(offer, "ends")),
+                                  key("instead", text(offer, "instead")))));
+    }
+
+    private static Stream<String> changeDriver(Fields driver) {
+        var asked = items(driver, "asksFor").map(ask -> "  - " + text(ask, "name") + ": " + text(ask, "howOften"))
+                         .toList();
+
+        return part("### " + text(driver, "name"),
+                    lines(List.of(key("decides", text(driver, "decides")),
+                                  key("is", text(driver, "is")),
+                                  key("told by", text(driver, "toldBy")),
+                                  asked.isEmpty()
+                                  ? Stream.empty()
+                                  : Stream.concat(Stream.of("- asks for:"), asked.stream()))));
     }
 
     // ---- undo, workflows and guarantees files
