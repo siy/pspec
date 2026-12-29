@@ -31,7 +31,7 @@ class EveryWordCountsTest {
     private static final Pattern FOR_PEOPLE = Pattern.compile("^(?:- (?:driver|told by):.*|- from: (?![a-z]+-).*|- if it fails: the process fails .*|\\s+- (?!\\w+-).*|[|\\s:-]*)$");
     /// What a change driver asks for, and how often.
     private static final Pattern ASKED = Pattern.compile("^  - \\w+(?:-\\w+)+: .*$");
-    private static final Pattern NORMATIVE = Pattern.compile("^(?:- [\\w ]+:.*|- \\w+|\\|.*|#{3,4} .*|  \\S.*)$");
+    private static final Pattern NORMATIVE = Pattern.compile("^(?:- [\\w ]+:.*|- \\w+(?:-\\w+)*(?:, from \\w+)?|\\|.*|#{3,4} .*|  \\S.*)$");
 
     record Mutant(int line, String was, String is, String text) {}
 
@@ -53,7 +53,8 @@ class EveryWordCountsTest {
                          .toList();
 
         assertThat(missed).isEmpty();
-        assertThat(read.size()).isGreaterThan(2);
+        // the smallest file has one item, a name of two words
+        assertThat(read.size()).isGreaterThan(1);
     }
 
     record Outcome(Mutant mutant, Result<Spec> read) {}
