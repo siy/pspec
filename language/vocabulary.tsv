@@ -10,6 +10,12 @@ frontmatter	origin	required
 frontmatter	confirmed-by	optional
 frontmatter	driver	optional
 frontmatter	guarantees	optional
+# kind	name	the section that only this kind has, and has to have
+kind	use case	-
+kind	workflow	-
+kind	guarantees	-
+kind	subsystem	Parts
+kind	system	Subsystems
 # section	heading
 section	Trigger
 section	Input
@@ -27,6 +33,11 @@ section	Contract
 section	Adapter guarantees
 section	Invariants
 section	Entries
+section	Parts
+section	Offers
+section	Uses
+section	Subsystems
+section	Change drivers
 # heading	token	text (a trailing space is written _)
 heading	H1	#_
 heading	H3	###_
@@ -84,6 +95,13 @@ key	UndoKey	at most once per	PathList
 key	EntryKey	operations	PathList
 key	EntryKey	guarantee	Text
 key	EntryKey	mechanism	Text
+key	OfferKey	from	SpecRef
+key	OfferKey	ends	Text
+key	OfferKey	instead	Name
+key	DriverKey	decides	Text
+key	DriverKey	is	Text
+key	DriverKey	told by	Text
+key	DriverKey	asks for	Asked*
 # form	value of a key	an example that parses	what a message says the value is
 form	Name	X	one name
 form	Name KwGives Name	X gives Y	`<Name> gives <Name>`
@@ -91,6 +109,7 @@ form	NameList	X	one name, or several with commas between them
 form	Path	X	a fact, or a field of one (`Order.total`)
 form	PathList	X	facts or their fields (`Order.total`), with commas between them
 form	SpecRef	X	a rule, or a call with its adapter (`Payments.hold`)
+form	Asked*		nothing on its own line; below it stands `  - <process>: <how often>` for each process, indented
 form	Inverse	cannot be undone	the call that undoes it (`Payments.release`), or `cannot be undone`
 form	(KwNone / NameList)	none	failure names with commas between them, or `none`
 form	(KwNone / KwChanges Text)	none	`none`, or `changes` and then what it changes (`changes the copies on the shelf`)
@@ -134,11 +153,18 @@ place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`, with `, after <
 place	Entries	##	-	-	-
 place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
+place	Parts	##	-	x-y	`- <process>`
+place	Offers	##	-	-	-
+place	Offers	###_	OfferKey	-	-
+place	Uses	##	-	X, from Y	`- <Fact>, from <Subsystem>`
+place	Subsystems	##	-	X	`- <Subsystem>`
+place	Change drivers	##	-	-	-
+place	Change drivers	###_	DriverKey	-	-
 # word	words with a meaning inside a value (space-separated)
 word	gives of becomes required optional carries value record reference list choice permission
 word	exact rounded half even up down to else
 word	none changes cannot be undone the process each grouped by is fails with collected as always fallback try only for after when
-word	min max count sum any all day days weekday time between position problem where over in and or not
+word	min max count sum any all day days weekday time between position problem where over in from and or not
 # operator	token	text
 operator	Colon	:
 operator	Comma	,

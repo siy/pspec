@@ -21,6 +21,7 @@ final class Meaning {
                                                       "meaning",
                                                       "changes",
                                                       "remark",
+                                                      "toldBy",
                                                       "source",
                                                       Sharing.DECLARED_IN);
 

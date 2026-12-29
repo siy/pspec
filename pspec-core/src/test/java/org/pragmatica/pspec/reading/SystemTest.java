@@ -1,0 +1,221 @@
+package org.pragmatica.pspec.reading;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.pragmatica.lang.Cause;
+import org.pragmatica.lang.Option;
+import org.pragmatica.lang.Result;
+import org.pragmatica.pspec.model.Division;
+import org.pragmatica.pspec.model.Division.Crossing;
+import org.pragmatica.pspec.model.Division.Group;
+import org.pragmatica.pspec.model.Spec;
+import org.pragmatica.pspec.tree.Tree;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/// Every case is one change of the library, its subsystems or their processes; `|` stands for a line break.
+class SystemTest {
+    private static final Path CORPUS = Path.of("..", "language", "corpus");
+    private static final String SYSTEM = "Library.system.ps.md";
+    private static final Language LANGUAGE = Language.language().unwrap();
+
+    /// The whole message, so that one mistake is reported once. A row that began with `#` would be taken for a comment.
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', textBlock = """
+        - Letters| ~ - Leters| ~ 14: PS208 this subsystem is Leters: there is no file Leters.subsystem.ps.md beside this one
+        - Letters| ~ - Letters|- Letters| ~ 15: PS145 Letters is already listed
+        - is: ours|- told by: head of the desk ~ - is: our|- told by: head of the desk ~ 19: PS122 DeskTeam is `our`; did you mean `ours`?
+        return-book: quarterly ~ return-book: daily ~ 19: PS122 DeskTeam asks for return-book `daily`; write one of `weekly`, `monthly`, `quarterly`, `yearly`, `every few years`
+        return-book: quarterly ~ return-book: quarterly|  - return-book: yearly ~ 19: PS147 DeskTeam asks for return-book twice; say once how often
+        return-book: quarterly ~ return-book: quarterly|  - return-books: yearly ~ 19: PS145 DeskTeam asks for return-books, which is a part of no subsystem; did you mean return-book?
+        return-book: quarterly ~ return-book: quarterly|  - copy-of-a-book: yearly ~ 19: PS147 DeskTeam asks for copy-of-a-book, which has states and does nothing by itself; name the processes between its states
+        - decides: fees and deposits| ~ '' ~ 48: PS147 TownCouncil does not say `decides`
+        |### Bookbinder ~ |### TownCouncil ~ 48: PS147 TownCouncil is already listed
+        |## Change drivers ~ |## Change driver ~ 17: PS004 there is no section `## Change driver`; did you mean `## Change drivers`?
+        - lend-class-set: quarterly ~ * lend-class-set: quarterly ~ 32: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
+        - lend-class-set: quarterly ~ lend-class-set: quarterly ~ 32: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
+        """)
+    void read_saysWhatIsWrong_inASystem(String right, String wrong, String message) throws IOException {
+        assertThat(messages(SYSTEM, changed(Map.of(), SYSTEM, right, wrong))).isEqualTo(SYSTEM + ":" + message);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', textBlock = """
+        Lending ~ - return-book| ~ - return-book|- return-book| ~ 16: PS145 return-book is already a part
+        Lending ~ - return-book| ~ - return-books| ~ 15: PS208 this part is return-books: there is no file return-books.ps.md beside this one
+        Lending ~ - from: lend-book ~ - from: repair-copy ~ 20: PS146 Loan is offered from repair-copy, which is no part of this subsystem
+        Lending ~ - from: lend-book ~ - ends: 2027-06-30 ~ 20: PS146 which process gives Loan? Add `- from: <process>`
+        Lending ~ - from: lend-book ~ - from: lend-book|- ends: next summer ~ 20: PS122 Loan ends on a day, written as in `2027-06-30`, and not on `next summer`
+        Lending ~ - from: lend-book ~ - from: lend-book|- instead: LoanWithFee ~ 20: PS146 in place of Loan there is to be LoanWithFee, and that is no other offer of this file
+        Letters ~ - Loan, from ~ - Loans, from ~ 16: PS146 Lending does not offer Loans; did you mean Loan?
+        Letters ~ from Lending ~ from Lendings ~ 16: PS208 this comes from Lendings: there is no file Lendings.subsystem.ps.md beside this one
+        """)
+    void read_saysWhatIsWrong_inASubsystem(String name, String right, String wrong, String message) throws IOException {
+        var file = name + ".subsystem.ps.md";
+
+        assertThat(messages(file, changed(Map.of(), file, right, wrong)).lines().findFirst()).hasValue(file + ":" + message);
+    }
+
+    @Test
+    void read_refuses_aUseThatNothingNeeds() throws IOException {
+        var files = changed(Map.of(), "Workshop.subsystem.ps.md", "- repair-copy\n", "- repair-copy\n\n## Uses\n- Loan, from Lending\n");
+
+        assertThat(messages("Workshop.subsystem.ps.md", files)).isEqualTo("Workshop.subsystem.ps.md:14: PS146 no process of this subsystem uses Loan");
+    }
+
+    @Test
+    void read_refuses_aUseThatIsNotSaid() throws IOException {
+        var files = changed(Map.of(), "Letters.subsystem.ps.md", "\n## Uses\n- Loan, from Lending\n", "");
+
+        assertThat(messages("Letters.subsystem.ps.md", files)).isEmpty();
+        assertThat(messages(SYSTEM, files))
+            .isEqualTo("Library.system.ps.md:14: PS146 Letters uses Loan of Lending and does not say so; add `- Loan, from Lending` under `## Uses` in its file");
+    }
+
+    @Test
+    void read_refuses_aProcessInTwoSubsystems() throws IOException {
+        assertThat(messages(SYSTEM, changed(Map.of(), "Workshop.subsystem.ps.md", "- repair-copy\n", "- repair-copy\n- return-book\n")))
+            .contains("Library.system.ps.md:15: PS145 return-book is a part of Lending and of Workshop; it can have one place only");
+    }
+
+    /// The states are left out here: they would compare the two facts themselves.
+    @Test
+    void read_refuses_aFactThatMeansSomethingElseWhereItIsUsed() throws IOException {
+        var files = changed(changed(Map.of(), "send-reminder.ps.md", "dueOn date", "dueOn date, title text"), "Lending.subsystem.ps.md", "- copy-of-a-book\n", "");
+
+        assertThat(messages(SYSTEM, files))
+            .isEqualTo("Library.system.ps.md:14: PS118 Loan is not the same in lend-book, which gives it, and in send-reminder, which uses it: there it is `record of id LoanId, lentOn date, dueOn date`, here `record of id LoanId, lentOn date, dueOn date, title text`");
+    }
+
+    @Test
+    void read_refuses_aChangeDriverThatOnlyTheProcessNames() throws IOException {
+        var files = changed(Map.of(), "repair-copy.ps.md", "origin: authored\n", "origin: authored\ndriver: Insurer\n");
+
+        assertThat(messages(SYSTEM, files)).isEqualTo("Library.system.ps.md:17: PS147 repair-copy names Insurer as a change driver; how often does Insurer ask for it?");
+    }
+
+    @Test
+    void read_refuses_whenAFileIsWrongOrADraft() throws IOException {
+        assertThat(messages(SYSTEM, changed(Map.of(), "Workshop.subsystem.ps.md", "state: final", "state: draft")))
+            .isEqualTo("Library.system.ps.md:15: PS115 this subsystem is Workshop, which is still a draft");
+        assertThat(messages(SYSTEM, changed(Map.of(), "Workshop.subsystem.ps.md", "- repair-copy", "- mend-copy")))
+            .startsWith("Library.system.ps.md:15: PS208 this subsystem is Workshop: it cannot be used before it is right: Workshop.subsystem.ps.md:");
+        assertThat(messages("Workshop.subsystem.ps.md", changed(Map.of(), "repair-copy.ps.md", "state: final", "state: draft")))
+            .isEqualTo("Workshop.subsystem.ps.md:11: PS115 this part is repair-copy, which is still a draft");
+    }
+
+    @Test
+    void read_doesNotTakeASectionForAName_whenTheOneBeforeItIsMissing() throws IOException {
+        assertThat(messages("Letters.subsystem.ps.md", changed(Map.of(), "Letters.subsystem.ps.md", "## Parts\n- send-reminder\n\n", "")))
+            .contains("3: PS145 a subsystem has `## Parts`; what belongs to this one?")
+            .contains("PS001 `## Uses` cannot come here; something is missing or wrong above it");
+    }
+
+    @Test
+    void read_refuses_aFileOfAnotherKind() throws IOException {
+        assertThat(messages(SYSTEM, changed(Map.of(), SYSTEM, "kind: system", "kind: systen"))).contains("3: PS003 there is no kind `systen`; did you mean `system`?");
+        assertThat(messages("lend-book.ps.md", changed(Map.of(), "lend-book.ps.md", "kind: use case", "kind: subsystem")))
+            .isEqualTo("lend-book.ps.md:3: PS145 a subsystem has `## Parts`; what belongs to this one?");
+    }
+
+    /// Nobody has counted yet: what crosses is known all the same.
+    @Test
+    void division_isKnown_withoutChangeDrivers() throws IOException {
+        var text = Files.readString(CORPUS.resolve(SYSTEM));
+        var spec = read(SYSTEM, Map.of(SYSTEM, text.substring(0, text.indexOf("## Change drivers")))).unwrap();
+        var division = spec.division().unwrap();
+
+        assertThat(division.groups()).isEmpty();
+        assertThat(division.boundaries()).hasSize(2);
+        assertThat(Tree.tree(spec).unwrap()).contains("├─ lending\n│  ├─ lend book\n");
+    }
+
+    @Test
+    void division_tells_whatCrosses() throws IOException {
+        var letters = division(Map.of()).boundaries().getFirst();
+
+        assertThat(letters.one() + " " + letters.other()).isEqualTo("Lending Letters");
+        assertThat(letters.crossings()).containsExactly(Crossing.Uses.uses("Letters", "Loan", List.of("lend-book"), Option.none(), Option.none()),
+                                                        Crossing.Runs.runs("copy-of-a-book", "send-reminder"),
+                                                        Crossing.Asks.asks("TownCouncil", "followed", List.of("lend-book", "return-book", "send-reminder")));
+    }
+
+    @Test
+    void division_tells_whenAnOfferEnds() throws IOException {
+        var files = changed(Map.of(), "Lending.subsystem.ps.md", "### Loan\n- from: lend-book\n", "### Loan\n- from: lend-book\n- ends: 2027-06-30\n- instead: ClassLoan\n\n### ClassLoan\n- from: lend-class-set\n");
+
+        assertThat(Tree.tree(read(SYSTEM, files).unwrap()).unwrap()).contains("(ends 2027-06-30,").contains("offers class loan, which nobody uses");
+    }
+
+    @Test
+    void division_tells_whatBothSidesChange() throws IOException {
+        var files = changed(changed(Map.of(), "send-reminder.ps.md", "Letters.remind", "Loans.remind"), "send-reminder.ps.md", "### Adapter Letters", "### Adapter Loans");
+
+        assertThat(division(files).boundaries().getFirst().crossings()).contains(Crossing.Changes.changes("Loans"));
+    }
+
+    /// Two thirds is enough, and a little less is not.
+    @Test
+    void groups_areDrawn_atTwoThirds() {
+        var two = Map.of("A", often("yearly"), "B", often("yearly"));
+        var one = Map.of("A", often("yearly"));
+
+        assertThat(groups(Map.of("p-one", Map.of("A", 2L, "B", 1L), "p-two", one))).containsExactly(List.of("p-one", "p-two"));
+        assertThat(groups(Map.of("p-one", Map.of("A", 199L, "B", 101L), "p-two", one))).containsExactly(List.of("p-one"), List.of("p-two"));
+        assertThat(groups(Map.of("p-one", two, "p-two", one))).containsExactly(List.of("p-one"), List.of("p-two"));
+    }
+
+    /// `p-one` and `p-three` have only half in common, and both belong to `p-two`.
+    @Test
+    void groups_joinWhatIsConnectedThroughOthers() {
+        assertThat(groups(Map.of("p-one", Map.of("A", 1L), "p-two", Map.of("A", 3L, "B", 1L), "p-three", Map.of("A", 1L, "B", 1L)))).containsExactly(List.of("p-one", "p-two", "p-three"));
+        assertThat(groups(Map.of("p-one", Map.of("A", 1L), "p-three", Map.of("A", 1L, "B", 1L)))).hasSize(2);
+        assertThat(groups(Map.of("p-one", Map.of()))).containsExactly(List.of("p-one"));
+    }
+
+    private static long often(String word) {
+        return Together.inThreeYears(word);
+    }
+
+    private static List<List<String>> groups(Map<String, Map<String, Long>> asked) {
+        return Together.together(asked).groups(List.of("p-one", "p-two", "p-three").stream().filter(asked::containsKey).toList()).stream().map(Group::processes).toList();
+    }
+
+    private static Division division(Map<String, String> files) {
+        return read(SYSTEM, files).unwrap().division().unwrap();
+    }
+
+    private static Map<String, String> changed(Map<String, String> files, String name, String right, String wrong) throws IOException {
+        var changed = new HashMap<>(files);
+        var text = files.containsKey(name) ? files.get(name) : Files.readString(CORPUS.resolve(name));
+        var old = right.replace('|', '\n');
+
+        assertThat(text).contains(old);
+        changed.put(name, text.replaceFirst(Pattern.quote(old), Matcher.quoteReplacement(wrong.replace('|', '\n'))));
+
+        return changed;
+    }
+
+    private static Option<String> file(String name, Map<String, String> instead) {
+        return Option.option(instead.get(name))
+                     .orElse(() -> Option.some(CORPUS.resolve(name)).filter(Files::exists).map(path -> Result.lift(() -> Files.readString(path)).unwrap()));
+    }
+
+    private static Result<Spec> read(String name, Map<String, String> files) {
+        return LANGUAGE.read(name, file(name, files).unwrap(), other -> file(other, files));
+    }
+
+    private static String messages(String name, Map<String, String> files) {
+        return read(name, files).fold(Cause::message, _ -> "");
+    }
+}

@@ -27,20 +27,24 @@ invalid-input-unanswered.refuse.ps.md	PS109
 invariant-never-needed.refuse.ps.md	PS135
 key-in-wrong-section.refuse.ps.md	PS005
 key-said-twice.refuse.ps.md	PS113
+kind-of-another-file.refuse.ps.md	PS003
 latest-of-some.refuse.ps.md	PS133
 leaf-without-effect.refuse.ps.md	PS107
 lowest-of-none.refuse.ps.md	PS139 PS139
 must-follow-final.refuse.ps.md	PS202 PS202 PS104
 no-origin.refuse.ps.md	PS003
 no-steps.refuse.ps.md	PS136
+nobody-asks-for-it.refuse.ps.md	PS147
 nobody-told.refuse.ps.md	PS138
 nothing-to-collect.refuse.ps.md	PS144
+offers-what-it-does-not-give.refuse.ps.md	PS146
 once-per-later-fact.refuse.ps.md	PS124
 optional-field-not-asked-for.refuse.ps.md	PS133
 optional-input-into-record.refuse.ps.md	PS133
 optional-input-not-asked-for.refuse.ps.md	PS133
 output-may-be-missing.refuse.ps.md	PS133
 problem-on-later-fact.refuse.ps.md	PS109
+process-in-no-subsystem.refuse.ps.md	PS145 PS145
 record-differs-from-output.refuse.ps.md	PS118
 rounding-unknown.refuse.ps.md	PS001
 rounding-unworded.refuse.ps.md	PS001

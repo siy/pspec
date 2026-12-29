@@ -231,7 +231,7 @@ record ValueRules(String file,
     }
 
     private Option<Refusal> byItself(Placed line) {
-        if (line.isHeading()) {
+        if (line.isHeading() && line.heading().level() > 2) {
             return Option.some(refusal(line.number(),
                                        "`" + line.text()
                                       + "` cannot be read; a name is one word of letters, digits and `_`"));
@@ -241,7 +241,7 @@ record ValueRules(String file,
             return Option.some(refusal(line.number(), "a table row stands where no table can"));
         }
 
-        return line.isItem()
+        return line.isItem() || line.isHeading()
                ? Option.some(refusal(line.number(),
                                      "`" + shortened(line.text())
                                     + "` cannot come here; something is missing or wrong above it"))

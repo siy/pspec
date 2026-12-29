@@ -23,7 +23,10 @@ public final class Model {
                                        Fields.NONE.withTexts("openQuestions",
                                                              spec.questions().stream().map(Refusal::message))
                                                   .with("derived",
-                                                        spec.process().map(Derived::derived))
+                                                        spec.process()
+                                                            .map(Derived::derived)
+                                                            .orElse(() -> spec.division()
+                                                                              .map(Derived::derived)))
                                                   .fields())
                                    .flatMap(List::stream)
                                    .toList());

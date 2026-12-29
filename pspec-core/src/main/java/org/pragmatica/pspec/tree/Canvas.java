@@ -76,6 +76,20 @@ final class Canvas {
                         .toList();
     }
 
+    /// A line with others below it.
+    Item headed(String text, List<Item> below) {
+        return (prefix, last) -> {
+            int row = line(prefix, last, text, List.of());
+
+            items(below,
+                  prefix + (last
+                            ? "   "
+                            : "│  "));
+
+            return row;
+        };
+    }
+
     /// Closes parallel work and returns the row it ends on: the tail that names what it gives, or its last branch. An
     /// inner fork that runs straight into this one leaves the naming to it.
     int join(List<Integer> ends, String gives, String prefix, boolean last) {

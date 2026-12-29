@@ -148,6 +148,12 @@ A copy of a book
 - [Order for pickup](corpus/chrono.ps.md): dates, times, time zones and cut-offs.
 - [Charge a late fee](corpus/late-fee.ps.md): days between two dates, and every way of rounding.
 
+## Many processes
+
+[The library](corpus/Library.system.ps.md) ([tree](corpus/Library.system.tree)) has three subsystems: [lending](corpus/Lending.subsystem.ps.md),
+[letters](corpus/Letters.subsystem.ps.md) and the [workshop](corpus/Workshop.subsystem.ps.md). Different people ask for changes of
+class sets and of the other loans, so lending has two groups.
+
 ## A large one
 
 [Reimburse an expense claim](corpus/reimburse-expense-claim.ps.md) ([tree](corpus/reimburse-expense-claim.tree)) has currencies,

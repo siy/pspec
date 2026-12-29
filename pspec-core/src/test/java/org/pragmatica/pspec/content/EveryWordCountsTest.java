@@ -28,8 +28,10 @@ class EveryWordCountsTest {
     /// Leaving these out says the same: they state a default.
     private static final Pattern DEFAULT = Pattern.compile("^- (?:if it fails: the process fails.*|gives: nothing)$");
     /// Row numbers, prose that only informs, and the explanations of cases.
-    private static final Pattern FOR_PEOPLE = Pattern.compile("^(?:- (?:driver|from):.*|- if it fails: the process fails .*|\\s+- .*|[|\\s:-]*)$");
-    private static final Pattern NORMATIVE = Pattern.compile("^(?:- [\\w ]+:.*|- \\w+|\\|.*|#{3,4} .*|  \\S.*)$");
+    private static final Pattern FOR_PEOPLE = Pattern.compile("^(?:- (?:driver|told by):.*|- from: (?![a-z]+-).*|- if it fails: the process fails .*|\\s+- (?!\\w+-).*|[|\\s:-]*)$");
+    /// What a change driver asks for, and how often.
+    private static final Pattern ASKED = Pattern.compile("^  - \\w+(?:-\\w+)+: .*$");
+    private static final Pattern NORMATIVE = Pattern.compile("^(?:- [\\w ]+:.*|- \\w+(?:-\\w+)*(?:, from \\w+)?|\\|.*|#{3,4} .*|  \\S.*)$");
 
     record Mutant(int line, String was, String is, String text) {}
 
@@ -51,7 +53,8 @@ class EveryWordCountsTest {
                          .toList();
 
         assertThat(missed).isEmpty();
-        assertThat(read.size()).isGreaterThan(2);
+        // the smallest file has one item, a name of two words
+        assertThat(read.size()).isGreaterThan(1);
     }
 
     record Outcome(Mutant mutant, Result<Spec> read) {}
@@ -77,7 +80,7 @@ class EveryWordCountsTest {
         var goesOn = i > 0 && lines.get(i - 1).endsWith(",");
 
         return NORMATIVE.matcher(line).matches()
-               && (goesOn || !FOR_PEOPLE.matcher(line).matches() && !line.startsWith("  "))
+               && (goesOn || !FOR_PEOPLE.matcher(line).matches() && (ASKED.matcher(line).matches() || !line.startsWith("  ")))
                && !isFarDownATable(lines, i);
     }
 
@@ -88,7 +91,7 @@ class EveryWordCountsTest {
 
     /// What a reference stands for and what a call changes is said to people.
     private static Stream<String> changes(String line) {
-        var from = line.startsWith("| ") && line.matches("\\| \\d+ +\\|.*") ? line.indexOf('|', 1) : line.startsWith("- ") && line.contains(":") ? 2 : 0;
+        var from = line.startsWith("| ") && line.matches("\\| \\d+ +\\|.*") ? line.indexOf('|', 1) : line.startsWith("- ") && line.contains(":") ? 2 : line.startsWith("  - ") ? 4 : 0;
         var results = new ArrayList<String>();
         var words = WORD.matcher(line.replaceFirst("^(- \\w+: reference|- effect: changes)\\b.*", "$1"));
 

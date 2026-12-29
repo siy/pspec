@@ -1,10 +1,13 @@
 package org.pragmatica.pspec.content;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.content.Value.Fields;
 import org.pragmatica.pspec.model.Action;
+import org.pragmatica.pspec.model.Division;
+import org.pragmatica.pspec.model.Division.Crossing;
 import org.pragmatica.pspec.model.Invariant;
 import org.pragmatica.pspec.model.Step;
 import org.pragmatica.pspec.process.Order;
@@ -13,7 +16,8 @@ import org.pragmatica.pspec.process.Scope;
 import org.pragmatica.pspec.process.Undo;
 
 
-/// What follows from a specification and is written nowhere in it: the order of the steps, and what is undone.
+/// What follows from a specification and is written nowhere in it: the order of the steps, and what is undone; for a
+/// system, which processes belong together and what crosses between its subsystems.
 record Derived(Scope scope) {
     static Derived derived(Scope scope) {
         return new Derived(scope);
@@ -22,6 +26,42 @@ record Derived(Scope scope) {
     static Fields derived(Process process) {
         return Fields.NONE.withItems("steps",
                                      derived(Scope.scope(process)).steps(process.order()));
+    }
+
+    /// `name` makes two boundaries comparable.
+    static Fields derived(Division division) {
+        return Fields.NONE.withItems("groups",
+                                     division.groups()
+                                             .stream()
+                                             .map(group -> Fields.NONE.withTexts("processes",
+                                                                                 group.processes().stream()))
+                                             .toList())
+                          .withItems("boundaries",
+                                     division.boundaries().stream().map(Derived::boundary).toList());
+    }
+
+    private static Fields boundary(Division.Boundary boundary) {
+        return Fields.one("name",
+                          boundary.one() + " and " + boundary.other())
+                     .withTexts("between",
+                                Stream.of(boundary.one(),
+                                          boundary.other()))
+                     .withItems("crossings",
+                                boundary.crossings().stream().map(Derived::crossing).toList());
+    }
+
+    private static Fields crossing(Crossing crossing) {
+        return switch (crossing) {
+            case Crossing.Uses uses -> Fields.one("fact", uses.fact()).with("usedBy", uses.user()).withTexts("givenBy",
+                                                                                                             uses.from().stream()).withText("ends",
+                                                                                                                                            uses.ends()).withText("instead",
+                                                                                                                                                                  uses.instead());
+            case Crossing.Runs(String process, String other) -> Fields.one("process", process).with("runs", other);
+            case Crossing.Asks(String driver, String is, List<String> processes) -> Fields.one("changeDriver", driver).with("is",
+                                                                                                                            is).withTexts("asksFor",
+                                                                                                                                          processes.stream());
+            case Crossing.Changes(String adapter) -> Fields.one("bothChange", adapter);
+        };
     }
 
     /// In position: by facts first, then by the order of the headings.

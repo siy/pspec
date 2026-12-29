@@ -14,12 +14,21 @@ record Vocabulary(List<String> frontmatter,
                   List<String> sections,
                   List<Key> keys,
                   List<Form> forms,
-                  List<Place> places) {
+                  List<Place> places,
+                  List<Kind> kinds) {
     private static final String INTRODUCTION = "-";
 
     record Replaced(String refused, String instead) {
         static Replaced replaced(List<String> cells) {
             return new Replaced(cells.get(1), cells.get(2));
+        }
+    }
+
+    /// A kind of file, and the section that only this kind has, and has to have.
+    record Kind(String name, Option<String> section) {
+        static Kind kind(List<String> cells) {
+            return new Kind(cells.get(1),
+                            Option.some(cells.get(2)).filter(section -> !section.equals("-")));
         }
     }
 
@@ -82,7 +91,8 @@ record Vocabulary(List<String> frontmatter,
                               of(rows, "section").map(row -> row.get(1)).toList(),
                               keys,
                               of(rows, "form").map(Form::form).toList(),
-                              of(rows, "place").map(row -> Place.place(row, keys)).toList());
+                              of(rows, "place").map(row -> Place.place(row, keys)).toList(),
+                              of(rows, "kind").map(Kind::kind).toList());
     }
 
     Option<Form> form(Key key) {

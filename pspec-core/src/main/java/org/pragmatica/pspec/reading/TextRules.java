@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.pragmatica.lang.Option;
 import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
@@ -50,6 +51,7 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
     List<Refusal> refusals() {
         return Stream.of(lines.stream().flatMap(this::operators),
                          frontmatter(),
+                         kind(),
                          lines.stream().filter(line -> TYPED.contains(line.section())).flatMap(this::zoneOfType),
                          lines.stream().filter(line -> line.section()
                                                            .equals("Named values")).flatMap(this::configured),
@@ -161,6 +163,53 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
                                                     "the frontmatter has no '" + key + "'"));
 
         return Stream.concat(unknown, missing);
+    }
+
+    /// A subsystem and a system have sections of their own, and nothing else has them.
+    private Stream<Refusal> kind() {
+        var sections = lines.stream().map(Line::section).distinct().toList();
+        var stated = Option.from(lines.stream()
+                                      .skip(1)
+                                      .takeWhile(line -> !line.text()
+                                                              .equals("---"))
+                                      .filter(line -> line.text()
+                                                          .startsWith("kind:"))
+                                      .findFirst());
+
+        return stated.stream()
+                     .flatMap(line -> Stream.concat(unknownKind(line),
+                                                    vocabulary.kinds()
+                                                              .stream()
+                                                              .flatMap(kind -> kind.section()
+                                                                                   .filter(section -> sections.contains(section) != kind.name()
+                                                                                                                                        .equals(line.value()))
+                                                                                   .map(section -> ofAnotherKind(line,
+                                                                                                                 kind,
+                                                                                                                 section))
+                                                                                   .stream())));
+    }
+
+    private Stream<Refusal> unknownKind(Line line) {
+        var names = vocabulary.kinds().stream().map(Vocabulary.Kind::name).toList();
+
+        return names.contains(line.value())
+               ? Stream.empty()
+               : Stream.of(refusal(Fault.FRONTMATTER,
+                                   line,
+                                   "there is no kind `" + line.value()
+                                  + "`; " + Likeness.closest(line.value(),
+                                                             names)
+                                                    .fold(() -> "the kinds are " + LineRules.quoted(names),
+                                                          name -> "did you mean `" + name + "`?")));
+    }
+
+    private Refusal ofAnotherKind(Line line, Vocabulary.Kind kind, String section) {
+        return kind.name()
+                   .equals(line.value())
+               ? refusal(Fault.PLACE, line, "a " + kind.name() + " has `## " + section + "`; what belongs to this one?")
+               : refusal(Fault.FRONTMATTER,
+                         line,
+                         "only a " + kind.name() + " has `## " + section + "`; write `kind: " + kind.name() + "`");
     }
 
     private Stream<Refusal> zoneOfType(Line line) {

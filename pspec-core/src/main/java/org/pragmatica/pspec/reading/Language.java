@@ -3,6 +3,7 @@ package org.pragmatica.pspec.reading;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -31,6 +32,9 @@ public record Language(Vocabulary vocabulary) {
 
     private static final Pattern ACTS = Pattern.compile("\\A---\\n(?:(?!---\\n)[^\\n]*\\n)*?(?=kind: (?:use case|workflow)\\n)");
 
+    private static final Set<String> ACTING = Set.of("use case", "workflow");
+    private static final Cause NO_PROCESS = Causes.cause("that file is neither a use case nor a workflow");
+    private static final Cause NO_SUBSYSTEM = Causes.cause("that file has no `## Parts`");
     private static final Cause NO_RESOURCE = Causes.cause("the vocabulary is missing from the pspec jar");
 
     /// A parsed file: its text as the parser saw it, and what the parser made of it.
@@ -62,9 +66,9 @@ public record Language(Vocabulary vocabulary) {
     }
 
     /// A specification with what another one needs of it.
-    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others) {
-        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others) {
-            return new Checked(spec, draft, types, others);
+    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others, Subsystem subsystem) {
+        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others, Subsystem subsystem) {
+            return new Checked(spec, draft, types, others, subsystem);
         }
     }
 
@@ -145,6 +149,44 @@ public record Language(Vocabulary vocabulary) {
         return checked(name, sibling, open).flatMap(checked -> opened(name, checked).map(opened -> Machine.Part.part(opened,
                                                                                                                      checked.spec()
                                                                                                                             .content())));
+    }
+
+    // ---- subsystems and systems
+    private Result<Member> member(String name, Fn1<Option<String>, String> sibling, List<String> open) {
+        return checked(name, sibling, open).filter(NO_PROCESS, Language::acts)
+                      .map(checked -> Member.member(name,
+                                                    checked.spec().content(),
+                                                    checked.spec().draft(),
+                                                    checked.types(),
+                                                    checked.others().outputs()));
+    }
+
+    private static boolean acts(Checked checked) {
+        return checked.spec()
+                      .content()
+                      .text("kind")
+                      .filter(ACTING::contains)
+                      .isPresent();
+    }
+
+    private Result<Whole.Opened> subsystem(String name, Fn1<Option<String>, String> sibling, List<String> open) {
+        return checked(name + Subsystem.KIND, sibling, open).filter(NO_SUBSYSTEM,
+                                                                    checked -> !checked.subsystem()
+                                                                                       .parts()
+                                                                                       .isEmpty())
+                      .map(checked -> Whole.Opened.opened(checked.subsystem(),
+                                                          checked.spec().draft()));
+    }
+
+    /// Two subsystems may well use each other, so the other file is only looked into.
+    private static Result<Set<String>> offered(String name, Fn1<Option<String>, String> sibling) {
+        var file = name + Subsystem.KIND + ENDING;
+
+        return sibling.apply(file)
+                      .toResult(Causes.cause("there is no file " + file + " beside this one"))
+                      .flatMap(text -> parse(text).root()
+                                            .map(Subsystem::offeredIn)
+                                            .toResult(Causes.cause(file + " cannot be read; check it first")));
     }
 
     private Result<Checked> checked(String name, Fn1<Option<String>, String> sibling, List<String> open) {
@@ -256,6 +298,12 @@ public record Language(Vocabulary vocabulary) {
                                    draft.declared().callsWith(shared),
                                    name -> open(name, sibling, open),
                                    name -> outline(name, sibling));
+        var subsystem = Subsystem.subsystem(file,
+                                            root,
+                                            content,
+                                            name -> member(name, sibling, open),
+                                            name -> offered(name, sibling));
+        var whole = Whole.whole(file, root, content, name -> subsystem(name, sibling, open));
         var kinds = withOutputs(machine.kinds(), others);
         var onNames = machine.isThere()
                       ? machine.refusals()
@@ -318,6 +366,8 @@ public record Language(Vocabulary vocabulary) {
                                                                                                 process).refusals())
                                                           .or(List.of()),
                                                   reconciled.refusals(),
+                                                  subsystem.refusals(),
+                                                  whole.refusals(),
                                                   resolved.refusals())
                                               .flatMap(List::stream)
                                               .toList());
@@ -336,10 +386,16 @@ public record Language(Vocabulary vocabulary) {
 
         return refused
                ? Refused.refused(all).result()
-               : Result.success(Checked.checked(Spec.spec(draft.title(), !isFinal, all, resolved.process(), content),
+               : Result.success(Checked.checked(Spec.spec(draft.title(),
+                                                          !isFinal,
+                                                          all,
+                                                          resolved.process(),
+                                                          whole.division(),
+                                                          content),
                                                 draft,
                                                 types,
-                                                others));
+                                                others,
+                                                subsystem));
     }
 
     /// What a specification that is run gives can be used without being declared again.
