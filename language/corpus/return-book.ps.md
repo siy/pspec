@@ -7,6 +7,7 @@ origin: authored
 # Return a book
 
 The fee is worked out when the book comes back. Nothing has to happen for it while the book is out.
+The member gets the deposit back, whatever is owed, and a good copy goes back on the shelf.
 
 ## Trigger
 - gives: ReturnedAt
@@ -34,6 +35,15 @@ The fee is worked out when the book comes back. Nothing has to happen for it whi
 
 ### closeLoan
 - does: Loans.close
+
+### giveDepositBack
+- does: Payments.giveBack
+- needs: Receipt
+
+### putBack
+- runs when: Condition is good
+- does: Shelf.putBack
+- needs: Receipt
 
 ## Facts
 - ReturnedAt: value date and time in UTC
@@ -65,5 +75,21 @@ The fee is worked out when the book comes back. Nothing has to happen for it whi
 - gives: Receipt
 - can fail with: none
 - effect: changes the list of loans, and what the member owes
+- inverse: cannot be undone
+- at most once per: Loan.id
+
+### Adapter Payments
+#### giveBack
+- takes: Loan
+- can fail with: none
+- effect: changes who has the deposit
+- inverse: cannot be undone
+- at most once per: Loan.id
+
+### Adapter Shelf
+#### putBack
+- takes: Loan
+- can fail with: none
+- effect: changes the copies on the shelf
 - inverse: cannot be undone
 - at most once per: Loan.id
