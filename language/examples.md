@@ -134,7 +134,7 @@ A copy of a book
 
 ## One thing at a time
 
-- [Return a book](corpus/return-book.ps.md) ([tree](corpus/return-book.tree)): a fee for each day after the due date.
+- [Return a book](corpus/return-book.ps.md) ([tree](corpus/return-book.tree)): a fee for each day after the due date, the deposit back, and a good copy back on the shelf.
 - [Lend a class set](corpus/lend-class-set.ps.md) ([tree](corpus/lend-class-set.tree)): a list, a step for some items only, a total. The guide [lists, conditions and totals](lists-and-totals.md) writes it.
 - [Book a group](corpus/book-group.ps.md) ([tree](corpus/book-group.tree)): a seat for each traveller, or for nobody.
 - [Invite guests](corpus/invite-guests.ps.md) ([tree](corpus/invite-guests.tree)): the same list twice: all rooms first, then the badges.

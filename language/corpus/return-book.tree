@@ -2,4 +2,7 @@ Return a book
 ├─ check the input: condition  ✗ InvalidInput
 ├─ work out fee  (by rule late fee)
 ├─ close loan  (cannot be undone)
+├─ at the same time:
+│  ├─ give deposit back  (cannot be undone) ──────────────┐
+│  └─ put back  (if condition is good; cannot be undone) ─┘
 └─ result: returned
