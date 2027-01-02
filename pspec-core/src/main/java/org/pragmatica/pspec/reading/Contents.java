@@ -97,8 +97,6 @@ record Contents(Node root, Names names, Expressions expressions) {
                                 root.all("Offer").map(Contents::offer).toList())
                      .withItems("uses",
                                 root.all("UsedFact").map(Contents::usedFact).toList())
-                     .withTexts("subsystems",
-                                root.all("SubsystemItem").map(Node::name))
                      .withItems("changeDrivers",
                                 root.all("Driver").map(Contents::changeDriver).toList());
     }
@@ -685,7 +683,7 @@ record Contents(Node root, Names names, Expressions expressions) {
                                                        Option.some(text.substring(FAILS.length()).strip()).filter(rest -> !rest.isEmpty()));
     }
 
-    // ---- subsystems and systems
+    // ---- levels above the process
     private static Fields offer(Node offer) {
         var keys = Keys.keys(offer.children(), "OfferKey");
 

@@ -18,15 +18,14 @@ import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
 
-/// Some processes under one name, what they promise to others, and what they use of others. `members` are those processes,
-/// or why one cannot be used, and `offered` finds what another subsystem offers.
+/// Some processes under one name, what they promise to others, and what they use of others. `parts` are those that its file
+/// lists itself. `members` has them and all that lie below, or why one cannot be used, and `offered` finds what another subsystem offers.
 record Subsystem(String file,
                  List<Node> parts,
                  Map<String, Result<Member>> members,
                  List<Said> offers,
                  List<Said> uses,
                  Fn1<Result<Set<String>>, String> offered) {
-    static final String KIND = ".subsystem";
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d\\d-\\d\\d");
 
     /// `node` is where it stands, and `fields` what it says.
@@ -59,8 +58,7 @@ record Subsystem(String file,
                                Fields content,
                                Fn1<Result<Member>, String> open,
                                Fn1<Result<Set<String>>, String> offered) {
-        var parts = root.all("PartItem").map(item -> item.children("SpecRef")
-                                                         .getFirst()).toList();
+        var parts = listed(root, false);
         var members = new LinkedHashMap<String, Result<Member>>();
 
         parts.stream().map(Node::text).distinct().forEach(name -> members.put(name, open.apply(name)));
@@ -71,6 +69,23 @@ record Subsystem(String file,
                              Said.all(root, "Offer", Member.fields(content, "offers")),
                              Said.all(root, "UsedFact", Member.fields(content, "uses")),
                              offered);
+    }
+
+    /// A process begins with a small letter, and every level above it with a capital one.
+    static List<Node> listed(Node root, boolean levels) {
+        return root.all("PartItem")
+                   .map(item -> item.children("SpecRef")
+                                    .getFirst())
+                   .filter(part -> Character.isUpperCase(part.text().charAt(0)) == levels)
+                   .toList();
+    }
+
+    Subsystem with(Map<String, Result<Member>> below) {
+        var all = new LinkedHashMap<>(members);
+
+        below.forEach(all::putIfAbsent);
+
+        return new Subsystem(file, parts, all, offers, uses, offered);
     }
 
     /// The names under `## Offers` of a file, whatever else is wrong with it.
@@ -198,7 +213,7 @@ record Subsystem(String file,
                                                                                                 offer.node(),
                                                                                                 offer.name()
                                                                                                + " is offered from " + name
-                                                                                               + ", which is no part of this subsystem")),
+                                                                                               + ", which is no process here")),
                                                                         member -> member.stream()
                                                                                         .filter(found -> !found.gives()
                                                                                                                .contains(offer.name()))
@@ -243,8 +258,8 @@ record Subsystem(String file,
                          .map(_ -> refusal(Fault.PROMISE,
                                            use.node(),
                                            gives().contains(use.name())
-                                           ? "a process of this subsystem gives " + use.name() + " itself"
-                                           : "no process of this subsystem uses " + use.name()));
+                                           ? "a process here gives " + use.name() + " itself"
+                                           : "no process here uses " + use.name()));
 
         return Stream.concat(there, here);
     }

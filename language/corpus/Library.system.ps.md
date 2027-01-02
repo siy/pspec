@@ -9,7 +9,7 @@ confirmed-by: nobody, design example
 
 Who asks for changes was counted over two years, from the list of changes that the library keeps.
 
-## Subsystems
+## Parts
 - Lending
 - Letters
 - Workshop

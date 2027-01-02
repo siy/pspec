@@ -71,8 +71,6 @@ record Sections(Fields model) {
                                  own("offers").flatMap(Sections::offer)),
                          section("Uses",
                                  own("uses").map(use -> "- " + text(use, "name") + ", from " + text(use, "from"))),
-                         section("Subsystems",
-                                 texts(model, "subsystems").map(name -> "- " + name)),
                          section("Change drivers",
                                  own("changeDrivers").flatMap(Sections::changeDriver)))
                      .flatMap(lines -> lines)
@@ -488,7 +486,7 @@ record Sections(Fields model) {
                  : "";
     }
 
-    // ---- subsystems and systems
+    // ---- levels above the process
     private static Stream<String> offer(Fields offer) {
         return part("### " + text(offer, "name"),
                     lines(List.of(key("from", text(offer, "from")),

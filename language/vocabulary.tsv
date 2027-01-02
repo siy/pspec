@@ -10,12 +10,14 @@ frontmatter	origin	required
 frontmatter	confirmed-by	optional
 frontmatter	driver	optional
 frontmatter	guarantees	optional
+frontmatter	level	optional
 # kind	name	the section that only this kind has, and has to have
 kind	use case	-
 kind	workflow	-
 kind	guarantees	-
 kind	subsystem	Parts
-kind	system	Subsystems
+kind	system	Parts
+kind	group	Parts
 # section	heading
 section	Trigger
 section	Input
@@ -36,7 +38,6 @@ section	Entries
 section	Parts
 section	Offers
 section	Uses
-section	Subsystems
 section	Change drivers
 # heading	token	text (a trailing space is written _)
 heading	H1	#_
@@ -153,11 +154,10 @@ place	Transitions	##	-	x: X to Y	`- <spec>: <State> to <State>`, with `, after <
 place	Entries	##	-	-	-
 place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
-place	Parts	##	-	x-y	`- <process>`
+place	Parts	##	-	x-y	`- <process>`, or the name of a level below
 place	Offers	##	-	-	-
 place	Offers	###_	OfferKey	-	-
-place	Uses	##	-	X, from Y	`- <Fact>, from <Subsystem>`
-place	Subsystems	##	-	X	`- <Subsystem>`
+place	Uses	##	-	X, from Y	`- <Fact>, from <part>`
 place	Change drivers	##	-	-	-
 place	Change drivers	###_	DriverKey	-	-
 # word	words with a meaning inside a value (space-separated)
