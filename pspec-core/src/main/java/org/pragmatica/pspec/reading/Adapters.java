@@ -16,15 +16,15 @@ import org.pragmatica.pspec.refusal.Refusal;
 
 
 /// Who is behind each adapter that the processes of a level call: a store that the level keeps, a system beside it, or somebody
-/// outside. `own` are the calls of its processes, `keptBelow` says for each part which adapters it keeps, and `systems` are the
-/// parts that are systems or have systems in them.
+/// outside. `own` are the calls of its processes, `near` are the parts that belong to the same system, and `systems` those
+/// that are systems or have systems in them.
 record Adapters(String file,
                 Node title,
                 boolean isApart,
                 Set<String> processes,
                 Map<String, Set<String>> own,
                 List<Said> keeps,
-                Map<String, Set<String>> keptBelow,
+                Map<String, Adapters> near,
                 List<Said> offers,
                 List<Said> uses,
                 Map<String, Adapters> systems,
@@ -37,10 +37,22 @@ record Adapters(String file,
     }
 
     Set<String> kept() {
-        return Stream.concat(keeps.stream().map(Adapters::stored),
-                             keptBelow.values().stream())
-                     .flatMap(Set::stream)
-                     .collect(Collectors.toCollection(TreeSet::new));
+        return allKeeps().stream()
+                       .map(Adapters::stored)
+                       .flatMap(Set::stream)
+                       .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /// The stores that are kept here and in the parts that belong to the same system.
+    List<Said> allKeeps() {
+        return Stream.concat(keeps.stream(),
+                             near.values().stream().flatMap(part -> part.allKeeps()
+                                                                        .stream()))
+                     .toList();
+    }
+
+    boolean saysWhoIsBehind() {
+        return !allKeeps().isEmpty() || !uses.isEmpty();
     }
 
     Set<String> allProcesses() {
@@ -148,9 +160,9 @@ record Adapters(String file,
                          twice(),
                          uses.stream().flatMap(this::notCalled),
                          unusedStores(),
-                         kept().isEmpty() && uses.isEmpty()
-                         ? Stream.<Refusal> empty()
-                         : nobodyBehind())
+                         saysWhoIsBehind()
+                         ? nobodyBehind()
+                         : Stream.<Refusal> empty())
                      .flatMap(refusals -> refusals);
     }
 
@@ -219,9 +231,10 @@ record Adapters(String file,
                                                .filter(name -> !seen.add(name))
                                                .map(name -> refusal(Fault.KEEPS, kept.node(), name + ALREADY)))
                         .toList();
-        var below = keptBelow.entrySet()
+        var below = near.entrySet()
                              .stream()
                              .flatMap(part -> part.getValue()
+                                                  .kept()
                                                   .stream()
                                                   .filter(name -> !seen.add(name))
                                                   .map(name -> refusal(Fault.KEEPS, item(part.getKey()), name + ALREADY)))
@@ -248,8 +261,9 @@ record Adapters(String file,
                                                                   .map(name -> refusal(Fault.KEEPS,
                                                                                        kept.node(),
                                                                                        "nothing here calls " + name))),
-                             keptBelow.entrySet().stream()
+                             near.entrySet().stream()
                                       .flatMap(part -> part.getValue()
+                                                           .kept()
                                                            .stream()
                                                            .filter(name -> !called.contains(name))
                                                            .map(name -> refusal(Fault.KEEPS,

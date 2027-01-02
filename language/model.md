@@ -142,7 +142,8 @@ the system lists none), and `boundaries`. Each boundary is `between` two parts a
 | `changeDriver`, `is`, `asksFor` | somebody who asks for changes on both sides |
 | `bothChange` | an adapter through which both sides change something |
 
-A pair of parts that share nothing has no boundary here. A draft with a file that cannot be used has no `derived`.
+A pair of parts that share nothing has no boundary here. Between two systems a crossing is `adapter`, `calledBy`, `calls` and
+`answeredBy`. `questions` are what `pspec check` asks about processes that may be missing, as text. A draft with a file that cannot be used has no `derived`.
 
 ## 7. Comparing two specifications
 

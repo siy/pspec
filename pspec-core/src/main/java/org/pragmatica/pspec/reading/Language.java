@@ -67,9 +67,9 @@ public record Language(Vocabulary vocabulary) {
     }
 
     /// A specification with what another one needs of it.
-    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole) {
-        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole) {
-            return new Checked(spec, draft, types, others, whole);
+    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole, Option<String> records) {
+        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole, Option<String> records) {
+            return new Checked(spec, draft, types, others, whole, records);
         }
     }
 
@@ -159,7 +159,14 @@ public record Language(Vocabulary vocabulary) {
                                                     checked.spec().content(),
                                                     checked.spec().draft(),
                                                     checked.types(),
-                                                    checked.others().outputs()));
+                                                    checked.others().outputs(),
+                                                    checked.records()));
+    }
+
+    private static Option<String> records(Node root) {
+        return root.first("Contract")
+                   .flatMap(contract -> Keys.keys(contract.children(),
+                                                  "ContractKey").text("reconciliation"));
     }
 
     private static boolean acts(Checked checked) {
@@ -184,7 +191,8 @@ public record Language(Vocabulary vocabulary) {
                                                                                                       checked.whole().isApart(),
                                                                                                       checked.whole().areas(),
                                                                                                       checked.whole().adapters(),
-                                                                                                      checked.whole().asking())));
+                                                                                                      checked.whole().asking(),
+                                                                                                      checked.whole().questions())));
     }
 
     /// Where the file of a level is, and how the files beside it are found.
@@ -425,7 +433,8 @@ public record Language(Vocabulary vocabulary) {
                                                 draft,
                                                 types,
                                                 others,
-                                                whole));
+                                                whole,
+                                                records(root).orElse(() -> sharedRoot.flatMap(Language::records))));
     }
 
     /// What a specification that is run gives can be used without being declared again.

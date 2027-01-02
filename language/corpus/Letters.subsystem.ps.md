@@ -16,4 +16,4 @@ What the library writes to its members.
 - Loan, from Lending
 
 ## Keeps
-- letters that were sent: Letters
+- letters that were sent: Letters, read by member service

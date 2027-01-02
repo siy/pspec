@@ -142,7 +142,7 @@ class SystemTest {
         }
 
         files.computeIfPresent("Library/" + SYSTEM, (_, text) -> text.replace("Payments, from outside", "Payments, from Museum\n- Letters, from outside"));
-        files.computeIfPresent("Library/Letters.subsystem.ps.md", (_, text) -> text.replace("\n## Keeps\n- letters that were sent: Letters\n", ""));
+        files.computeIfPresent("Library/Letters.subsystem.ps.md", (_, text) -> text.replace("\n## Keeps\n- letters that were sent: Letters, read by member service\n", ""));
         files.put("Museum/Museum.system.ps.md", level("kind: system", "- send-reminder\n\n## Offers\n\n### Payments\n- take: send-reminder\n- return: send-reminder\n- giveBack: send-reminder\n\n## Uses\n- Letters, from outside\n"));
         files.put("Museum/send-reminder.ps.md", files.get("Library/send-reminder.ps.md"));
         files.put("Town.group.ps.md", level("kind: group\nlevel: town", "- Library\n- Museum\n\n## Uses\n- Letters, from outside\n"));
@@ -162,7 +162,7 @@ class SystemTest {
         assertThat(division.boundaries().getFirst().crossings()).containsExactly(Crossing.Calls.calls("Library", "Payments", List.of("giveBack", "return", "take"), List.of("send-reminder")));
         assertThat(division.areas()).extracting(Division.Area::name).containsExactly("Library", "Museum");
         assertThat(division.areas().getFirst().parts()).extracting(Division.Area::name).containsExactly("Lending", "Letters", "Workshop");
-        assertThat(division.areas().getLast().parts().getFirst().processes()).containsExactly("send-reminder");
+        assertThat(division.areas().getLast().processes()).containsExactly("send-reminder");
         assertThat(Tree.tree(spec).unwrap()).contains("├─ library\n│  ├─ lending\n│  │  ├─ lend book\n");
     }
 
@@ -216,6 +216,30 @@ class SystemTest {
         assertThat(messages("Bank.system.ps.md", Map.of("Bank.system.ps.md", text))).isEmpty();
     }
 
+    private static List<String> questions(Map<String, String> files) {
+        return readTown(files).unwrap().division().unwrap().questions();
+    }
+
+    @Test
+    void division_asks_aboutWhatIsBegunAndNotFinished() throws IOException {
+        var classSet = "Library: lend-class-set changes which copies are in a box with Desk.pack, which can be undone, and no process ends it; when does it end?";
+        var unread = changed(town(), "Library/Workshop.subsystem.ps.md", ", read by the bookbinder", "");
+        var council = "from outside\n\n## Change drivers\n\n### TownCouncil\n- decides: what it costs\n- is: followed\n- told by: itself\n- asks for:\n  - send-reminder: yearly\n";
+        var sameName = changed(town(), "Museum/Museum.system.ps.md", "from outside\n", council);
+        var silent = changed(town(), "Town.group.ps.md", "\n\n## Uses\n- Letters, from outside\n", "\n");
+
+        silent.put("Museum/Museum.system.ps.md", level("kind: system", "- send-reminder\n"));
+        silent.put("Library/Library.system.ps.md", silent.get("Library/Library.system.ps.md").replace("## Uses\n- Payments, from Museum\n- Letters, from outside\n\n", ""));
+        for (var name : List.of("Lending", "Workshop")) {
+            silent.computeIfPresent("Library/" + name + ".subsystem.ps.md", (_, text) -> text.substring(0, text.indexOf("\n## Keeps")));
+        }
+
+        assertThat(questions(town())).containsExactly(classSet);
+        assertThat(questions(unread)).contains("Library: copies under repair: filled by repair-copy, and nobody reads it; who works with it?");
+        assertThat(questions(sameName)).contains("TownCouncil asks for changes in Library and in Museum; is that the same one? If so, say it here, with `- known as: Library.TownCouncil, Museum.TownCouncil`");
+        assertThat(questions(silent)).contains("Museum: who is behind Letters? No file says it, under `## Keeps` or `## Uses`", classSet);
+    }
+
     @Test
     void read_asks_whatAGroupIsCalled() {
         assertThat(messages("Town.group.ps.md", Map.of("Town.group.ps.md", level("kind: group", "- Library\n"))))
@@ -257,7 +281,7 @@ class SystemTest {
     void division_tells_whatBothSidesChange() throws IOException {
         var files = changed(changed(Map.of(), "send-reminder.ps.md", "Letters.remind", "Loans.remind"), "send-reminder.ps.md", "### Adapter Letters", "### Adapter Loans");
 
-        files = changed(files, "Letters.subsystem.ps.md", "\n## Keeps\n- letters that were sent: Letters\n", "");
+        files = changed(files, "Letters.subsystem.ps.md", "\n## Keeps\n- letters that were sent: Letters, read by member service\n", "");
 
         assertThat(division(files).boundaries().getFirst().crossings()).contains(Crossing.Changes.changes("Loans"));
     }

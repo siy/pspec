@@ -5,6 +5,9 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
+import java.util.TreeSet;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.pragmatica.lang.Option;
@@ -84,8 +87,50 @@ record Command(Language language, Solver solver) {
     }
 
     private Outcome check(String file) {
-        return read(file).fold(cause -> Outcome.outcome(1, "", cause.message() + "\n"),
-                               spec -> Outcome.outcome(0, summary(file, spec), ""));
+        var found = new TreeSet<String>();
+
+        return read(file, found).fold(cause -> Outcome.outcome(1, "", cause.message() + "\n"),
+                                      spec -> Outcome.outcome(0,
+                                                              summary(file, spec) + toAsk(Path.of(file),
+                                                                                          spec,
+                                                                                          found),
+                                                              ""));
+    }
+
+    /// What may be missing in a system. It is no mistake, and the file stays valid.
+    private static String toAsk(Path file, Spec spec, Set<String> found) {
+        return spec.division()
+                   .stream()
+                   .flatMap(division -> Stream.concat(unlisted(file, spec, found).map(name -> name + " is listed nowhere; where does it belong?"),
+                                                      division.questions().stream()))
+                   .map(text -> "  to ask: " + text + "\n")
+                   .collect(Collectors.joining());
+    }
+
+    /// The files in the folders of this level that reading it did not need. What stands above a system is not its business.
+    private static Stream<String> unlisted(Path file, Spec spec, Set<String> found) {
+        var isSystem = spec.content()
+                           .text("kind")
+                           .filter("system"::equals)
+                           .isPresent();
+        var folders = Stream.concat(Stream.of(""),
+                                    found.stream().map(name -> name.substring(0, name.lastIndexOf('/') + 1))).distinct();
+
+        return folders.flatMap(folder -> names(file.resolveSibling(folder + "x").getParent()).map(name -> folder + name))
+                      .filter(name -> name.endsWith(Language.ENDING) && !name.endsWith(".guarantees" + Language.ENDING) && !name.endsWith(".refuse" + Language.ENDING))
+                      .filter(name -> !isSystem || !name.endsWith(".system" + Language.ENDING) && !name.endsWith(".group" + Language.ENDING))
+                      .filter(name -> !found.contains(name) && !name.equals(file.getFileName().toString()))
+                      .sorted();
+    }
+
+    private static Stream<String> names(Path folder) {
+        return Result.lift(() -> {
+                               try (var files = Files.list(Option.option(folder).or(Path.of("")))) {
+                                   return files.map(path -> path.getFileName().toString()).toList();
+                               }
+                           })
+                     .or(List.of())
+                     .stream();
     }
 
     private static String summary(String file, Spec spec) {
@@ -193,11 +238,17 @@ record Command(Language language, Solver solver) {
     }
 
     private Result<Spec> read(String file) {
+        return read(file, new TreeSet<>());
+    }
+
+    /// `found` gets the names of the other files that were there.
+    private Result<Spec> read(String file, Set<String> found) {
         var path = Path.of(file);
 
         return text(path).flatMap(text -> language.read(file,
                                                         text,
-                                                        name -> text(path.resolveSibling(name)).option()));
+                                                        name -> text(path.resolveSibling(name)).option()
+                                                                    .onPresent(_ -> found.add(name))));
     }
 
     private static Result<String> text(Path path) {
