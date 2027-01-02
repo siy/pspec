@@ -124,6 +124,19 @@ record Member(String name,
         return used;
     }
 
+    /// The adapters that it calls, each with what is called of it, also to undo something or to record it for a person.
+    Map<String, Set<String>> adapters() {
+        return fields(content, "calls").stream()
+                    .filter(call -> call.text("of")
+                                        .filter("adapter"::equals)
+                                        .isPresent())
+                    .flatMap(call -> call.text("name")
+                                         .stream())
+                    .collect(Collectors.groupingBy(Node::rootOf,
+                                                   Collectors.mapping(name -> name.substring(name.indexOf('.') + 1),
+                                                                      Collectors.toSet())));
+    }
+
     /// The adapters through which it changes something.
     Set<String> changes() {
         return calls().stream()

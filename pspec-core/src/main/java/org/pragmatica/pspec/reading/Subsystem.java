@@ -135,13 +135,18 @@ record Subsystem(String file,
                                                            .isPresent());
     }
 
-    List<Refusal> refusals() {
+    /// What a system offers and uses are calls, and not facts.
+    List<Refusal> refusals(boolean isApart) {
+        Stream<Refusal> facts = isApart
+                                ? Stream.empty()
+                                : Stream.concat(offers.stream().flatMap(this::offer),
+                                                uses.stream().flatMap(this::used));
+
         return Stream.of(twice(parts, Node::text, Fault.PLACE, " is already a part"),
                          parts().stream().flatMap(this::unusable),
                          twice(offers, Said::name, Said::node, Fault.PROMISE, " is already offered above"),
-                         offers.stream().flatMap(this::offer),
                          twice(uses, Subsystem::use, Said::node, Fault.PROMISE, " is already listed"),
-                         uses.stream().flatMap(this::used))
+                         facts)
                      .flatMap(refusals -> refusals)
                      .toList();
     }

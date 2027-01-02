@@ -60,6 +60,10 @@ record Derived(Scope scope) {
             case Crossing.Asks(String driver, String is, List<String> processes) -> Fields.one("changeDriver", driver).with("is",
                                                                                                                             is).withTexts("asksFor",
                                                                                                                                           processes.stream());
+            case Crossing.Calls(String user, String adapter, List<String> calls, List<String> processes) -> Fields.one("adapter", adapter)
+                                                                                                                  .with("calledBy", user)
+                                                                                                                  .withTexts("calls", calls.stream())
+                                                                                                                  .withTexts("answeredBy", processes.stream());
             case Crossing.Changes(String adapter) -> Fields.one("bothChange", adapter);
         };
     }

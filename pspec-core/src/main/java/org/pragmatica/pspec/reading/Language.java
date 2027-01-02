@@ -177,11 +177,14 @@ public record Language(Vocabulary vocabulary) {
                                                                           checked -> !checked.spec()
                                                                                              .content()
                                                                                              .items("parts")
-                                                                                             .isEmpty())
+                                                                                             .isEmpty() || checked.whole()
+                                                                                                                  .isApart())
                                                                   .map(checked -> Whole.Opened.opened(checked.whole().everything(),
                                                                                                       checked.spec().draft(),
-                                                                                                      found.file().endsWith(".system") || checked.whole().isApart(),
-                                                                                                      checked.whole().areas())));
+                                                                                                      checked.whole().isApart(),
+                                                                                                      checked.whole().areas(),
+                                                                                                      checked.whole().adapters(),
+                                                                                                      checked.whole().asking())));
     }
 
     /// Where the file of a level is, and how the files beside it are found.
@@ -393,7 +396,7 @@ public record Language(Vocabulary vocabulary) {
                                                                                                 process).refusals())
                                                           .or(List.of()),
                                                   reconciled.refusals(),
-                                                  whole.everything().refusals(),
+                                                  whole.everything().refusals(whole.isApart()),
                                                   whole.refusals(),
                                                   resolved.refusals())
                                               .flatMap(List::stream)

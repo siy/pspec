@@ -53,6 +53,7 @@ public enum Fault {
     PLACE("PS145", Reach.CONTENT),
     PROMISE("PS146", Reach.CONTENT),
     CHANGE_DRIVER("PS147", Reach.CONTENT),
+    KEEPS("PS148", Reach.CONTENT),
     GUARANTEES_FILE("PS201", Reach.ORDER),
     UNKNOWN_ACTION("PS202", Reach.ORDER),
     UNKNOWN_FACT("PS203", Reach.ORDER),

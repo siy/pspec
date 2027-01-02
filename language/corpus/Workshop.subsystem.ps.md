@@ -9,3 +9,6 @@ confirmed-by: nobody, design example
 
 ## Parts
 - repair-copy
+
+## Keeps
+- copies under repair: Workshop

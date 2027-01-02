@@ -34,16 +34,16 @@ class SystemTest {
     @CsvSource(delimiter = '~', textBlock = """
         - Letters| ~ - Leters| ~ 14: PS208 this part is Leters: there is no file Leters.subsystem.ps.md, nor one of a system or a group, beside this one or in a folder Leters
         - Letters| ~ - Letters|- Letters| ~ 15: PS145 Letters is already listed
-        - is: ours|- told by: head of the desk ~ - is: our|- told by: head of the desk ~ 19: PS122 DeskTeam is `our`; did you mean `ours`?
-        return-book: quarterly ~ return-book: daily ~ 19: PS122 DeskTeam asks for return-book `daily`; write one of `weekly`, `monthly`, `quarterly`, `yearly`, `every few years`
-        return-book: quarterly ~ return-book: quarterly|  - return-book: yearly ~ 19: PS147 DeskTeam asks for return-book twice; say once how often
-        return-book: quarterly ~ return-book: quarterly|  - return-books: yearly ~ 19: PS145 DeskTeam asks for return-books, which is listed nowhere; did you mean return-book?
-        return-book: quarterly ~ return-book: quarterly|  - copy-of-a-book: yearly ~ 19: PS147 DeskTeam asks for copy-of-a-book, which has states and does nothing by itself; name the processes between its states
-        - decides: fees and deposits| ~ '' ~ 48: PS147 TownCouncil does not say `decides`
-        |### Bookbinder ~ |### TownCouncil ~ 48: PS147 TownCouncil is already listed
-        |## Change drivers ~ |## Change driver ~ 17: PS004 there is no section `## Change driver`; did you mean `## Change drivers`?
-        - lend-class-set: quarterly ~ * lend-class-set: quarterly ~ 32: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
-        - lend-class-set: quarterly ~ lend-class-set: quarterly ~ 32: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
+        - is: ours|- told by: head of the desk ~ - is: our|- told by: head of the desk ~ 22: PS122 DeskTeam is `our`; did you mean `ours`?
+        return-book: quarterly ~ return-book: daily ~ 22: PS122 DeskTeam asks for return-book `daily`; write one of `weekly`, `monthly`, `quarterly`, `yearly`, `every few years`
+        return-book: quarterly ~ return-book: quarterly|  - return-book: yearly ~ 22: PS147 DeskTeam asks for return-book twice; say once how often
+        return-book: quarterly ~ return-book: quarterly|  - return-books: yearly ~ 22: PS145 DeskTeam asks for return-books, which is listed nowhere; did you mean return-book?
+        return-book: quarterly ~ return-book: quarterly|  - copy-of-a-book: yearly ~ 22: PS147 DeskTeam asks for copy-of-a-book, which has states and does nothing by itself; name the processes between its states
+        - decides: fees and deposits| ~ '' ~ 51: PS147 TownCouncil does not say `decides`
+        |### Bookbinder ~ |### TownCouncil ~ 51: PS147 TownCouncil is already listed
+        |## Change drivers ~ |## Change driver ~ 20: PS004 there is no section `## Change driver`; did you mean `## Change drivers`?
+        - lend-class-set: quarterly ~ * lend-class-set: quarterly ~ 35: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
+        - lend-class-set: quarterly ~ lend-class-set: quarterly ~ 35: PS005 what is asked for stands as `  - <process>: <how often>`, as in `  - lend-book: monthly`
         """)
     void read_saysWhatIsWrong_inASystem(String right, String wrong, String message) throws IOException {
         assertThat(messages(SYSTEM, changed(Map.of(), SYSTEM, right, wrong))).isEqualTo(SYSTEM + ":" + message);
@@ -101,7 +101,7 @@ class SystemTest {
     void read_refuses_aChangeDriverThatOnlyTheProcessNames() throws IOException {
         var files = changed(Map.of(), "repair-copy.ps.md", "origin: authored\n", "origin: authored\ndriver: Insurer\n");
 
-        assertThat(messages(SYSTEM, files)).isEqualTo("Library.system.ps.md:17: PS147 repair-copy names Insurer as a change driver; how often does Insurer ask for it?");
+        assertThat(messages(SYSTEM, files)).isEqualTo("Library.system.ps.md:20: PS147 repair-copy names Insurer as a change driver; how often does Insurer ask for it?");
     }
 
     @Test
@@ -141,9 +141,11 @@ class SystemTest {
             files.put("Library/" + name, Files.readString(CORPUS.resolve(name)));
         }
 
-        files.put("Museum/Museum.system.ps.md", level("kind: system", "- send-reminder\n"));
+        files.computeIfPresent("Library/" + SYSTEM, (_, text) -> text.replace("Payments, from outside", "Payments, from Museum\n- Letters, from outside"));
+        files.computeIfPresent("Library/Letters.subsystem.ps.md", (_, text) -> text.replace("\n## Keeps\n- letters that were sent: Letters\n", ""));
+        files.put("Museum/Museum.system.ps.md", level("kind: system", "- send-reminder\n\n## Offers\n\n### Payments\n- take: send-reminder\n- return: send-reminder\n- giveBack: send-reminder\n\n## Uses\n- Letters, from outside\n"));
         files.put("Museum/send-reminder.ps.md", files.get("Library/send-reminder.ps.md"));
-        files.put("Town.group.ps.md", level("kind: group\nlevel: town", "- Library\n- Museum\n"));
+        files.put("Town.group.ps.md", level("kind: group\nlevel: town", "- Library\n- Museum\n\n## Uses\n- Letters, from outside\n"));
 
         return files;
     }
@@ -157,7 +159,7 @@ class SystemTest {
         var spec = readTown(town()).unwrap();
         var division = spec.division().unwrap();
 
-        assertThat(division.boundaries()).isEmpty();
+        assertThat(division.boundaries().getFirst().crossings()).containsExactly(Crossing.Calls.calls("Library", "Payments", List.of("giveBack", "return", "take"), List.of("send-reminder")));
         assertThat(division.areas()).extracting(Division.Area::name).containsExactly("Library", "Museum");
         assertThat(division.areas().getFirst().parts()).extracting(Division.Area::name).containsExactly("Lending", "Letters", "Workshop");
         assertThat(division.areas().getLast().parts().getFirst().processes()).containsExactly("send-reminder");
@@ -171,6 +173,47 @@ class SystemTest {
         files.remove("Library/repair-copy.ps.md");
 
         assertThat(readTown(files).fold(Cause::message, _ -> "")).startsWith("Town.group.ps.md:11: PS208 this part is Library: it cannot be used before it is right:");
+    }
+
+    /// `what` is changed in `file`, and the town says it, or the file itself does.
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', textBlock = """
+        Museum/Museum.system.ps.md ~ - giveBack: send-reminder| ~ '' ~ 11: PS146 Library calls Payments.giveBack, and Museum does not offer it
+        Museum/Museum.system.ps.md ~ ### Payments ~ ### Payment ~ 11: PS146 Museum does not offer Payments, which Library uses
+        Library/Library.system.ps.md ~ from Museum ~ from Bank ~ 11: PS146 Library uses Payments from Bank, which is no system beside it
+        Town.group.ps.md ~ - Letters, from outside ~ - Letter, from outside ~ 11: PS146 Library uses Letters from outside, and this file does not say where that is; add `- Letters, from outside` under `## Uses`
+        Town.group.ps.md ~ - Letters, from outside ~ - Letter, from outside ~ 15: PS146 nothing here calls Letter
+        Town.group.ps.md ~ from outside| ~ from outside||## Change drivers||### Town|- known as: Library.TownCouncil, Library.Council| ~ 19: PS147 Town is known as Library.Council, and there is no such change driver below
+        Museum/Museum.system.ps.md ~ - giveBack: send-reminder ~ - giveBack: send-remainder ~ PS146 Payments is answered by send-remainder, which is no process here
+        Museum/Museum.system.ps.md ~ - giveBack: send-reminder ~ - calls: giveBack ~ PS146 `calls` is for a system that is known from outside only
+        Museum/Museum.system.ps.md ~ - take: send-reminder|- return: send-reminder|- giveBack: send-reminder ~ - from: send-reminder ~ PS146 a system offers calls; for each call of Payments say which process answers it
+        Library/Library.system.ps.md ~ |- Letters, from outside ~ '' ~ PS148 who is behind Letters? Something here calls Letters.remind
+        Library/Letters.subsystem.ps.md ~ - Loan, from Lending| ~ - Loan, from Lending||## Keeps|- letters: Letters| ~ PS148 Letters is kept here, and does not come from outside
+        Library/Workshop.subsystem.ps.md ~ : Workshop ~ : Workshop, Loans ~ PS148 Loans is kept in two places; say once who keeps it
+        Library/Workshop.subsystem.ps.md ~ : Workshop ~ : Workshop, Bench ~ PS148 Workshop keeps Bench, and nothing calls it
+        Library/Workshop.subsystem.ps.md ~ : Workshop ~ : the workshop ~ PS148 `the workshop` is no name of an adapter
+        """)
+    void read_saysWhatIsWrong_aboutAdapters(String file, String right, String wrong, String message) throws IOException {
+        var files = changed(town(), file, right, wrong);
+
+        assertThat(readTown(files).fold(Cause::message, _ -> "")).contains(message);
+    }
+
+    @Test
+    void division_tells_whoAsksInTwoSystemsUnderTwoNames() throws IOException {
+        var files = changed(town(), "Museum/Museum.system.ps.md", "from outside\n", "from outside\n\n## Change drivers\n\n### Council\n- decides: what it costs\n- is: followed\n- told by: itself\n- asks for:\n  - send-reminder: yearly\n");
+
+        files = changed(files, "Town.group.ps.md", "from outside\n", "from outside\n\n## Change drivers\n\n### Council\n- known as: Library.TownCouncil, Museum.Council\n");
+
+        assertThat(readTown(files).unwrap().division().unwrap().boundaries().getFirst().crossings())
+            .contains(Crossing.Asks.asks("Council", "followed", List.of("lend-book", "return-book", "send-reminder", "send-reminder")));
+    }
+
+    @Test
+    void read_accepts_aSystemThatIsKnownFromOutsideOnly() {
+        var text = "---\nps: 1.0-pre.1\nkind: system\nstate: final\norigin: authored\n---\n# Bank\n\n## Offers\n\n### Payments\n- calls: take, giveBack\n";
+
+        assertThat(messages("Bank.system.ps.md", Map.of("Bank.system.ps.md", text))).isEmpty();
     }
 
     @Test
@@ -213,6 +256,8 @@ class SystemTest {
     @Test
     void division_tells_whatBothSidesChange() throws IOException {
         var files = changed(changed(Map.of(), "send-reminder.ps.md", "Letters.remind", "Loans.remind"), "send-reminder.ps.md", "### Adapter Letters", "### Adapter Loans");
+
+        files = changed(files, "Letters.subsystem.ps.md", "\n## Keeps\n- letters that were sent: Letters\n", "");
 
         assertThat(division(files).boundaries().getFirst().crossings()).contains(Crossing.Changes.changes("Loans"));
     }

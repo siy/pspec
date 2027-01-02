@@ -94,6 +94,11 @@ record SystemTree(Canvas canvas, Division division) {
                                                                                                                                                        + ")").or("");
             case Crossing.Runs(String process, String other) -> Words.process(process) + " runs " + Words.process(other);
             case Crossing.Asks(String driver, String is, List<String> processes) -> words(driver) + "  (" + is + ")  asks for " + processes(processes);
+            case Crossing.Calls(String user, String adapter, List<String> calls, List<String> processes) -> words(user) + " calls " + words(adapter) + ": " + calls.stream()
+                                                                                                                                                       .map(Words::words)
+                                                                                                                                                       .collect(Collectors.joining(", ")) + (processes.isEmpty()
+                                                                                                                                                                                             ? ""
+                                                                                                                                                                                             : ", answered by " + processes(processes));
             case Crossing.Changes(String adapter) -> "both change " + words(adapter);
         };
     }

@@ -13,6 +13,9 @@ Who asks for changes was counted over two years, from the list of changes that t
 - Lending
 - Letters
 
+## Uses
+- Payments, from outside
+
 ## Change drivers
 
 ### DeskTeam
