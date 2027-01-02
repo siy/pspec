@@ -32,12 +32,12 @@ class SystemTest {
     /// The whole message, so that one mistake is reported once. A row that began with `#` would be taken for a comment.
     @ParameterizedTest
     @CsvSource(delimiter = '~', textBlock = """
-        - Letters| ~ - Leters| ~ 14: PS208 this subsystem is Leters: there is no file Leters.subsystem.ps.md beside this one
+        - Letters| ~ - Leters| ~ 14: PS208 this part is Leters: there is no file Leters.subsystem.ps.md, nor one of a system or a group, beside this one or in a folder Leters
         - Letters| ~ - Letters|- Letters| ~ 15: PS145 Letters is already listed
         - is: ours|- told by: head of the desk ~ - is: our|- told by: head of the desk ~ 19: PS122 DeskTeam is `our`; did you mean `ours`?
         return-book: quarterly ~ return-book: daily ~ 19: PS122 DeskTeam asks for return-book `daily`; write one of `weekly`, `monthly`, `quarterly`, `yearly`, `every few years`
         return-book: quarterly ~ return-book: quarterly|  - return-book: yearly ~ 19: PS147 DeskTeam asks for return-book twice; say once how often
-        return-book: quarterly ~ return-book: quarterly|  - return-books: yearly ~ 19: PS145 DeskTeam asks for return-books, which is a part of no subsystem; did you mean return-book?
+        return-book: quarterly ~ return-book: quarterly|  - return-books: yearly ~ 19: PS145 DeskTeam asks for return-books, which is listed nowhere; did you mean return-book?
         return-book: quarterly ~ return-book: quarterly|  - copy-of-a-book: yearly ~ 19: PS147 DeskTeam asks for copy-of-a-book, which has states and does nothing by itself; name the processes between its states
         - decides: fees and deposits| ~ '' ~ 48: PS147 TownCouncil does not say `decides`
         |### Bookbinder ~ |### TownCouncil ~ 48: PS147 TownCouncil is already listed
@@ -53,12 +53,12 @@ class SystemTest {
     @CsvSource(delimiter = '~', textBlock = """
         Lending ~ - return-book| ~ - return-book|- return-book| ~ 16: PS145 return-book is already a part
         Lending ~ - return-book| ~ - return-books| ~ 15: PS208 this part is return-books: there is no file return-books.ps.md beside this one
-        Lending ~ - from: lend-book ~ - from: repair-copy ~ 20: PS146 Loan is offered from repair-copy, which is no part of this subsystem
+        Lending ~ - from: lend-book ~ - from: repair-copy ~ 20: PS146 Loan is offered from repair-copy, which is no process here
         Lending ~ - from: lend-book ~ - ends: 2027-06-30 ~ 20: PS146 which process gives Loan? Add `- from: <process>`
         Lending ~ - from: lend-book ~ - from: lend-book|- ends: next summer ~ 20: PS122 Loan ends on a day, written as in `2027-06-30`, and not on `next summer`
         Lending ~ - from: lend-book ~ - from: lend-book|- instead: LoanWithFee ~ 20: PS146 in place of Loan there is to be LoanWithFee, and that is no other offer of this file
         Letters ~ - Loan, from ~ - Loans, from ~ 16: PS146 Lending does not offer Loans; did you mean Loan?
-        Letters ~ from Lending ~ from Lendings ~ 16: PS208 this comes from Lendings: there is no file Lendings.subsystem.ps.md beside this one
+        Letters ~ from Lending ~ from Lendings ~ 16: PS208 this comes from Lendings: there is no file Lendings.subsystem.ps.md, nor one of a system or a group, beside this one or in a folder Lendings
         """)
     void read_saysWhatIsWrong_inASubsystem(String name, String right, String wrong, String message) throws IOException {
         var file = name + ".subsystem.ps.md";
@@ -70,7 +70,7 @@ class SystemTest {
     void read_refuses_aUseThatNothingNeeds() throws IOException {
         var files = changed(Map.of(), "Workshop.subsystem.ps.md", "- repair-copy\n", "- repair-copy\n\n## Uses\n- Loan, from Lending\n");
 
-        assertThat(messages("Workshop.subsystem.ps.md", files)).isEqualTo("Workshop.subsystem.ps.md:14: PS146 no process of this subsystem uses Loan");
+        assertThat(messages("Workshop.subsystem.ps.md", files)).isEqualTo("Workshop.subsystem.ps.md:14: PS146 no process here uses Loan");
     }
 
     @Test
@@ -107,9 +107,9 @@ class SystemTest {
     @Test
     void read_refuses_whenAFileIsWrongOrADraft() throws IOException {
         assertThat(messages(SYSTEM, changed(Map.of(), "Workshop.subsystem.ps.md", "state: final", "state: draft")))
-            .isEqualTo("Library.system.ps.md:15: PS115 this subsystem is Workshop, which is still a draft");
+            .isEqualTo("Library.system.ps.md:15: PS115 this part is Workshop, which is still a draft");
         assertThat(messages(SYSTEM, changed(Map.of(), "Workshop.subsystem.ps.md", "- repair-copy", "- mend-copy")))
-            .startsWith("Library.system.ps.md:15: PS208 this subsystem is Workshop: it cannot be used before it is right: Workshop.subsystem.ps.md:");
+            .startsWith("Library.system.ps.md:15: PS208 this part is Workshop: it cannot be used before it is right: Workshop.subsystem.ps.md:");
         assertThat(messages("Workshop.subsystem.ps.md", changed(Map.of(), "repair-copy.ps.md", "state: final", "state: draft")))
             .isEqualTo("Workshop.subsystem.ps.md:11: PS115 this part is repair-copy, which is still a draft");
     }
@@ -126,6 +126,59 @@ class SystemTest {
         assertThat(messages(SYSTEM, changed(Map.of(), SYSTEM, "kind: system", "kind: systen"))).contains("3: PS003 there is no kind `systen`; did you mean `system`?");
         assertThat(messages("lend-book.ps.md", changed(Map.of(), "lend-book.ps.md", "kind: use case", "kind: subsystem")))
             .isEqualTo("lend-book.ps.md:3: PS145 a subsystem has `## Parts`; what belongs to this one?");
+    }
+
+    private static String level(String kind, String parts) {
+        return "---\nps: 1.0-pre.1\n" + kind + "\nstate: final\norigin: authored\n---\n# It\n\n## Parts\n" + parts;
+    }
+
+    /// The library in a folder, and beside it another system with a process of the same name.
+    private static Map<String, String> town() throws IOException {
+        var files = new HashMap<String, String>();
+
+        for (var name : List.of(SYSTEM, "Lending.subsystem.ps.md", "Letters.subsystem.ps.md", "Workshop.subsystem.ps.md", "lend-book.ps.md",
+                                "lend-class-set.ps.md", "return-book.ps.md", "copy-of-a-book.ps.md", "send-reminder.ps.md", "repair-copy.ps.md")) {
+            files.put("Library/" + name, Files.readString(CORPUS.resolve(name)));
+        }
+
+        files.put("Museum/Museum.system.ps.md", level("kind: system", "- send-reminder\n"));
+        files.put("Museum/send-reminder.ps.md", files.get("Library/send-reminder.ps.md"));
+        files.put("Town.group.ps.md", level("kind: group\nlevel: town", "- Library\n- Museum\n"));
+
+        return files;
+    }
+
+    private static Result<Spec> readTown(Map<String, String> files) {
+        return LANGUAGE.read("Town.group.ps.md", files.get("Town.group.ps.md"), name -> Option.option(files.get(name)));
+    }
+
+    @Test
+    void division_ofAGroup_hasTheSystemsWithTheirParts() throws IOException {
+        var spec = readTown(town()).unwrap();
+        var division = spec.division().unwrap();
+
+        assertThat(division.boundaries()).isEmpty();
+        assertThat(division.areas()).extracting(Division.Area::name).containsExactly("Library", "Museum");
+        assertThat(division.areas().getFirst().parts()).extracting(Division.Area::name).containsExactly("Lending", "Letters", "Workshop");
+        assertThat(division.areas().getLast().parts().getFirst().processes()).containsExactly("send-reminder");
+        assertThat(Tree.tree(spec).unwrap()).contains("├─ library\n│  ├─ lending\n│  │  ├─ lend book\n");
+    }
+
+    @Test
+    void read_refuses_aGroup_whenSomethingBelowItIsWrong() throws IOException {
+        var files = town();
+
+        files.remove("Library/repair-copy.ps.md");
+
+        assertThat(readTown(files).fold(Cause::message, _ -> "")).startsWith("Town.group.ps.md:11: PS208 this part is Library: it cannot be used before it is right:");
+    }
+
+    @Test
+    void read_asks_whatAGroupIsCalled() {
+        assertThat(messages("Town.group.ps.md", Map.of("Town.group.ps.md", level("kind: group", "- Library\n"))))
+            .contains("Town.group.ps.md:3: PS003 which level is this group? Add `level: <word>`, as in `level: company`");
+        assertThat(messages("Town.system.ps.md", Map.of("Town.system.ps.md", level("kind: system\nlevel: town", "- Library\n"))))
+            .contains("Town.system.ps.md:3: PS003 only a group has `level`");
     }
 
     /// Nobody has counted yet: what crosses is known all the same.

@@ -24,8 +24,12 @@ import org.pragmatica.pspec.refusal.Fault;
 import org.pragmatica.pspec.refusal.Refusal;
 
 
-/// A system: its subsystems, or why one cannot be used, and the change drivers, who ask for changes of its processes.
+/// A level above the process: `own` are the processes that it lists itself, `subsystems` the levels below it, or why one cannot
+/// be used, and the change drivers ask for changes of all those processes.
 record Whole(String file,
+             String name,
+             String kind,
+             Subsystem own,
              List<Node> items,
              Map<String, Result<Opened>> subsystems,
              Option<Node> section,
@@ -34,10 +38,11 @@ record Whole(String file,
     private static final List<String> POWERS = List.of("ours", "negotiable", "followed");
     private static final String ALREADY = " is already listed";
 
-    /// A subsystem as its file says it.
-    record Opened(Subsystem subsystem, boolean draft) {
-        static Opened opened(Subsystem subsystem, boolean draft) {
-            return new Opened(subsystem, draft);
+    /// A level as its file says it. Names mean something within one system only, so what `isApart`, a system or a group with
+    /// systems in it, is not compared with what stands beside it. `areas` are its own parts.
+    record Opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas) {
+        static Opened opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas) {
+            return new Opened(subsystem, draft, isApart, areas);
         }
     }
 
@@ -48,30 +53,60 @@ record Whole(String file,
         }
     }
 
-    static Whole whole(String file, Node root, Fields content, Fn1<Result<Opened>, String> open) {
-        var items = root.all("SubsystemItem").toList();
+    static Whole whole(String file, Node root, Fields content, Subsystem own, Fn1<Result<Opened>, String> open) {
+        var items = Subsystem.listed(root, true);
         var subsystems = new LinkedHashMap<String, Result<Opened>>();
 
-        items.stream().map(Node::name).distinct().forEach(name -> subsystems.put(name, open.apply(name)));
+        items.stream().map(Node::text).distinct().forEach(name -> subsystems.put(name, open.apply(name)));
 
         return new Whole(file,
+                         file.replaceFirst("^.*[/\\\\]", "").replaceFirst("\\..*$", ""),
+                         content.text("kind").or(""),
+                         own,
                          items,
                          subsystems,
                          root.first("ChangeDrivers"),
                          Said.all(root, "Driver", Member.fields(content, "changeDrivers")));
     }
 
+    /// What can be compared: the levels below that belong to this system, and the processes that stand here directly.
     private Map<String, Subsystem> known() {
         var known = new LinkedHashMap<String, Subsystem>();
 
-        subsystems.forEach((name, opened) -> opened.onSuccess(found -> known.put(name, found.subsystem())));
+        if (!own.parts().isEmpty()) {
+            known.put(name, own);
+        }
+
+        subsystems.forEach((part, opened) -> opened.option()
+                                                   .filter(found -> !found.isApart())
+                                                   .onPresent(found -> known.put(part, found.subsystem())));
 
         return known;
     }
 
+    boolean isApart() {
+        return subsystems.values()
+                         .stream()
+                         .flatMap(Result::stream)
+                         .anyMatch(Opened::isApart);
+    }
+
+    /// All processes from here down that belong to one system. A level that cannot be used stands for what is not known.
+    Subsystem everything() {
+        var below = new LinkedHashMap<String, Result<Member>>();
+
+        subsystems.forEach((part, opened) -> opened.onFailure(why -> below.put(part, why.result()))
+                                                   .onSuccess(found -> below.putAll(found.isApart()
+                                                                                    ? Map.of()
+                                                                                    : found.subsystem()
+                                                                                           .members())));
+
+        return own.with(below);
+    }
+
     /// Whether every file could be read. Until then nothing can be said of what is missing.
     private boolean isWhole() {
-        return subsystems.values()
+        return own.isWhole() && subsystems.values()
                          .stream()
                          .allMatch(opened -> opened.map(found -> found.subsystem()
                                                                       .isWhole())
@@ -101,9 +136,9 @@ record Whole(String file,
 
     /// What is wrong between the files is said when each of them can be read.
     List<Refusal> refusals() {
-        return Stream.of(Subsystem.repeated(items, Node::name).map(item -> refusal(Fault.PLACE,
+        return Stream.of(Subsystem.repeated(items, Node::text).map(item -> refusal(Fault.PLACE,
                                                                                    item,
-                                                                                   item.name() + ALREADY)),
+                                                                                   item.text() + ALREADY)),
                          items.stream().flatMap(this::unusable),
                          drivers.stream().flatMap(this::incomplete),
                          drivers.stream().flatMap(this::words),
@@ -117,11 +152,17 @@ record Whole(String file,
                      .toList();
     }
 
+    /// Only a system has every process that another one can run.
     private Stream<Refusal> between() {
-        return Stream.of(items.stream().flatMap(this::inTwo),
-                         items.stream().flatMap(this::runsNoPart),
-                         items.stream().flatMap(this::doesNotSay),
-                         items.stream().flatMap(this::otherwise),
+        var near = items.stream().filter(item -> known().containsKey(item.text())).toList();
+
+        return Stream.of(near.stream().flatMap(this::inTwo),
+                         kind.equals("system")
+                         ? Stream.concat(near.stream(),
+                                         own.parts().stream().limit(1)).flatMap(this::runsNoPart)
+                         : Stream.<Refusal> empty(),
+                         near.stream().flatMap(this::doesNotSay),
+                         near.stream().flatMap(this::otherwise),
                          drivers.stream().flatMap(this::asksForNoPart),
                          section.stream().flatMap(this::nobodyAsks),
                          section.stream().flatMap(this::doesNotAsk))
@@ -130,20 +171,22 @@ record Whole(String file,
 
     // ---- subsystems
     private Stream<Refusal> unusable(Node item) {
-        return subsystems.get(item.name())
+        return subsystems.get(item.text())
                          .fold(why -> Stream.of(refusal(Fault.SPECIFICATION,
                                                         item,
-                                                        "this subsystem is " + item.name() + ": " + why.message())),
+                                                        "this part is " + item.text() + ": " + why.message())),
                                opened -> opened.draft()
                                          ? Stream.of(refusal(Fault.NOT_FINAL,
                                                              item,
-                                                             "this subsystem is " + item.name()
+                                                             "this part is " + item.text()
                                                             + ", which is still a draft"))
                                          : Stream.empty());
     }
 
+    /// A process that stands here directly is a part of this file.
     private Subsystem of(Node item) {
-        return known().get(item.name());
+        return Option.option(known().get(item.text()))
+                     .or(own);
     }
 
     private Stream<Refusal> inTwo(Node item) {
@@ -151,12 +194,12 @@ record Whole(String file,
                  .keySet()
                  .stream()
                  .flatMap(part -> homeOf(part).stream()
-                                        .filter(first -> !first.equals(item.name()))
+                                        .filter(first -> !first.equals(item.text()))
                                         .map(first -> refusal(Fault.PLACE,
                                                               item,
                                                               part
                                                              + " is a part of " + first
-                                                             + " and of " + item.name()
+                                                             + " and of " + item.text()
                                                              + "; it can have one place only")));
     }
 
@@ -171,18 +214,18 @@ record Whole(String file,
                                                                item,
                                                                member.name()
                                                               + " runs " + name
-                                                              + ", which is a part of no subsystem")));
+                                                              + ", which is listed nowhere")));
     }
 
     private Stream<Refusal> doesNotSay(Node item) {
         return known().keySet()
                     .stream()
                     .flatMap(from -> shared(from,
-                                            item.name()).stream()
+                                            item.text()).stream()
                                            .filter(fact -> !of(item).saysThatItUses(fact, from))
                                            .map(fact -> refusal(Fault.PROMISE,
                                                                 item,
-                                                                item.name()
+                                                                item.text()
                                                                + " uses " + fact
                                                                + " of " + from
                                                                + " and does not say so; add `- " + fact
@@ -206,7 +249,7 @@ record Whole(String file,
         return known().entrySet()
                     .stream()
                     .flatMap(entry -> shared(entry.getKey(),
-                                             item.name()).stream()
+                                             item.text()).stream()
                                             .flatMap(fact -> entry.getValue()
                                                                   .known()
                                                                   .stream()
@@ -318,7 +361,7 @@ record Whole(String file,
                                                                                                 driver.node(),
                                                                                                 driver.name()
                                                                                                + " asks for " + name
-                                                                                               + ", which is a part of no subsystem" + Likeness.closest(name,
+                                                                                               + ", which is listed nowhere" + Likeness.closest(name,
                                                                                                                                                         parts.keySet()
                                                                                                                                                              .stream()
                                                                                                                                                              .sorted()
@@ -387,9 +430,10 @@ record Whole(String file,
     // ---- what follows
     /// Known when every file could be read.
     Option<Division> division() {
-        return items.isEmpty() || !isWhole()
+        return kind.equals("subsystem") || items.isEmpty() && own.parts()
+                                                                 .isEmpty() || !isWhole()
                ? Option.none()
-               : Option.some(Division.division(known().keySet().stream().map(this::area).toList(),
+               : Option.some(Division.division(areas(),
                                                drivers.isEmpty()
                                                ? List.of()
                                                : Together.together(asked()).groups(processes(_ -> true)),
@@ -406,6 +450,21 @@ record Whole(String file,
                     .toList();
     }
 
+    List<Area> areas() {
+        return Stream.concat(known().keySet().stream().map(this::area),
+                             subsystems.entrySet()
+                                       .stream()
+                                       .flatMap(entry -> entry.getValue()
+                                                              .stream()
+                                                              .filter(Opened::isApart)
+                                                              .map(found -> Area.area(entry.getKey(),
+                                                                                      List.of(),
+                                                                                      List.of(),
+                                                                                      List.of(),
+                                                                                      found.areas()))))
+                     .toList();
+    }
+
     private Area area(String name) {
         return Area.area(name,
                          processes(name::equals),
@@ -417,7 +476,8 @@ record Whole(String file,
                               .filter(fact -> known().keySet()
                                                    .stream()
                                                    .noneMatch(user -> shared(name, user).contains(fact)))
-                              .toList());
+                              .toList(),
+                         List.of());
     }
 
     private List<Boundary> boundaries() {

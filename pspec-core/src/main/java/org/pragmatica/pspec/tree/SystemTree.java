@@ -49,14 +49,15 @@ record SystemTree(Canvas canvas, Division division) {
         return canvas.headed(words(area.name()) + (groups.size() > 1
                                                    ? "  (" + groups.size() + " groups)"
                                                    : ""),
-                             Stream.of(processes,
-                                       area.lives().stream().map(life -> "states of " + Words.process(life)),
-                                       area.unused()
-                                           .stream()
-                                           .map(fact -> "offers " + words(fact) + ", which nobody uses"))
-                                   .flatMap(lines -> lines)
-                                   .map(line -> canvas.headed(line,
-                                                              List.of()))
+                             Stream.concat(Stream.of(processes,
+                                                     area.lives().stream().map(life -> "states of " + Words.process(life)),
+                                                     area.unused()
+                                                         .stream()
+                                                         .map(fact -> "offers " + words(fact) + ", which nobody uses"))
+                                                 .flatMap(lines -> lines)
+                                                 .map(line -> canvas.headed(line,
+                                                                            List.of())),
+                                           area.parts().stream().map(this::area))
                                    .toList());
     }
 

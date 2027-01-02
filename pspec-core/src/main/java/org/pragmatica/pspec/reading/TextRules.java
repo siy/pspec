@@ -165,7 +165,7 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
         return Stream.concat(unknown, missing);
     }
 
-    /// A subsystem and a system have sections of their own, and nothing else has them.
+    /// The levels above the process have `## Parts`, and nothing else has it. A group is a level of its own, with a word for it.
     private Stream<Refusal> kind() {
         var sections = lines.stream().map(Line::section).distinct().toList();
         var stated = Option.from(lines.stream()
@@ -177,16 +177,49 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
                                       .findFirst());
 
         return stated.stream()
-                     .flatMap(line -> Stream.concat(unknownKind(line),
-                                                    vocabulary.kinds()
-                                                              .stream()
-                                                              .flatMap(kind -> kind.section()
-                                                                                   .filter(section -> sections.contains(section) != kind.name()
-                                                                                                                                        .equals(line.value()))
-                                                                                   .map(section -> ofAnotherKind(line,
-                                                                                                                 kind,
-                                                                                                                 section))
-                                                                                   .stream())));
+                     .flatMap(line -> Stream.of(unknownKind(line),
+                                                sections(line, sections),
+                                                level(line))
+                                            .flatMap(refusals -> refusals));
+    }
+
+    private Stream<Refusal> sections(Line line, List<String> present) {
+        return vocabulary.kinds()
+                         .stream()
+                         .flatMap(kind -> kind.section()
+                                              .stream())
+                         .distinct()
+                         .flatMap(section -> {
+                                      var kinds = vocabulary.kinds()
+                                                            .stream()
+                                                            .filter(kind -> kind.section()
+                                                                                .filter(section::equals)
+                                                                                .isPresent())
+                                                            .map(Vocabulary.Kind::name)
+                                                            .toList();
+
+                                      return present.contains(section) == kinds.contains(line.value())
+                                             ? Stream.empty()
+                                             : Stream.of(ofAnotherKind(line, kinds, section));
+                                  });
+    }
+
+    private Stream<Refusal> level(Line line) {
+        var isSaid = lines.stream()
+                          .skip(1)
+                          .takeWhile(other -> !other.text()
+                                                    .equals("---"))
+                          .anyMatch(other -> other.text()
+                                                  .startsWith("level:"));
+
+        return isSaid == line.value()
+                             .equals("group")
+               ? Stream.empty()
+               : Stream.of(refusal(Fault.FRONTMATTER,
+                                   line,
+                                   isSaid
+                                   ? "only a group has `level`"
+                                   : "which level is this group? Add `level: <word>`, as in `level: company`"));
     }
 
     private Stream<Refusal> unknownKind(Line line) {
@@ -203,13 +236,12 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
                                                           name -> "did you mean `" + name + "`?")));
     }
 
-    private Refusal ofAnotherKind(Line line, Vocabulary.Kind kind, String section) {
-        return kind.name()
-                   .equals(line.value())
-               ? refusal(Fault.PLACE, line, "a " + kind.name() + " has `## " + section + "`; what belongs to this one?")
+    private Refusal ofAnotherKind(Line line, List<String> kinds, String section) {
+        return kinds.contains(line.value())
+               ? refusal(Fault.PLACE, line, "a " + line.value() + " has `## " + section + "`; what belongs to this one?")
                : refusal(Fault.FRONTMATTER,
                          line,
-                         "only a " + kind.name() + " has `## " + section + "`; write `kind: " + kind.name() + "`");
+                         "`## " + section + "` stands only in a file of the kind " + LineRules.quoted(kinds));
     }
 
     private Stream<Refusal> zoneOfType(Line line) {

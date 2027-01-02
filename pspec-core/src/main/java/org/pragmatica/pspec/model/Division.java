@@ -12,10 +12,15 @@ public record Division(List<Area> areas, List<Group> groups, List<Boundary> boun
         return new Division(areas, groups, boundaries);
     }
 
-    /// A subsystem with its processes, the things whose states it keeps, and what it offers and nobody uses.
-    public record Area(String name, List<String> processes, List<String> lives, List<String> unused) {
-        public static Area area(String name, List<String> processes, List<String> lives, List<String> unused) {
-            return new Area(name, processes, lives, unused);
+    /// A part with its processes, the things whose states it keeps, and what it offers and nobody uses. Above the systems
+    /// it has `parts` of its own, because the processes of two systems have nothing to do with each other.
+    public record Area(String name, List<String> processes, List<String> lives, List<String> unused, List<Area> parts) {
+        public static Area area(String name,
+                                List<String> processes,
+                                List<String> lives,
+                                List<String> unused,
+                                List<Area> parts) {
+            return new Area(name, processes, lives, unused, parts);
         }
     }
 

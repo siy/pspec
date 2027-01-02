@@ -5,10 +5,9 @@
 # Section order is fixed; keys are closed per heading; a key outside its heading is a syntax error.
 
 Document     <- Frontmatter Title Para* Body EOF
-Body         <- WorkflowStates / GuaranteesBody / SubsystemBody / SystemBody / UseCaseBody
+Body         <- WorkflowStates / GuaranteesBody / LevelBody / UseCaseBody
 GuaranteesBody <- Facts Contract? Entries
-SubsystemBody <- Parts Offers? Uses?
-SystemBody   <- Subsystems ChangeDrivers?
+LevelBody    <- Parts Offers? Uses? ChangeDrivers?
 UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Steps? Undo? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants?
 WorkflowStates <- States Transitions? NamedValues?
 
@@ -84,17 +83,13 @@ After        <- KwAfter (Code / Path) (KwIn ZoneRef)?
 Entries      <- SecEntries Para* Entry+
 Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)*
 
-# ---- subsystem file: its processes, what it promises to others, and what it relies on
+# ---- subsystem, system and group: the parts, what they promise to others, what they rely on, and who asks for changes
 Parts        <- SecParts Para* (PartItem Para*)+
 PartItem     <- Item0 SpecRef
 Offers       <- SecOffers Para* Offer+
 Offer        <- H3 Name Para* OfferKey+
 Uses         <- SecUses Para* (UsedFact Para*)+
 UsedFact     <- Item0 Name Comma KwFrom Name
-
-# ---- system file: its subsystems, and who asks for changes
-Subsystems   <- SecSubsystems Para* (SubsystemItem Para*)+
-SubsystemItem <- Item0 Name
 ChangeDrivers <- SecChangeDrivers Para* Driver+
 Driver       <- H3 Name Para* DriverKey+
 Asked        <- Item1 SpecRef Colon Text Para*
@@ -216,7 +211,6 @@ SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
 SecParts             <- < '\n' ([ \t]* '\n')* '## Parts' >
 SecOffers            <- < '\n' ([ \t]* '\n')* '## Offers' >
 SecUses              <- < '\n' ([ \t]* '\n')* '## Uses' >
-SecSubsystems        <- < '\n' ([ \t]* '\n')* '## Subsystems' >
 SecChangeDrivers     <- < '\n' ([ \t]* '\n')* '## Change drivers' >
 KStartedBy           <- < '\n' ([ \t]* '\n')* '- started by:' >
 KGives               <- < '\n' ([ \t]* '\n')* '- gives:' >

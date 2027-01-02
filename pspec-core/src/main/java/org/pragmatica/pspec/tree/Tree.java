@@ -13,10 +13,13 @@ public interface Tree {
             return Result.success(StateTree.draw(spec));
         }
 
-        return isSaid(spec, "parts") || isSaid(spec, "subsystems")
+        return isSaid(spec, "parts")
                ? spec.division()
                      .map(division -> SystemTree.draw(spec, division))
-                     .toResult(isSaid(spec, "parts")
+                     .toResult(spec.content()
+                                   .text("kind")
+                                   .filter("subsystem"::equals)
+                                   .isPresent()
                                ? TreeError.ONE_SUBSYSTEM
                                : TreeError.NOT_WHOLE)
                : ProcessTree.draw(spec);

@@ -35,6 +35,7 @@ public record Language(Vocabulary vocabulary) {
     private static final Set<String> ACTING = Set.of("use case", "workflow");
     private static final Cause NO_PROCESS = Causes.cause("that file is neither a use case nor a workflow");
     private static final Cause NO_SUBSYSTEM = Causes.cause("that file has no `## Parts`");
+    private static final List<String> LEVELS = List.of(".subsystem", ".system", ".group");
     private static final Cause NO_RESOURCE = Causes.cause("the vocabulary is missing from the pspec jar");
 
     /// A parsed file: its text as the parser saw it, and what the parser made of it.
@@ -66,9 +67,9 @@ public record Language(Vocabulary vocabulary) {
     }
 
     /// A specification with what another one needs of it.
-    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others, Subsystem subsystem) {
-        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others, Subsystem subsystem) {
-            return new Checked(spec, draft, types, others, subsystem);
+    private record Checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole) {
+        static Checked checked(Spec spec, Draft draft, Map<String, String> types, Others others, Whole whole) {
+            return new Checked(spec, draft, types, others, whole);
         }
     }
 
@@ -151,7 +152,7 @@ public record Language(Vocabulary vocabulary) {
                                                                                                                             .content())));
     }
 
-    // ---- subsystems and systems
+    // ---- levels above the process
     private Result<Member> member(String name, Fn1<Option<String>, String> sibling, List<String> open) {
         return checked(name, sibling, open).filter(NO_PROCESS, Language::acts)
                       .map(checked -> Member.member(name,
@@ -170,23 +171,49 @@ public record Language(Vocabulary vocabulary) {
     }
 
     private Result<Whole.Opened> subsystem(String name, Fn1<Option<String>, String> sibling, List<String> open) {
-        return checked(name + Subsystem.KIND, sibling, open).filter(NO_SUBSYSTEM,
-                                                                    checked -> !checked.subsystem()
-                                                                                       .parts()
-                                                                                       .isEmpty())
-                      .map(checked -> Whole.Opened.opened(checked.subsystem(),
-                                                          checked.spec().draft()));
+        return found(name, sibling).flatMap(found -> checked(found.file(),
+                                                             found.sibling(),
+                                                             open).filter(NO_SUBSYSTEM,
+                                                                          checked -> !checked.spec()
+                                                                                             .content()
+                                                                                             .items("parts")
+                                                                                             .isEmpty())
+                                                                  .map(checked -> Whole.Opened.opened(checked.whole().everything(),
+                                                                                                      checked.spec().draft(),
+                                                                                                      found.file().endsWith(".system") || checked.whole().isApart(),
+                                                                                                      checked.whole().areas())));
+    }
+
+    /// Where the file of a level is, and how the files beside it are found.
+    private record Found(String file, Fn1<Option<String>, String> sibling) {
+        static Found found(String file, Fn1<Option<String>, String> sibling) {
+            return new Found(file, sibling);
+        }
+    }
+
+    /// The files of a level stand beside the one that lists it, or all of them in a folder of its name.
+    private static Result<Found> found(String name, Fn1<Option<String>, String> sibling) {
+        Fn1<Option<String>, String> inFolder = file -> sibling.apply(name + "/" + file);
+
+        return Option.from(Stream.of(sibling, inFolder)
+                                 .flatMap(files -> LEVELS.stream()
+                                                         .map(level -> name + level)
+                                                         .filter(file -> files.apply(file + ENDING)
+                                                                              .isPresent())
+                                                         .map(file -> Found.found(file, files)))
+                                 .findFirst())
+                     .toResult(Causes.cause("there is no file " + name + ".subsystem" + ENDING
+                                           + ", nor one of a system or a group, beside this one or in a folder " + name));
     }
 
     /// Two subsystems may well use each other, so the other file is only looked into.
     private static Result<Set<String>> offered(String name, Fn1<Option<String>, String> sibling) {
-        var file = name + Subsystem.KIND + ENDING;
-
-        return sibling.apply(file)
-                      .toResult(Causes.cause("there is no file " + file + " beside this one"))
-                      .flatMap(text -> parse(text).root()
-                                            .map(Subsystem::offeredIn)
-                                            .toResult(Causes.cause(file + " cannot be read; check it first")));
+        return found(name, sibling).flatMap(found -> found.sibling()
+                                                          .apply(found.file() + ENDING)
+                                                          .flatMap(text -> parse(text).root())
+                                                          .map(Subsystem::offeredIn)
+                                                          .toResult(Causes.cause(found.file() + ENDING
+                                                                                + " cannot be read; check it first")));
     }
 
     private Result<Checked> checked(String name, Fn1<Option<String>, String> sibling, List<String> open) {
@@ -303,7 +330,7 @@ public record Language(Vocabulary vocabulary) {
                                             content,
                                             name -> member(name, sibling, open),
                                             name -> offered(name, sibling));
-        var whole = Whole.whole(file, root, content, name -> subsystem(name, sibling, open));
+        var whole = Whole.whole(file, root, content, subsystem, name -> subsystem(name, sibling, open));
         var kinds = withOutputs(machine.kinds(), others);
         var onNames = machine.isThere()
                       ? machine.refusals()
@@ -366,7 +393,7 @@ public record Language(Vocabulary vocabulary) {
                                                                                                 process).refusals())
                                                           .or(List.of()),
                                                   reconciled.refusals(),
-                                                  subsystem.refusals(),
+                                                  whole.everything().refusals(),
                                                   whole.refusals(),
                                                   resolved.refusals())
                                               .flatMap(List::stream)
@@ -395,7 +422,7 @@ public record Language(Vocabulary vocabulary) {
                                                 draft,
                                                 types,
                                                 others,
-                                                subsystem));
+                                                whole));
     }
 
     /// What a specification that is run gives can be used without being declared again.

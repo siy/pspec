@@ -45,9 +45,9 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `undo`, `states` | the sections of that name |
 | `transitions` | `name`, `from`, `to`; `after` with `time` and `zone`; `when`, the tests of the result |
 | `guarantees` | the entries of a guarantees file |
-| `parts`, `subsystems` | the names in the sections of that name |
+| `parts` | the processes and levels that the file lists |
 | `offers` | `name`, `from`, `ends`, `instead` |
-| `uses` | `name`, `from`, the subsystem |
+| `uses` | `name`, `from`, the part |
 | `changeDrivers` | `name`, `decides`, `is`, `toldBy`, `asksFor` with `name` and `howOften` |
 | `derived` | what follows from the rest; see section 6 |
 
@@ -132,16 +132,16 @@ was running for the item that failed, and is undone for that item only. A step i
 is done for any item.
 
 For a system it holds `groups`, the `processes` that belong together because the same change drivers ask for them (missing when
-the system lists none), and `boundaries`. Each boundary is `between` two subsystems and has a list of `crossings`:
+the system lists none), and `boundaries`. Each boundary is `between` two parts and has a list of `crossings`:
 
 | Keys | Means |
 |---|---|
-| `fact`, `usedBy`, `givenBy`, `ends`, `instead` | a fact that the subsystem `usedBy` takes from processes of the other one |
+| `fact`, `usedBy`, `givenBy`, `ends`, `instead` | a fact that the part `usedBy` takes from processes of the other one |
 | `process`, `runs` | a process that runs one of the other side |
 | `changeDriver`, `is`, `asksFor` | somebody who asks for changes on both sides |
 | `bothChange` | an adapter through which both sides change something |
 
-A pair of subsystems that share nothing has no boundary here. A draft with a file that cannot be used has no `derived`.
+A pair of parts that share nothing has no boundary here. A draft with a file that cannot be used has no `derived`.
 
 ## 7. Comparing two specifications
 

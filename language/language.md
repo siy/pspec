@@ -48,7 +48,7 @@ time zone is a question to the author.
 
 ## 3. Frontmatter
 
-Flat `key: value` lines: `ps` (language version), `kind`, `state`, `origin`, `confirmed-by`, `driver`, `guarantees`. The
+Flat `key: value` lines: `ps` (language version), `kind`, `state`, `origin`, `confirmed-by`, `driver`, `guarantees`, `level`. The
 first four are required, in a draft too.
 
 | `kind` | Body |
@@ -57,7 +57,8 @@ first four are required, in a draft too.
 | `workflow` | the same, or `## States`, `## Transitions` and `## Named values` (section 10) |
 | `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
 | `subsystem` | `## Parts`, `## Offers`, `## Uses` (section 11) |
-| `system` | `## Subsystems`, `## Change drivers` (section 11) |
+| `system` | `## Parts`, `## Change drivers` (section 11) |
+| `group` | the same, and `level` in the frontmatter says what it is called (section 11) |
 
 `state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
 unknown or misplaced section or key, a missing frontmatter key. Anything else is an open question.
@@ -89,10 +90,9 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Rules | `### <Rule>` | `kind` (`exclusive table`, `first-match table`, `formulas`), `gives`, `chosen by`, `driver`, `from`; formulas as `` - name: `expr`, <rounding> ``; a table, or `#### valid <from> to <to>` versions each with its table; one `#### Examples` |
 | Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
 | Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
-| Parts | one per process of a subsystem | `- <spec>` |
+| Parts | one per process or level below | `- <spec>`, `- <Name>` |
 | Offers | `### <Fact>` | `from`, `ends`, `instead` |
-| Uses | one per fact of another subsystem | `- <Fact>, from <Subsystem>` |
-| Subsystems | one per subsystem of a system | `- <Subsystem>` |
+| Uses | one per fact of another subsystem | `- <Fact>, from <Part>` |
 | Change drivers | `### <Name>` | `decides`, `is`, `told by`, `asks for` with an indented `- <spec>: <how often>` for each process |
 | Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
 
@@ -437,12 +437,19 @@ The last three are demands on whatever runs the specification. `pspec check` can
 
 `after` comes before `when` if a transition has both. A repeated start, such as every night, cannot be said yet.
 
-## 11. Subsystems and systems
+## 11. Levels above the process
 
 A company has more processes than one group of people can look after. Two more kinds of file say how they are divided:
 [a subsystem](corpus/Lending.subsystem.ps.md) lists its processes, and [a system](corpus/Library.system.ps.md) its subsystems.
-Their names are one word, and the files are `<Name>.subsystem.ps.md` and `<Name>.system.ps.md`, in the same folder as the
-processes.
+Their names are one word that begins with a capital letter, and the files are `<Name>.subsystem.ps.md` and
+`<Name>.system.ps.md`. A system can list processes directly, when it is small.
+
+**Who needs more levels adds them**: a company of several systems, or a region. Such a file is `<Name>.group.ps.md` with
+`kind: group` and `level: company`. The word after `level` is for people; `pspec` takes any. All levels follow the same rules.
+
+The files of a part stand beside the file that lists it, or all of them in a folder of its name. A name means something within
+one system only: two systems can each have a `Booking`, and nothing compares them. So each system has a folder of its own, unless
+it is the only one.
 
 ```
 ## Parts
@@ -461,7 +468,7 @@ processes.
 `- ends: 2027-06-30`, and `- instead: <Fact>` names the other offer that takes its place. Nothing here has a version number: a
 fact in a new form is a new fact, with a name of its own.
 
-**Uses** lists the facts that its processes need and none of them gives, each with the subsystem it comes from.
+**Uses** lists the facts that its processes need and none of them gives, each with the part it comes from.
 
 **A change driver** is somebody who can ask for a change. A system lists them, also those whom it can only follow:
 
@@ -484,7 +491,7 @@ whom a process names as its `driver` is there and asks for it.
 
 **What is refused**, besides a part or a subsystem without a file, and a final file that lists a draft:
 
-- a process that is a part of two subsystems;
+- a process that is a part of two subsystems of one system;
 - one that a part runs, or a change driver asks for, and that is a part of none. A process that nothing names is not noticed,
   because `pspec` reads the files that are named and no others;
 - an offer that its process does not give, a use that no process needs or nobody offers, and one that is not said;
@@ -496,7 +503,7 @@ whom a process names as its `driver` is there and asks for it.
   often: a week counts 52 times a year, a month 12, a quarter 4, a year once, and every few years a third. For each process
   these are shares of a whole; for each change driver the smaller of the two shares counts, and the sum must reach two thirds.
   Processes that belong to the same third one are in one group too.
-- **What crosses from one subsystem to another:** the facts, the processes that the other side runs, the change drivers that ask on
+- **What crosses from one part of a system to another:** the facts, the processes that the other side runs, the change drivers that ask on
   both sides, and what both sides change through an adapter of the same name.
 
 A subsystem with two groups, or a group in two subsystems, is a question to those who divide the system. There can be a good
