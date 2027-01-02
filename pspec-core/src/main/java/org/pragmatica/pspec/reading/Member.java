@@ -13,18 +13,21 @@ import org.pragmatica.pspec.content.Value.Text;
 
 
 /// A process, or the life of a thing in states, as a part of a subsystem. `content` is what its file says, `types` has what it
-/// declares, and `outputs` what each specification gives that it runs.
+/// declares, `outputs` what each specification gives that it runs, and `records` the call that notes unfinished work, if its file or
+/// the guarantees file names one.
 record Member(String name,
               Fields content,
               boolean draft,
               Map<String, String> types,
-              Map<String, Option<String>> outputs) {
+              Map<String, Option<String>> outputs,
+              Option<String> records) {
     static Member member(String name,
                          Fields content,
                          boolean draft,
                          Map<String, String> types,
-                         Map<String, Option<String>> outputs) {
-        return new Member(name, content, draft, types, outputs);
+                         Map<String, Option<String>> outputs,
+                         Option<String> records) {
+        return new Member(name, content, draft, types, outputs, records);
     }
 
     static List<Fields> fields(Fields of, String key) {
@@ -73,7 +76,8 @@ record Member(String name,
                      .collect(Collectors.toSet());
     }
 
-    private List<Fields> calls() {
+    /// What it calls as steps, and not to undo something.
+    List<Fields> calls() {
         var done = does().collect(Collectors.toSet());
 
         return fields(content, "calls").stream()
@@ -83,7 +87,7 @@ record Member(String name,
                      .toList();
     }
 
-    private static boolean isChange(Fields call) {
+    static boolean isChange(Fields call) {
         return call.text("effect")
                    .filter("changes"::equals)
                    .isPresent();
@@ -124,14 +128,22 @@ record Member(String name,
         return used;
     }
 
+    static boolean isOfAdapter(Fields call) {
+        return call.text("of")
+                   .filter("adapter"::equals)
+                   .isPresent();
+    }
+
     /// The adapters that it calls, each with what is called of it, also to undo something or to record it for a person.
     Map<String, Set<String>> adapters() {
-        return fields(content, "calls").stream()
-                    .filter(call -> call.text("of")
-                                        .filter("adapter"::equals)
-                                        .isPresent())
-                    .flatMap(call -> call.text("name")
-                                         .stream())
+        var named = fields(content, "calls").stream()
+                          .filter(Member::isOfAdapter)
+                          .flatMap(call -> call.text("name")
+                                               .stream());
+
+        return Stream.concat(named,
+                             records.filter(name -> name.contains("."))
+                                    .stream())
                     .collect(Collectors.groupingBy(Node::rootOf,
                                                    Collectors.mapping(name -> name.substring(name.indexOf('.') + 1),
                                                                       Collectors.toSet())));

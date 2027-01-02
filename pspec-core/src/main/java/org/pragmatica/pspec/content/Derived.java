@@ -37,7 +37,9 @@ record Derived(Scope scope) {
                                                                                  group.processes().stream()))
                                              .toList())
                           .withItems("boundaries",
-                                     division.boundaries().stream().map(Derived::boundary).toList());
+                                     division.boundaries().stream().map(Derived::boundary).toList())
+                          .withTexts("questions",
+                                     division.questions().stream());
     }
 
     private static Fields boundary(Division.Boundary boundary) {

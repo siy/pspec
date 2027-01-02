@@ -527,8 +527,7 @@ whom a process names as its `driver` is there and asks for it.
 **What is refused**, besides a part or a subsystem without a file, and a final file that lists a draft:
 
 - a process that is a part of two subsystems of one system;
-- one that a part runs, or a change driver asks for, and that is a part of none. A process that nothing names is not noticed,
-  because `pspec` reads the files that are named and no others;
+- one that a part runs, or a change driver asks for, and that is a part of none;
 - an offer that its process does not give, a use that no process needs or nobody offers, and one that is not said;
 - an adapter that is kept twice, kept or used and never called, or called with nobody behind it;
 - a call that the other system does not offer, and an offered one that is answered by no process there;
@@ -545,6 +544,18 @@ whom a process names as its `driver` is there and asks for it.
 
 A subsystem with two groups, or a group in two subsystems, is a question to those who divide the system. There can be a good
 reason for it.
+
+**What may be missing is asked.** `pspec check` of a system, or of a level above it, shows lines with `to ask:`. The file stays
+valid, because only people know the answer:
+
+- a file in the folders of the level that nothing lists;
+- a store that is filled and nobody reads, or read and nobody fills;
+- something that can be undone, and that no process ends;
+- adapters, as long as no file says who is behind them;
+- one name for a change driver in two systems.
+
+No question is no proof that nothing is missing. One process that ends something hides another one that does not, and nobody asks
+who fills a store for the first time.
 
 ## 12. Versions of the language
 

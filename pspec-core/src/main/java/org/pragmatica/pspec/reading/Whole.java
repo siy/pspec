@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -42,9 +43,9 @@ record Whole(String file,
 
     /// A level as its file says it. Names mean something within one system only, so what `isApart`, a system or a group with
     /// systems in it, is not compared with what stands beside it. `areas` are its own parts.
-    record Opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking) {
-        static Opened opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking) {
-            return new Opened(subsystem, draft, isApart, areas, adapters, asking);
+    record Opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking, List<String> questions) {
+        static Opened opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking, List<String> questions) {
+            return new Opened(subsystem, draft, isApart, areas, adapters, asking, questions);
         }
     }
 
@@ -123,7 +124,7 @@ record Whole(String file,
         var everything = everything();
         var own = new HashMap<String, Set<String>>();
         var systems = new LinkedHashMap<String, Adapters>();
-        var keptBelow = new LinkedHashMap<String, Set<String>>();
+        var near = new LinkedHashMap<String, Adapters>();
 
         everything.known()
                   .forEach(member -> member.adapters()
@@ -134,7 +135,7 @@ record Whole(String file,
             if (found.isApart()) {
                 systems.put(part, found.adapters());
             } else {
-                keptBelow.put(part, found.adapters().kept());
+                near.put(part, found.adapters());
             }
         });
 
@@ -145,12 +146,55 @@ record Whole(String file,
                                       .keySet(),
                             own,
                             keeps,
-                            keptBelow,
+                            near,
                             everything.offers(),
                             everything.uses(),
                             systems,
                             Stream.concat(items.stream(),
                                           this.own.parts().stream()).toList());
+    }
+
+    /// What may be missing in each system from here down.
+    List<String> questions() {
+        if (!isApart() || !isWhole()) {
+            return List.of();
+        }
+
+        var below = opened().entrySet()
+                          .stream()
+                          .flatMap(part -> part.getValue()
+                                               .questions()
+                                               .stream()
+                                               .map(question -> part.getKey() + ": " + question));
+
+        return Stream.of(Unfinished.unfinished(everything().known(),
+                                               adapters()).questions().stream(),
+                         sameName(),
+                         below)
+                     .flatMap(questions -> questions)
+                     .toList();
+    }
+
+    /// One name in two systems may be one change driver or two.
+    private Stream<String> sameName() {
+        var homes = new TreeMap<String, Map<String, String>>();
+
+        systems().forEach((part, found) -> found.asking()
+                                                .forEach((path, _) -> homes.computeIfAbsent(path.substring(path.indexOf('.') + 1),
+                                                                                            _ -> new LinkedHashMap<>())
+                                                                           .putIfAbsent(part, path)));
+
+        return homes.entrySet()
+                    .stream()
+                    .filter(home -> home.getValue()
+                                        .size() > 1 && drivers.stream()
+                                                              .noneMatch(driver -> Member.texts(driver.fields(),
+                                                                                                "knownAs")
+                                                                                         .toList()
+                                                                                         .containsAll(home.getValue()
+                                                                                                          .values())))
+                    .map(home -> home.getKey() + " asks for changes in " + String.join(" and in ", home.getValue().keySet())
+                                + "; is that the same one? If so, say it here, with `- known as: " + String.join(", ", home.getValue().values()) + "`");
     }
 
     /// Who asks for what, here and below, under `<Level>.<ChangeDriver>`.
@@ -537,7 +581,8 @@ record Whole(String file,
                                                : Together.together(asked()).groups(processes(_ -> true)),
                                                Stream.concat(boundaries().stream(),
                                                              betweenSystems().stream())
-                                                     .toList()));
+                                                     .toList(),
+                                               questions()));
     }
 
     private List<String> processes(Fn1<Boolean, String> isIn) {
@@ -557,12 +602,22 @@ record Whole(String file,
                                        .flatMap(entry -> entry.getValue()
                                                               .stream()
                                                               .filter(Opened::isApart)
-                                                              .map(found -> Area.area(entry.getKey(),
-                                                                                      List.of(),
-                                                                                      List.of(),
-                                                                                      List.of(),
-                                                                                      found.areas()))))
+                                                              .map(found -> system(entry.getKey(),
+                                                                                   found.areas()))))
                      .toList();
+    }
+
+    /// A small system has its processes directly, and not one part of the same name.
+    private static Area system(String name, List<Area> areas) {
+        return areas.size() == 1 && areas.getFirst()
+                                         .name()
+                                         .equals(name)
+               ? areas.getFirst()
+               : Area.area(name,
+                           List.of(),
+                           List.of(),
+                           List.of(),
+                           areas);
     }
 
     private Area area(String name) {
@@ -573,6 +628,7 @@ record Whole(String file,
                               .offers()
                               .stream()
                               .map(Said::name)
+                              .filter(_ -> !isApart() || !name.equals(this.name))
                               .filter(fact -> known().keySet()
                                                    .stream()
                                                    .noneMatch(user -> shared(name, user).contains(fact)))

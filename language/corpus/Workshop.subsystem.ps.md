@@ -11,4 +11,4 @@ confirmed-by: nobody, design example
 - repair-copy
 
 ## Keeps
-- copies under repair: Workshop
+- copies under repair: Workshop, read by the bookbinder

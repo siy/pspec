@@ -6,10 +6,13 @@ import org.pragmatica.lang.Option;
 
 
 /// How a system divides, as it follows from its files: which processes belong together because the same people ask for
-/// their changes, and what crosses from one subsystem to another.
-public record Division(List<Area> areas, List<Group> groups, List<Boundary> boundaries) {
-    public static Division division(List<Area> areas, List<Group> groups, List<Boundary> boundaries) {
-        return new Division(areas, groups, boundaries);
+/// their changes, and what crosses from one part to another. `questions` say what may be missing.
+public record Division(List<Area> areas, List<Group> groups, List<Boundary> boundaries, List<String> questions) {
+    public static Division division(List<Area> areas,
+                                    List<Group> groups,
+                                    List<Boundary> boundaries,
+                                    List<String> questions) {
+        return new Division(areas, groups, boundaries, questions);
     }
 
     /// A part with its processes, the things whose states it keeps, and what it offers and nobody uses. Above the systems

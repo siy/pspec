@@ -157,4 +157,17 @@ class CommandTest {
         assertThat(COMMAND.run(List.of())).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
         assertThat(COMMAND.run(List.of("tree"))).isEqualTo(Command.Outcome.outcome(2, "", Command.USAGE));
     }
+
+    /// Of the library only its own files are there, and one that nothing lists.
+    @Test
+    void check_asks_aboutAFileThatNothingLists(@TempDir Path folder) throws IOException {
+        for (var name : List.of("Library.system", "Lending.subsystem", "Letters.subsystem", "Workshop.subsystem", "lend-book", "lend-class-set", "return-book", "copy-of-a-book", "send-reminder", "repair-copy", "late-fee")) {
+            Files.copy(Path.of("..", "language", "corpus", name + ".ps.md"), folder.resolve(name + ".ps.md"));
+        }
+
+        var outcome = Command.command(Language.language().unwrap(), Solver.installed("no-such-solver")).run(List.of("check", folder.resolve("Library.system.ps.md").toString()));
+
+        assertThat(outcome.exit()).isZero();
+        assertThat(outcome.out().lines().filter(line -> line.contains("listed nowhere"))).containsExactly("  to ask: late-fee.ps.md is listed nowhere; where does it belong?");
+    }
 }
