@@ -33,6 +33,8 @@ record Whole(String file,
              List<Node> items,
              Map<String, Result<Opened>> subsystems,
              Option<Node> section,
+             Node title,
+             List<Said> keeps,
              List<Said> drivers) {
     private static final List<String> SAID = List.of("decides", "is", "told by", "asks for");
     private static final List<String> POWERS = List.of("ours", "negotiable", "followed");
@@ -40,9 +42,16 @@ record Whole(String file,
 
     /// A level as its file says it. Names mean something within one system only, so what `isApart`, a system or a group with
     /// systems in it, is not compared with what stands beside it. `areas` are its own parts.
-    record Opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas) {
-        static Opened opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas) {
-            return new Opened(subsystem, draft, isApart, areas);
+    record Opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking) {
+        static Opened opened(Subsystem subsystem, boolean draft, boolean isApart, List<Area> areas, Adapters adapters, Map<String, Asking> asking) {
+            return new Opened(subsystem, draft, isApart, areas, adapters, asking);
+        }
+    }
+
+    /// What a change driver of a level below asks for, and what can be done about it.
+    record Asking(String is, List<String> processes) {
+        static Asking asking(String is, List<String> processes) {
+            return new Asking(is, processes);
         }
     }
 
@@ -66,6 +75,8 @@ record Whole(String file,
                          items,
                          subsystems,
                          root.first("ChangeDrivers"),
+                         root.first("Title").or(root),
+                         Said.all(root, "Kept", Member.fields(content, "keeps")),
                          Said.all(root, "Driver", Member.fields(content, "changeDrivers")));
     }
 
@@ -85,10 +96,78 @@ record Whole(String file,
     }
 
     boolean isApart() {
-        return subsystems.values()
+        return kind.equals("system") || subsystems.values()
                          .stream()
                          .flatMap(Result::stream)
                          .anyMatch(Opened::isApart);
+    }
+
+    private Map<String, Opened> opened() {
+        var all = new LinkedHashMap<String, Opened>();
+
+        subsystems.forEach((part, opened) -> opened.onSuccess(found -> all.put(part, found)));
+
+        return all;
+    }
+
+    private Map<String, Opened> systems() {
+        var systems = new LinkedHashMap<>(opened());
+
+        systems.values()
+               .removeIf(found -> !found.isApart());
+
+        return systems;
+    }
+
+    Adapters adapters() {
+        var everything = everything();
+        var own = new HashMap<String, Set<String>>();
+        var systems = new LinkedHashMap<String, Adapters>();
+        var keptBelow = new LinkedHashMap<String, Set<String>>();
+
+        everything.known()
+                  .forEach(member -> member.adapters()
+                                           .forEach((adapter, calls) -> own.computeIfAbsent(adapter,
+                                                                                            _ -> new TreeSet<>())
+                                                                           .addAll(calls)));
+        opened().forEach((part, found) -> {
+            if (found.isApart()) {
+                systems.put(part, found.adapters());
+            } else {
+                keptBelow.put(part, found.adapters().kept());
+            }
+        });
+
+        return new Adapters(file,
+                            title,
+                            isApart(),
+                            everything.members()
+                                      .keySet(),
+                            own,
+                            keeps,
+                            keptBelow,
+                            everything.offers(),
+                            everything.uses(),
+                            systems,
+                            Stream.concat(items.stream(),
+                                          this.own.parts().stream()).toList());
+    }
+
+    /// Who asks for what, here and below, under `<Level>.<ChangeDriver>`.
+    Map<String, Asking> asking() {
+        var asking = new LinkedHashMap<String, Asking>();
+
+        drivers.forEach(driver -> asking.put(name + "." + driver.name(),
+                                             Asking.asking(driver.text("is").or(""),
+                                                           asks(driver).stream()
+                                                               .flatMap(ask -> ask.text("name")
+                                                                                  .stream())
+                                                               .toList())));
+        opened().values()
+              .forEach(found -> found.asking()
+                                     .forEach(asking::putIfAbsent));
+
+        return asking;
     }
 
     /// All processes from here down that belong to one system. A level that cannot be used stands for what is not known.
@@ -145,6 +224,7 @@ record Whole(String file,
                          Subsystem.repeated(drivers, Said::name).map(driver -> refusal(Fault.CHANGE_DRIVER,
                                                                                        driver.node(),
                                                                                        driver.name() + ALREADY)),
+                         adapters().refusals(isWhole()).stream(),
                          isWhole()
                          ? between()
                          : Stream.<Refusal> empty())
@@ -163,6 +243,7 @@ record Whole(String file,
                          : Stream.<Refusal> empty(),
                          near.stream().flatMap(this::doesNotSay),
                          near.stream().flatMap(this::otherwise),
+                         drivers.stream().flatMap(this::knownAsNobody),
                          drivers.stream().flatMap(this::asksForNoPart),
                          section.stream().flatMap(this::nobodyAsks),
                          section.stream().flatMap(this::doesNotAsk))
@@ -282,13 +363,29 @@ record Whole(String file,
     }
 
     // ---- change drivers
+    private Stream<Refusal> knownAsNobody(Said driver) {
+        var known = asking();
+
+        return Member.texts(driver.fields(), "knownAs")
+                     .filter(other -> !known.containsKey(other) || other.equals(name + "." + driver.name()))
+                     .map(other -> refusal(Fault.CHANGE_DRIVER,
+                                           driver.node(),
+                                           driver.name() + " is known as " + other + ", and there is no such change driver below; write `<System>.<ChangeDriver>`" + Likeness.closest(other,
+                                                                                                                                                                              known.keySet()
+                                                                                                                                                                                   .stream()
+                                                                                                                                                                                   .toList())
+                                                                                                                                                                     .map(name -> "; did you mean " + name + "?")
+                                                                                                                                                                     .or("")));
+    }
+
     private Stream<Refusal> incomplete(Said driver) {
         var said = Keys.keys(driver.node().children(),
                              "DriverKey");
         var missing = SAID.stream().filter(key -> said.node(key)
                                                       .isEmpty()).toList();
 
-        return missing.isEmpty()
+        // whoever has other names below says all this there
+        return missing.isEmpty() || said.node("known as").isPresent()
                ? Stream.empty()
                : Stream.of(refusal(Fault.CHANGE_DRIVER,
                                    driver.node(),
@@ -431,13 +528,16 @@ record Whole(String file,
     /// Known when every file could be read.
     Option<Division> division() {
         return kind.equals("subsystem") || items.isEmpty() && own.parts()
-                                                                 .isEmpty() || !isWhole()
+                                                                 .isEmpty() && own.offers()
+                                                                                  .isEmpty() || !isWhole()
                ? Option.none()
                : Option.some(Division.division(areas(),
                                                drivers.isEmpty()
                                                ? List.of()
                                                : Together.together(asked()).groups(processes(_ -> true)),
-                                               boundaries()));
+                                               Stream.concat(boundaries().stream(),
+                                                             betweenSystems().stream())
+                                                     .toList()));
     }
 
     private List<String> processes(Fn1<Boolean, String> isIn) {
@@ -493,6 +593,71 @@ record Whole(String file,
                         .filter(boundary -> !boundary.crossings()
                                                      .isEmpty())
                         .toList();
+    }
+
+    /// Between two systems there are calls, and change drivers that are known to be the same.
+    private List<Boundary> betweenSystems() {
+        var systems = systems();
+        var names = List.copyOf(systems.keySet());
+
+        return IntStream.range(0,
+                               names.size())
+                        .boxed()
+                        .flatMap(i -> names.stream()
+                                           .skip(i + 1L)
+                                           .map(other -> Boundary.boundary(names.get(i),
+                                                                           other,
+                                                                           Stream.of(calls(systems, names.get(i), other),
+                                                                                     calls(systems, other, names.get(i)),
+                                                                                     drivers.stream()
+                                                                                            .flatMap(driver -> asksInBoth(driver,
+                                                                                                                          systems.get(names.get(i)),
+                                                                                                                          systems.get(other))))
+                                                                                 .<Crossing> flatMap(crossings -> crossings)
+                                                                                 .toList())))
+                        .filter(boundary -> !boundary.crossings()
+                                                     .isEmpty())
+                        .toList();
+    }
+
+    private static Stream<Crossing> calls(Map<String, Opened> systems, String user, String of) {
+        return systems.get(user)
+                      .adapters()
+                      .from(of)
+                      .entrySet()
+                      .stream()
+                      .map(used -> Crossing.Calls.calls(user,
+                                                        used.getKey(),
+                                                        List.copyOf(used.getValue()),
+                                                        systems.get(of)
+                                                               .adapters()
+                                                               .offer(used.getKey())
+                                                               .stream()
+                                                               .flatMap(offer -> Member.fields(offer.fields(),
+                                                                                               "answers").stream())
+                                                               .filter(answer -> answer.text("call")
+                                                                                       .filter(used.getValue()::contains)
+                                                                                       .isPresent())
+                                                               .flatMap(answer -> answer.text("process")
+                                                                                        .stream())
+                                                               .distinct()
+                                                               .toList()));
+    }
+
+    private static Stream<Crossing> asksInBoth(Said driver, Opened one, Opened other) {
+        var names = Member.texts(driver.fields(), "knownAs").toList();
+        var here = names.stream().filter(one.asking()::containsKey).map(one.asking()::get).toList();
+        var there = names.stream().filter(other.asking()::containsKey).map(other.asking()::get).toList();
+
+        return here.isEmpty() || there.isEmpty()
+               ? Stream.empty()
+               : Stream.of(Crossing.Asks.asks(driver.name(),
+                                              here.getFirst().is(),
+                                              Stream.concat(here.stream(),
+                                                            there.stream())
+                                                    .flatMap(asking -> asking.processes()
+                                                                             .stream())
+                                                    .toList()));
     }
 
     private Boundary boundary(String one, String other) {

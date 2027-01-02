@@ -14,3 +14,6 @@ What the library writes to its members.
 
 ## Uses
 - Loan, from Lending
+
+## Keeps
+- letters that were sent: Letters

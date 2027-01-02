@@ -46,8 +46,9 @@ tool needs no parser of its own. A complete example: [rent a bike](corpus/rent-b
 | `transitions` | `name`, `from`, `to`; `after` with `time` and `zone`; `when`, the tests of the result |
 | `guarantees` | the entries of a guarantees file |
 | `parts` | the processes and levels that the file lists |
-| `offers` | `name`, `from`, `ends`, `instead` |
-| `uses` | `name`, `from`, the part |
+| `offers` | `name`, `from`, `ends`, `instead`; of a system `calls`, or `answers` with `call` and `process` |
+| `uses` | `name`, `from`, the part, or `outside` |
+| `keeps` | `name`, `adapters`, `readBy` |
 | `changeDrivers` | `name`, `decides`, `is`, `toldBy`, `asksFor` with `name` and `howOften` |
 | `derived` | what follows from the rest; see section 6 |
 

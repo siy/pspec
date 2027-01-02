@@ -3,6 +3,7 @@ package org.pragmatica.pspec.reading;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.function.Supplier;
@@ -97,6 +98,8 @@ record Contents(Node root, Names names, Expressions expressions) {
                                 root.all("Offer").map(Contents::offer).toList())
                      .withItems("uses",
                                 root.all("UsedFact").map(Contents::usedFact).toList())
+                     .withItems("keeps",
+                                root.all("Kept").map(Contents::kept).toList())
                      .withItems("changeDrivers",
                                 root.all("Driver").map(Contents::changeDriver).toList());
     }
@@ -694,7 +697,17 @@ record Contents(Node root, Names names, Expressions expressions) {
                      .withText("ends",
                                keys.text("ends"))
                      .withText("instead",
-                               keys.text("instead"));
+                               keys.text("instead"))
+                     .withTexts("calls",
+                                keys.list("calls"))
+                     .withItems("answers",
+                                offer.children("Answer")
+                                     .stream()
+                                     .map(answer -> Fields.one("call",
+                                                               answer.children("Name").getFirst().text())
+                                                          .with("process",
+                                                                answer.children("SpecRef").getFirst().text()))
+                                     .toList());
     }
 
     private static Fields usedFact(Node item) {
@@ -704,6 +717,17 @@ record Contents(Node root, Names names, Expressions expressions) {
                           names.getFirst().text())
                      .with("from",
                            names.getLast().text());
+    }
+
+    private static Fields kept(Node item) {
+        var said = item.children("Text").getFirst().text().split(", read by ", 2);
+
+        return Fields.one("name",
+                          item.children("Name").stream().map(Node::text).collect(Collectors.joining(" ")))
+                     .withTexts("adapters",
+                                Stream.of(said[0].split(",")).map(String::strip))
+                     .withText("readBy",
+                               Option.some(said).filter(parts -> parts.length > 1).map(parts -> parts[1].strip()));
     }
 
     private static Fields changeDriver(Node driver) {
@@ -717,6 +741,11 @@ record Contents(Node root, Names names, Expressions expressions) {
                                keys.text("is"))
                      .withText("toldBy",
                                keys.text("told by"))
+                     .withTexts("knownAs",
+                                keys.text("known as")
+                                    .stream()
+                                    .flatMap(names -> Stream.of(names.split(",")))
+                                    .map(String::strip))
                      .withItems("asksFor",
                                 keys.all("asks for")
                                     .flatMap(node -> node.children("Asked")

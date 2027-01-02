@@ -19,3 +19,9 @@ Everything that happens at the desk, and what becomes of a copy between two read
 
 ### Loan
 - from: lend-book
+
+## Keeps
+- copies on the shelf: Shelf
+- loans: Loans
+- boxes for classes: Desk
+- unfinished work: FrontDesk, read by the desk team

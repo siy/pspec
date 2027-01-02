@@ -56,8 +56,8 @@ first four are required, in a draft too.
 | `use case` | the sections of section 4 |
 | `workflow` | the same, or `## States`, `## Transitions` and `## Named values` (section 10) |
 | `guarantees` | `## Facts`, `## Contract`, `## Entries` (section 8) |
-| `subsystem` | `## Parts`, `## Offers`, `## Uses` (section 11) |
-| `system` | `## Parts`, `## Change drivers` (section 11) |
+| `subsystem` | `## Parts`, `## Offers`, `## Uses`, `## Keeps` (section 11) |
+| `system` | `## Parts`, `## Offers`, `## Uses`, `## Keeps`, `## Change drivers` (section 11) |
 | `group` | the same, and `level` in the frontmatter says what it is called (section 11) |
 
 `state` is `draft` or `final`. A draft is refused only for faults of the file itself: text that does not parse, an
@@ -91,9 +91,10 @@ has one form of request, whoever sends it. `started by` is for people; no tool r
 | Contract | `reconciliation`, `relies on`; then `### Adapter <Name>`, `### Company rule <Name>`, `### Transaction <Name>` | a call (`#### <name>`): `takes`, `can do without`, `gives`, `can fail with`, `effect`, `inverse`, `replaces`, `restores`, `at most once per`, `driver`; a transaction: `of`, `inverse` |
 | Adapter guarantees | `### <a sentence>` | `after`, `calling`, `with the same`, `must` |
 | Parts | one per process or level below | `- <spec>`, `- <Name>` |
-| Offers | `### <Fact>` | `from`, `ends`, `instead` |
-| Uses | one per fact of another subsystem | `- <Fact>, from <Part>` |
-| Change drivers | `### <Name>` | `decides`, `is`, `told by`, `asks for` with an indented `- <spec>: <how often>` for each process |
+| Offers | `### <Fact>` | `from`, `ends`, `instead`; of a system `- <call>: <process>` or `calls` |
+| Uses | one per fact of another part, or per adapter | `- <Fact>, from <Part>`, `- <Adapter>, from <System>`, `- <Adapter>, from outside` |
+| Keeps | one per store | `- <what>: <Adapter>, <Adapter>`, `, read by <whom>` |
+| Change drivers | `### <Name>` | `decides`, `is`, `told by`, `asks for`, `known as` with an indented `- <spec>: <how often>` for each process |
 | Invariants | `### <Name>` | `for`, `when`, `must hold`, `else: fails with <Failure>` or `else: problem <Problem>` |
 
 **Defaults:** `runs when: always`, `if it fails: the process fails`, `needs` nothing, `for: the process`, `when: always`,
@@ -470,6 +471,37 @@ fact in a new form is a new fact, with a name of its own.
 
 **Uses** lists the facts that its processes need and none of them gives, each with the part it comes from.
 
+**Who is behind an adapter** is one of three: a store that is kept here, a system beside this one, or somebody outside.
+
+```
+## Uses
+- Ledger, from Accounting
+- Messages, from outside
+
+## Keeps
+- seats: Seats, Sales
+- unfinished work: Office, read by CustomerCare
+```
+
+- **Keeps** stands in the file of the level that looks after the store. One store can have several adapters, and `read by` names
+  people who work with it.
+- **Uses** of a system names adapters, and not facts. What comes from outside for one system comes from outside for the level above
+  it too, or from a part beside it, and that file says so again.
+- Nobody has to say this. Once a system says it for one adapter, it says it for all that its processes call.
+
+**What a system offers is calls**, and each names the process that answers it. Here the names of two systems meet, and nowhere else:
+
+```
+## Offers
+
+### Ledger
+- sale: record-entry
+- refund: record-entry
+```
+
+A system of somebody else has no `## Parts`, and its calls no process: `- calls: setAside, take, refund`. Whether the facts that are
+sent and received fit each other is not checked.
+
 **A change driver** is somebody who can ask for a change. A system lists them, also those whom it can only follow:
 
 ```
@@ -486,6 +518,9 @@ fact in a new form is a new fact, with a name of its own.
 - `told by` says how anybody knows. It is for people.
 - `asks for` says how often a change of each process is asked for: `weekly`, `monthly`, `quarterly`, `yearly` or `every few years`.
 
+**One change driver with two names.** The level above two systems says when they mean the same one:
+`- known as: Ticketing.FinanceControl, Accounting.FinancialController`. It needs no other key, because the systems say the rest.
+
 `## Change drivers` can be left out while nobody has counted. Once it is there, somebody asks for every process, and everybody
 whom a process names as its `driver` is there and asks for it.
 
@@ -495,6 +530,8 @@ whom a process names as its `driver` is there and asks for it.
 - one that a part runs, or a change driver asks for, and that is a part of none. A process that nothing names is not noticed,
   because `pspec` reads the files that are named and no others;
 - an offer that its process does not give, a use that no process needs or nobody offers, and one that is not said;
+- an adapter that is kept twice, kept or used and never called, or called with nobody behind it;
+- a call that the other system does not offer, and an offered one that is answered by no process there;
 - a fact that is declared one way where it is given, and another way where it is used.
 
 **What follows is worked out and never written.** `pspec tree` draws it, and it is no mistake, whatever it shows:
@@ -504,7 +541,7 @@ whom a process names as its `driver` is there and asks for it.
   these are shares of a whole; for each change driver the smaller of the two shares counts, and the sum must reach two thirds.
   Processes that belong to the same third one are in one group too.
 - **What crosses from one part of a system to another:** the facts, the processes that the other side runs, the change drivers that ask on
-  both sides, and what both sides change through an adapter of the same name.
+  both sides, and what both sides change through an adapter of the same name. Between two systems: the calls, and the change drivers that are known to be the same.
 
 A subsystem with two groups, or a group in two subsystems, is a question to those who divide the system. There can be a good
 reason for it.

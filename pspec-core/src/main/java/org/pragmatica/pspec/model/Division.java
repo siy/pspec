@@ -63,6 +63,13 @@ public record Division(List<Area> areas, List<Group> groups, List<Boundary> boun
             }
         }
 
+        /// What `user` calls of the other side through `adapter`, and the processes there that answer, if they are known.
+        record Calls(String user, String adapter, List<String> calls, List<String> processes) implements Crossing {
+            public static Calls calls(String user, String adapter, List<String> calls, List<String> processes) {
+                return new Calls(user, adapter, calls, processes);
+            }
+        }
+
         /// Something outside that both sides change.
         record Changes(String adapter) implements Crossing {
             public static Changes changes(String adapter) {

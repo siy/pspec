@@ -7,7 +7,7 @@
 Document     <- Frontmatter Title Para* Body EOF
 Body         <- WorkflowStates / GuaranteesBody / LevelBody / UseCaseBody
 GuaranteesBody <- Facts Contract? Entries
-LevelBody    <- Parts Offers? Uses? ChangeDrivers?
+LevelBody    <- Parts Offers? Uses? Keeps? ChangeDrivers? / Offers
 UseCaseBody  <- Trigger? Input? OnInvalid? Output? Failures? Steps? Undo? Facts? NamedValues? Rules? Contract? AdapterGuar? Invariants?
 WorkflowStates <- States Transitions? NamedValues?
 
@@ -87,9 +87,12 @@ Entry        <- H3 Name Para* EntryKey+ (H4 Name Para* InvKey+)*
 Parts        <- SecParts Para* (PartItem Para*)+
 PartItem     <- Item0 SpecRef
 Offers       <- SecOffers Para* Offer+
-Offer        <- H3 Name Para* OfferKey+
+Offer        <- H3 Name Para* (OfferKey / Answer)+
+Answer       <- Item0 Name Colon SpecRef Para*
 Uses         <- SecUses Para* (UsedFact Para*)+
 UsedFact     <- Item0 Name Comma KwFrom Name
+Keeps        <- SecKeeps Para* (Kept Para*)+
+Kept         <- Item0 Name+ Colon Text
 ChangeDrivers <- SecChangeDrivers Para* Driver+
 Driver       <- H3 Name Para* DriverKey+
 Asked        <- Item1 SpecRef Colon Text Para*
@@ -114,11 +117,11 @@ StepKey      <- (KRunsWhen RunsWhen / KDoes SpecRef / KNeeds NameList / KIfItFai
               / KMustFollow NameList) Para*
 UndoKey      <- (KInverse Inverse / KAtMostOncePer PathList) Para*
 EntryKey     <- (KOperations PathList / KGuarantee Text / KMechanism Text) Para*
-OfferKey     <- (KFrom SpecRef / KEnds Text / KInstead Name) Para*
-DriverKey    <- (KDecides Text / KIs Text / KToldBy Text / KAsksFor Asked*) Para*
+OfferKey     <- (KFrom SpecRef / KEnds Text / KInstead Name / KCalls NameList) Para*
+DriverKey    <- (KDecides Text / KIs Text / KToldBy Text / KAsksFor Asked* / KKnownAs Text) Para*
 FieldName    <- Item0 Name Colon / KGives / KAspect / KKind / KDriver / KFrom / KReconciliation / KTakes / KEffect
               / KInverse / KReplaces / KRestores / KOf / KAfter / KCalling / KMust / KFor / KWhen / KElse / KDoes
-              / KNeeds / KOperations / KGuarantee / KMechanism / KEnds / KInstead / KDecides / KIs
+              / KNeeds / KOperations / KGuarantee / KMechanism / KEnds / KInstead / KCalls / KDecides / KIs
 # end: keys
 
 # ---- shared value pieces
@@ -211,6 +214,7 @@ SecEntries           <- < '\n' ([ \t]* '\n')* '## Entries' >
 SecParts             <- < '\n' ([ \t]* '\n')* '## Parts' >
 SecOffers            <- < '\n' ([ \t]* '\n')* '## Offers' >
 SecUses              <- < '\n' ([ \t]* '\n')* '## Uses' >
+SecKeeps             <- < '\n' ([ \t]* '\n')* '## Keeps' >
 SecChangeDrivers     <- < '\n' ([ \t]* '\n')* '## Change drivers' >
 KStartedBy           <- < '\n' ([ \t]* '\n')* '- started by:' >
 KGives               <- < '\n' ([ \t]* '\n')* '- gives:' >
@@ -251,10 +255,12 @@ KGuarantee           <- < '\n' ([ \t]* '\n')* '- guarantee:' >
 KMechanism           <- < '\n' ([ \t]* '\n')* '- mechanism:' >
 KEnds                <- < '\n' ([ \t]* '\n')* '- ends:' >
 KInstead             <- < '\n' ([ \t]* '\n')* '- instead:' >
+KCalls               <- < '\n' ([ \t]* '\n')* '- calls:' >
 KDecides             <- < '\n' ([ \t]* '\n')* '- decides:' >
 KIs                  <- < '\n' ([ \t]* '\n')* '- is:' >
 KToldBy              <- < '\n' ([ \t]* '\n')* '- told by:' >
 KAsksFor             <- < '\n' ([ \t]* '\n')* '- asks for:' >
+KKnownAs             <- < '\n' ([ \t]* '\n')* '- known as:' >
 # end: line starts
 Item0          <- < '\n' ([ \t]* '\n')* '- ' >
 Item1          <- < '\n' ([ \t]* '\n')* [ \t]+ '- ' >

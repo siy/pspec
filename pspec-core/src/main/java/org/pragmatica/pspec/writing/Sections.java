@@ -71,6 +71,8 @@ record Sections(Fields model) {
                                  own("offers").flatMap(Sections::offer)),
                          section("Uses",
                                  own("uses").map(use -> "- " + text(use, "name") + ", from " + text(use, "from"))),
+                         section("Keeps",
+                                 own("keeps").map(Sections::kept)),
                          section("Change drivers",
                                  own("changeDrivers").flatMap(Sections::changeDriver)))
                      .flatMap(lines -> lines)
@@ -491,7 +493,15 @@ record Sections(Fields model) {
         return part("### " + text(offer, "name"),
                     lines(List.of(key("from", text(offer, "from")),
                                   key("ends", text(offer, "ends")),
-                                  key("instead", text(offer, "instead")))));
+                                  key("instead", text(offer, "instead")),
+                                  key("calls", texts(offer, "calls")),
+                                  items(offer, "answers").map(answer -> "- " + text(answer, "call") + ": " + text(answer, "process")))));
+    }
+
+    private static String kept(Fields kept) {
+        return "- " + text(kept, "name") + ": " + texts(kept, "adapters").collect(Collectors.joining(", ")) + (isSaid(kept, "readBy")
+                                                                              ? ", read by " + text(kept, "readBy")
+                                                                              : "");
     }
 
     private static Stream<String> changeDriver(Fields driver) {
@@ -502,6 +512,7 @@ record Sections(Fields model) {
                     lines(List.of(key("decides", text(driver, "decides")),
                                   key("is", text(driver, "is")),
                                   key("told by", text(driver, "toldBy")),
+                                  key("known as", texts(driver, "knownAs")),
                                   asked.isEmpty()
                                   ? Stream.empty()
                                   : Stream.concat(Stream.of("- asks for:"), asked.stream()))));

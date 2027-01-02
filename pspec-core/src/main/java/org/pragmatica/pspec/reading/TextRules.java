@@ -198,10 +198,16 @@ record TextRules(String file, List<Line> lines, Map<String, String> types, Vocab
                                                             .map(Vocabulary.Kind::name)
                                                             .toList();
 
-                                      return present.contains(section) == kinds.contains(line.value())
+                                      return present.contains(section) == kinds.contains(line.value()) || isKnownFromOutside(line, present)
                                              ? Stream.empty()
                                              : Stream.of(ofAnotherKind(line, kinds, section));
                                   });
+    }
+
+    /// Of somebody else's system only the calls are known.
+    private static boolean isKnownFromOutside(Line line, List<String> present) {
+        return line.value()
+                   .equals("system") && present.contains("Offers") && !present.contains("Parts");
     }
 
     private Stream<Refusal> level(Line line) {

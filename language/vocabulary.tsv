@@ -38,6 +38,7 @@ section	Entries
 section	Parts
 section	Offers
 section	Uses
+section	Keeps
 section	Change drivers
 # heading	token	text (a trailing space is written _)
 heading	H1	#_
@@ -99,10 +100,12 @@ key	EntryKey	mechanism	Text
 key	OfferKey	from	SpecRef
 key	OfferKey	ends	Text
 key	OfferKey	instead	Name
+key	OfferKey	calls	NameList
 key	DriverKey	decides	Text
 key	DriverKey	is	Text
 key	DriverKey	told by	Text
 key	DriverKey	asks for	Asked*
+key	DriverKey	known as	Text
 # form	value of a key	an example that parses	what a message says the value is
 form	Name	X	one name
 form	Name KwGives Name	X gives Y	`<Name> gives <Name>`
@@ -156,8 +159,9 @@ place	Entries	###_	EntryKey	-	-
 place	Entries	####_	InvKey	-	-
 place	Parts	##	-	x-y	`- <process>`, or the name of a level below
 place	Offers	##	-	-	-
-place	Offers	###_	OfferKey	-	-
-place	Uses	##	-	X, from Y	`- <Fact>, from <part>`
+place	Offers	###_	OfferKey	x: x-y	`- <call>: <process>`
+place	Uses	##	-	X, from Y	`- <Fact>, from <Part>`, or `- <Adapter>, from <System>`
+place	Keeps	##	-	x: X	`- <what>: <Adapter>`, with commas between several
 place	Change drivers	##	-	-	-
 place	Change drivers	###_	DriverKey	-	-
 # word	words with a meaning inside a value (space-separated)
